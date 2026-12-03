@@ -1,0 +1,3 @@
+# Todo lo necesario para correr cualquiera de las dos partes en un venv local
+-r requirements-pipeline.txt
+-r requirements-dashboard.txt

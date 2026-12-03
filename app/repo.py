@@ -1,0 +1,88 @@
+"""Todo el SQL del dashboard. Una consulta = un metodo, SIEMPRE contra vistas (nunca la tabla base) y con parametros `?`."""
+from __future__ import annotations
+
+from .db import Database
+
+DETALLE_COLS = ("snapshot_date", "host", "tipo_equipo", "ad_ou", "asignado_a", "ad_so", "estado", "accion", "en_alcance",
+                "protegido_epdr", "gestionado_parches", "cumple", "cumple_minimo", "motivo_incumplimiento", "severidad",
+                "en_ad", "en_pmp", "en_epdr", "ad_vigente", "pmp_instalado", "ad_dias_sin_logon", "pmp_dias_sin_contacto",
+                "epdr_dias_sin_ver")
+KPI_COLS = ("snapshot_date", "equipos_en_alcance", "cumplen", "incumplen", "compliance_pct", "proteccion_pct", "parches_pct",
+            "no_gobernados", "fuera_de_alcance", "total_inventario")
+TIPO_COLS = ("snapshot_date", "tipo_equipo", "en_alcance", "cumplen", "incumplen", "compliance_pct")
+OU_COLS = ("snapshot_date", "ou_raiz", "en_alcance", "cumplen", "incumplen", "compliance_pct")
+MOTIVOS_COLS = ("snapshot_date", "motivo_incumplimiento", "severidad", "equipos", "pct_del_total")
+DIF_COLS = ("snapshot_date", "total_hosts_unicos", "en_ad", "en_patch_manager", "en_epdr", "en_las_tres", "ad_sin_patch",
+            "ad_sin_epdr", "patch_sin_ad", "epdr_sin_ad", "patch_sin_agente_real")
+ESTADO_COLS = ("ultimo", "dias_historico", "filas_totales")
+
+#: vista -> columnas que la app necesita (lo usan /api/diagnostico, tools/verificar_bd.py y sql/07_verificar_contrato.sql)
+CONTRATO: dict[str, tuple[str, ...]] = {
+    "vw_estado_pipeline": ESTADO_COLS, "vw_compliance_detalle": DETALLE_COLS, "vw_compliance_kpi": KPI_COLS,
+    "vw_compliance_por_tipo": TIPO_COLS, "vw_compliance_por_ou": OU_COLS, "vw_compliance_motivos": MOTIVOS_COLS,
+    "vw_diferencias_inventario": DIF_COLS,
+}
+
+
+class Repo:
+    def __init__(self, db: Database, schema: str = "dbo."):
+        self.db, self.s = db, schema
+
+    def _v(self, name: str) -> str:
+        return f"{self.s}{name}"
+
+    def _por_fecha(self, vista: str, cols: tuple, fecha: str) -> list[dict]:
+        return self.db.query(f"SELECT {', '.join(cols[1:])} FROM {self._v(vista)} WHERE snapshot_date = ?", (fecha,))
+
+    def estado(self) -> dict | None:
+        rows = self.db.query(f"SELECT ultimo, dias_historico, filas_totales FROM {self._v('vw_estado_pipeline')}")
+        return rows[0] if rows else None
+
+    def kpi_serie(self) -> list[dict]:
+        return self.db.query(f"SELECT {', '.join(KPI_COLS)} FROM {self._v('vw_compliance_kpi')} ORDER BY snapshot_date")
+
+    def por_tipo(self, fecha: str) -> list[dict]:
+        return self._por_fecha("vw_compliance_por_tipo", TIPO_COLS, fecha)
+
+    def por_ou(self, fecha: str) -> list[dict]:
+        return self._por_fecha("vw_compliance_por_ou", OU_COLS, fecha)
+
+    def motivos(self, fecha: str) -> list[dict]:
+        return self._por_fecha("vw_compliance_motivos", MOTIVOS_COLS, fecha)
+
+    def diferencias(self, fecha: str) -> dict | None:
+        rows = self.db.query(f"SELECT {', '.join(DIF_COLS)} FROM {self._v('vw_diferencias_inventario')} WHERE snapshot_date = ?", (fecha,))
+        return rows[0] if rows else None
+
+    def detalle(self, fecha: str) -> list[dict]:
+        return self.db.query(f"SELECT {', '.join(DETALLE_COLS)} FROM {self._v('vw_compliance_detalle')} WHERE snapshot_date = ?", (fecha,))
+
+    def ultimo_cumplimiento(self, fecha: str) -> list[dict]:
+        return self.db.query("SELECT host, MAX(CASE WHEN cumple = 1 THEN snapshot_date END) AS ultimo_ok "
+                             f"FROM {self._v('vw_compliance_detalle')} WHERE snapshot_date <= ? GROUP BY host", (fecha,))
+
+    def reincidencia(self) -> list[dict]:
+        return self.db.query("SELECT host, SUM(CASE WHEN cumple = 0 THEN 1 ELSE 0 END) AS dias_incumpliendo, COUNT(*) AS dias_en_historico, "
+                             "MAX(CASE WHEN cumple = 1 THEN snapshot_date END) AS ultimo_dia_ok "
+                             f"FROM {self._v('vw_compliance_detalle')} WHERE en_alcance = 1 GROUP BY host")
+
+    def trayectoria(self, host: str) -> list[dict]:
+        return self.db.query("SELECT snapshot_date, host, tipo_equipo, asignado_a, ad_ou, estado, cumple, en_alcance, protegido_epdr, "
+                             "gestionado_parches, motivo_incumplimiento, pmp_dias_sin_contacto "
+                             f"FROM {self._v('vw_compliance_detalle')} WHERE host = ? ORDER BY snapshot_date DESC", (host,))
+
+    def probar_columna(self, vista: str, columna: str) -> str | None:
+        """None si existe; el mensaje (ya sanitizado) si falla. Solo acepta nombres del CONTRATO."""
+        if vista not in CONTRATO or columna not in CONTRATO[vista]:
+            raise ValueError("objeto fuera del contrato")
+        try:
+            self.db.query(f"SELECT {columna} FROM {self._v(vista)} WHERE 1 = 0")
+            return None
+        except Exception as exc:  # noqa: BLE001
+            return str(exc)
+
+    def antiguedad_vista(self) -> list[dict] | None:
+        try:
+            return self.db.query(f"SELECT host, dias_incumpliendo, rango_antiguedad FROM {self._v('vw_compliance_antiguedad')}")
+        except Exception:  # noqa: BLE001
+            return None

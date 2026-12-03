@@ -1,0 +1,153 @@
+"""Los archivos de despliegue son coherentes entre si y con el codigo (no se pudo construir la imagen aqui: esto es lo que SI se puede verificar)."""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+from app.config import load_settings
+from helpers import RAIZ
+
+
+def compose():
+    return yaml.safe_load((RAIZ / "docker-compose.yml").read_text(encoding="utf-8"))
+
+
+def env_ejemplo():
+    out = {}
+    for linea in (RAIZ / ".env.ejemplo").read_text(encoding="utf-8").splitlines():
+        if linea.strip() and not linea.startswith("#") and "=" in linea:
+            k, v = linea.split("=", 1)
+            out[k.strip()] = v.strip().strip("'\"")
+    return out
+
+
+def test_dockerfile_tiene_los_tres_stages_y_el_dashboard_es_el_ultimo():
+    d = (RAIZ / "Dockerfile").read_text(encoding="utf-8")
+    assert re.findall(r"^FROM .* AS (\w+)", d, re.M) == ["base", "pipeline", "dashboard"]
+    instr = {l.split()[0].upper() for l in d.splitlines() if l and not l.startswith((" ", "\t", "#"))}
+    assert instr <= {"FROM", "ARG", "ENV", "RUN", "WORKDIR", "COPY", "USER", "EXPOSE", "HEALTHCHECK", "CMD", "ENTRYPOINT"}
+    assert d.count("USER appuser") == 2 and "HEALTHCHECK" in d and "msodbcsql17" in d and "ACCEPT_EULA=Y" in d and ":latest" not in d
+
+
+def test_el_contenedor_del_pipeline_mantiene_el_contrato_original():
+    """`docker compose run --rm conciliacion --solo ad` y `docker run ... --modo json --silencioso` (n8n) siguen funcionando."""
+    d = (RAIZ / "Dockerfile").read_text(encoding="utf-8")
+    assert 'ENTRYPOINT ["python", "extractores/main.py"]' in d
+    ayuda = subprocess.run([sys.executable, str(RAIZ / "extractores" / "main.py"), "--help"], capture_output=True, text=True, cwd=str(RAIZ)).stdout
+    for flag in ("--modo", "--solo", "--listar-ous", "--silencioso", "--salida", "--forzar"):
+        assert flag in ayuda
+
+
+def test_la_imagen_de_produccion_no_lleva_demo_y_la_del_pipeline_no_lleva_el_dashboard():
+    d = (RAIZ / "Dockerfile").read_text(encoding="utf-8")
+    pipeline = d.split("AS pipeline")[1].split("AS dashboard")[0]
+    assert "COPY app/" not in pipeline and "COPY extractores/" in pipeline
+    assert 'rm -rf app/demo extractores' in d.split("AS dashboard")[1]
+
+
+def test_compose_servicios_y_endurecimiento():
+    c = compose()["services"]
+    assert set(c) == {"conciliacion", "programador", "dashboard"}
+    assert c["conciliacion"]["profiles"] == ["job"] and c["conciliacion"]["restart"] == "no" and c["conciliacion"]["build"]["target"] == "pipeline"
+    assert c["programador"]["entrypoint"][-1] == "extractores/programador.py" and c["programador"]["restart"] == "unless-stopped"
+    assert c["dashboard"]["build"]["target"] == "dashboard" and c["dashboard"]["image"] == "compliance-dashboard:2.0"
+    for s in ("programador", "dashboard"):
+        assert c[s]["read_only"] is True and c[s]["cap_drop"] == ["ALL"] and "no-new-privileges:true" in c[s]["security_opt"]
+    assert "./salida:/app/salida:ro" in c["dashboard"]["volumes"] and "./salida:/app/salida" in c["conciliacion"]["volumes"]
+
+
+def test_el_dashboard_no_recibe_ningun_secreto_de_las_fuentes():
+    d = compose()["services"]["dashboard"]
+    assert "env_file" not in d
+    claves = set(d["environment"])
+    assert not {k for k in claves if k.startswith(("ADM_", "PMP_", "EPDR_"))}
+    assert d["environment"]["SQL_USUARIO"].startswith("${DASH_SQL_USUARIO") and d["environment"]["SQL_CLAVE"].startswith("${DASH_SQL_CLAVE")
+
+
+def test_el_pipeline_y_el_programador_usan_la_misma_imagen_y_el_tag_que_espera_n8n():
+    c = compose()["services"]
+    assert c["conciliacion"]["image"] == c["programador"]["image"] == "conciliacion-aiops:2.0"
+    wf = (RAIZ / "n8n" / "workflow_1_simple.json").read_text(encoding="utf-8")
+    assert "conciliacion-aiops:2.0 --modo json --silencioso" in wf
+
+
+def test_todas_las_variables_del_compose_estan_en_el_env_ejemplo():
+    texto = (RAIZ / "docker-compose.yml").read_text(encoding="utf-8")
+    usadas = set(re.findall(r"\$\{(\w+)[:}-]", texto))
+    faltan = usadas - set(env_ejemplo())
+    assert not faltan, faltan
+
+
+def test_env_ejemplo_satisface_la_configuracion_del_pipeline_y_del_dashboard(monkeypatch):
+    import config
+    valores = {k: (v or "valor-de-prueba") for k, v in env_ejemplo().items()}
+    for k, v in valores.items():
+        monkeypatch.setenv(k, v)
+    cfg = config.cargar()                                                         # lanza RuntimeError si falta una variable obligatoria
+    assert cfg["umbrales"].umbral_caida_pct == 30.0 and cfg["umbrales"].ou_incluidas == ["DESKTOP COMPUTERS", "SERVERS", "LAPTOP COMPUTERS"]
+    assert cfg["admanager"].base_url.startswith("https://") and cfg["sql"].usuario == "svc_aiops_carga"
+    s = load_settings({"SQL_USUARIO": valores["DASH_SQL_USUARIO"], "META_COMPLIANCE": valores["META_COMPLIANCE"], "AUTH_BASIC_USER": ""})
+    assert s.sql_usuario == "svc_aiops_lectura" and s.meta_compliance == 98.0
+
+
+def test_el_pipeline_y_el_dashboard_usan_usuarios_sql_distintos():
+    e = env_ejemplo()
+    assert e["SQL_USUARIO"] == "svc_aiops_carga" and e["DASH_SQL_USUARIO"] == "svc_aiops_lectura"
+
+
+def test_los_workflows_de_n8n_son_json_valido_y_solo_cambia_el_tag_de_la_imagen():
+    for f in ("workflow_1_simple.json", "workflow_3_reporte.json"):
+        d = json.loads((RAIZ / "n8n" / f).read_text(encoding="utf-8"))
+        assert d["nodes"] and d["connections"]
+    # el workflow 3 lee las vistas de 02_vistas.sql: siguen existiendo
+    sql02 = (RAIZ / "sql" / "02_vistas.sql").read_text(encoding="utf-8")
+    wf3 = (RAIZ / "n8n" / "workflow_3_reporte.json").read_text(encoding="utf-8")
+    for vista in set(re.findall(r"dbo\.(vw_\w+)", wf3)):
+        assert f"dbo.{vista}" in sql02, vista
+
+
+def test_requirements_cubren_lo_que_importa_el_codigo():
+    pipe = (RAIZ / "requirements-pipeline.txt").read_text()
+    dash = (RAIZ / "requirements-dashboard.txt").read_text()
+    for paquete in ("requests", "pyodbc", "tzdata"):
+        assert paquete in pipe
+    for paquete in ("fastapi", "uvicorn", "pydantic", "pyodbc", "tzdata"):
+        assert paquete in dash
+    for archivo in (RAIZ / "extractores").glob("*.py"):
+        for m in re.finditer(r"^(?:import|from)\s+([a-zA-Z_]\w*)", archivo.read_text(encoding="utf-8"), re.M):
+            assert m.group(1) not in {"fastapi", "uvicorn", "pydantic"}, f"{archivo.name} importa {m.group(1)}: la imagen del pipeline no lo trae"
+
+
+def test_el_paquete_no_incluye_secretos():
+    assert not (RAIZ / ".env").exists()
+    patron = re.compile(r"(?i)(password|pwd|clave|authtoken|api_key)[ \t]*=[ \t]*['\"]?[A-Za-z0-9!@#$%^&*_-]{12,}")
+    for p in RAIZ.rglob("*"):
+        if p.is_file() and p.suffix in {".py", ".yml", ".sql", ".md", ".js", ".html", ".ejemplo", ".sh", ".ps1", ".json"} and "tests" not in p.parts and ".orig" not in p.parts:
+            for m in patron.finditer(p.read_text(encoding="utf-8", errors="ignore")):
+                texto = m.group(0)
+                assert any(x in texto for x in ("CAMBIAR", "SQL_CLAVE", "ClaveDePrueba")) or "PWD={" in texto, (p, texto)
+
+
+def test_los_docs_originales_se_conservan():
+    assert (RAIZ / "docs" / "README_ORIGINAL_pipeline.md").stat().st_size > 10000
+    for f in ("00_crear_bd", "01_tabla", "02_vistas", "03_usuarios", "04_verificar", "05_compliance"):
+        assert (RAIZ / "sql" / f"{f}.sql").exists()
+
+
+def test_ningun_servicio_apunta_el_servidor_sql_a_localhost_por_defecto():
+    """Un extra_hosts con valor por defecto 127.0.0.1 anularia la resolucion DNS real y el contenedor se conectaria a si mismo."""
+    comp = yaml.safe_load((RAIZ / "docker-compose.yml").read_text(encoding="utf-8"))
+    texto = (RAIZ / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "SQL_IP" not in texto
+    # (127.0.0.1 si es valido como valor por defecto de FORWARDED_ALLOW_IPS; lo que no puede pasar es en extra_hosts)
+    for nombre, svc in comp["services"].items():
+        for h in svc.get("extra_hosts", []) or []:
+            assert "127.0.0.1" not in h and "localhost" not in h, (nombre, h)
+    for h in (comp.get("x-pipeline", {}).get("extra_hosts") or []):
+        assert "127.0.0.1" not in h, h
+    hosts = yaml.safe_load((RAIZ / "docker-compose.hosts.yml").read_text(encoding="utf-8"))["services"]
+    assert set(hosts) == {"conciliacion", "programador", "dashboard"}

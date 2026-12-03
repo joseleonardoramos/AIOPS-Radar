@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""Genera docs/API.md desde el esquema OpenAPI de la app (asi el contrato nunca se desactualiza)."""
+import os
+import pathlib
+
+os.environ.setdefault("MODO_DEMO", "true")
+os.environ.setdefault("STATIC_DIR", "/nonexistent")
+os.environ.setdefault("LOG_LEVEL", "ERROR")
+from app.main import create_app  # noqa: E402
+
+spec = create_app().openapi()
+L = ["# Contrato de la API", "", "> Generado con `python tools/gen_api_doc.py`. Documentacion interactiva en `/docs`.", "",
+     "Todos los endpoints son **GET** y de solo lectura. Los que llevan `fecha` aceptan `YYYY-MM-DD` (sin ella, el ultimo snapshot). Fecha sin snapshot: **404**; "
+     "mal escrita: **422**; fallo de SQL Server: **503** (mensaje sin datos sensibles).", "", "| Endpoint | Para que sirve | Parametros |", "|---|---|---|"]
+for path, ops in spec["paths"].items():
+    op = ops["get"]
+    L.append(f"| `{path}` | {op.get('summary', '')} | {', '.join(f'`{p['name']}`' + ('*' if p.get('required') else '') for p in op.get('parameters', [])) or '—'} |")
+L += ["", "`*` = obligatorio.", ""]
+out = pathlib.Path(__file__).resolve().parent.parent / "docs" / "API.md"
+out.write_text("\n".join(L), encoding="utf-8")
+print("OK", out)

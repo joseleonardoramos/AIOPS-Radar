@@ -1,0 +1,70 @@
+/* =====================================================================
+   08 - CUMPLIMIENTO MFA POR TENANT (Entra ID)            Base: AIOPS
+   Idempotente: se puede ejecutar varias veces. No toca las tablas ni vistas existentes.
+   Alcance del indicador: usuarios HABILITADOS y que NO son invitados (Guest).
+   Cumple = isMfaCapable de Graph (tiene un metodo fuerte registrado y permitido por la politica).
+   ===================================================================== */
+USE AIOPS;
+GO
+IF OBJECT_ID('dbo.mfa_usuarios', 'U') IS NULL
+CREATE TABLE dbo.mfa_usuarios (
+    snapshot_date          DATE           NOT NULL,
+    tenant                 VARCHAR(40)    NOT NULL,
+    tenant_nombre          NVARCHAR(80)   NOT NULL,
+    user_id                VARCHAR(36)    NOT NULL,
+    upn                    NVARCHAR(256)  NOT NULL,
+    nombre                 NVARCHAR(256)  NULL,
+    tipo_usuario           VARCHAR(20)    NOT NULL,      -- Member | Guest
+    habilitado             BIT            NOT NULL,
+    sincronizado_ad        BIT            NOT NULL,
+    es_admin               BIT            NOT NULL,
+    mfa_registrado         BIT            NOT NULL,
+    mfa_capaz              BIT            NOT NULL,
+    sin_contrasena         BIT            NOT NULL,
+    metodo_predeterminado  VARCHAR(60)    NULL,
+    metodos                NVARCHAR(400)  NULL,          -- lista separada por comas
+    sin_datos_registro     BIT            NOT NULL,      -- el usuario no aparece en el informe de registro
+    registro_actualizado   DATETIME2(0)   NULL,
+    cargado_en             DATETIME2(0)   NOT NULL CONSTRAINT DF_mfa_usuarios_cargado DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT PK_mfa_usuarios PRIMARY KEY CLUSTERED (snapshot_date, tenant, user_id)
+);
+GO
+CREATE OR ALTER VIEW dbo.vw_mfa_detalle AS
+SELECT  snapshot_date, tenant, tenant_nombre, user_id, upn, nombre, tipo_usuario, habilitado, sincronizado_ad, es_admin,
+        mfa_registrado, mfa_capaz, sin_contrasena, metodo_predeterminado, metodos, sin_datos_registro, registro_actualizado, cargado_en,
+        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' THEN 1 ELSE 0 END AS BIT) AS en_alcance,
+        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND mfa_capaz = 1 THEN 1 ELSE 0 END AS BIT) AS cumple,
+        CASE WHEN tipo_usuario = 'Guest'          THEN 'Excluido: invitado'
+             WHEN habilitado = 0                  THEN 'Excluido: deshabilitado'
+             WHEN mfa_capaz = 1                   THEN 'Cumple'
+             WHEN sin_datos_registro = 1          THEN 'Sin datos en el informe de registro'
+             WHEN mfa_registrado = 1              THEN 'Registrado, pero sin metodo fuerte permitido'
+             ELSE                                      'Sin MFA registrado' END AS motivo
+FROM    dbo.mfa_usuarios;
+GO
+CREATE OR ALTER VIEW dbo.vw_mfa_kpi AS
+SELECT  snapshot_date, tenant, MAX(tenant_nombre) AS tenant_nombre,
+        COUNT(*)                                                                         AS total_usuarios,
+        SUM(CASE WHEN tipo_usuario = 'Guest' THEN 1 ELSE 0 END)                          AS invitados,
+        SUM(CASE WHEN tipo_usuario <> 'Guest' AND habilitado = 0 THEN 1 ELSE 0 END)      AS deshabilitados,
+        SUM(CAST(en_alcance AS INT))                                                     AS en_alcance,
+        SUM(CAST(cumple AS INT))                                                         AS cumplen,
+        SUM(CASE WHEN en_alcance = 1 AND cumple = 0 THEN 1 ELSE 0 END)                   AS sin_mfa,
+        SUM(CASE WHEN en_alcance = 1 AND mfa_registrado = 1 THEN 1 ELSE 0 END)           AS registrados,
+        SUM(CASE WHEN en_alcance = 1 AND es_admin = 1 THEN 1 ELSE 0 END)                 AS admins,
+        SUM(CASE WHEN en_alcance = 1 AND es_admin = 1 AND cumple = 0 THEN 1 ELSE 0 END)  AS admins_sin_mfa,
+        SUM(CASE WHEN en_alcance = 1 AND sin_contrasena = 1 THEN 1 ELSE 0 END)           AS sin_contrasena,
+        CAST(ROUND(100.0 * SUM(CAST(cumple AS INT)) / NULLIF(SUM(CAST(en_alcance AS INT)), 0), 2) AS DECIMAL(5,2)) AS compliance_pct,
+        MAX(cargado_en)                                                                  AS cargado_en
+FROM    dbo.vw_mfa_detalle
+GROUP BY snapshot_date, tenant;
+GO
+/* Permisos: el pipeline escribe, el dashboard solo lee vistas (mismos usuarios de 03_usuarios.sql) */
+IF USER_ID('svc_aiops_carga') IS NOT NULL
+    GRANT SELECT, INSERT, DELETE ON dbo.mfa_usuarios TO svc_aiops_carga;
+IF USER_ID('svc_aiops_lectura') IS NOT NULL
+BEGIN
+    GRANT SELECT ON dbo.vw_mfa_detalle TO svc_aiops_lectura;
+    GRANT SELECT ON dbo.vw_mfa_kpi     TO svc_aiops_lectura;
+END
+GO

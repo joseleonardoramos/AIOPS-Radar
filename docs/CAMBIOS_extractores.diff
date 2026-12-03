@@ -1,0 +1,368 @@
+diff -ru '--exclude=__pycache__' .orig/extractores/cargar_sql.py extractores/cargar_sql.py
+--- .orig/extractores/cargar_sql.py	2026-10-22 20:16:59.983906103 +0000
++++ extractores/cargar_sql.py	2026-10-22 20:19:39.865610008 +0000
+@@ -23,12 +23,49 @@
+ ]
+ 
+ 
++# Anchos de las columnas VARCHAR de dbo.inventario_conciliado (01_tabla.sql). Un valor mas largo
++# hace que SQL Server rechace TODA la carga ("String or binary data would be truncated"):
++# se recorta por columna y se avisa. Una prueba verifica que esta tabla coincide con 01_tabla.sql.
++LONGITUDES = {
++    "host": 64, "estado": 32, "accion": 80, "tipo_equipo": 24,
++    "ad_ou": 255, "ad_so": 128, "ad_descripcion": 255, "ad_object_guid": 64,
++    "pmp_resource_id": 32, "pmp_estado_instalacion": 48, "pmp_estado_vivo": 24,
++    "pmp_version_agente": 48, "pmp_oficina": 96,
++    "epdr_device_id": 64, "epdr_version_agente": 48, "epdr_sitio": 96, "epdr_ou": 255,
++    "serial": 128, "ip": 64,
++}
++
++
+ def conectar(cfg):
+     import pyodbc          # import diferido: solo hace falta en --modo completo
+     cadena = (f"DRIVER={{{cfg.driver}}};SERVER={cfg.servidor};"
+               f"DATABASE={cfg.base_datos};UID={cfg.usuario};PWD={cfg.clave};"
+               f"TrustServerCertificate=yes;")
+-    return pyodbc.connect(cadena, autocommit=False)
++    return pyodbc.connect(cadena, autocommit=False, timeout=30)
++
++
++def conteos_snapshot_previo(cfg, fecha, tabla: str = "dbo.inventario_conciliado"):
++    """
++    Conteos del ultimo snapshot ANTERIOR a `fecha` (None si es la primera corrida).
++    Solo SQL portable (CAST a INT dentro de SUM: un BIT no se puede sumar en T-SQL).
++    Lo usa la guardia para detectar que una fuente "desaparecio" de golpe.
++    """
++    conexion = conectar(cfg)
++    cursor = conexion.cursor()
++    try:
++        cursor.execute(f"SELECT MAX(snapshot_date) FROM {tabla} WHERE snapshot_date < ?", fecha)
++        previa = cursor.fetchone()[0]
++        if previa is None:
++            return None
++        cursor.execute(
++            f"SELECT COUNT(*), SUM(CAST(en_ad AS INT)), SUM(CAST(en_pmp AS INT)), "
++            f"SUM(CAST(en_epdr AS INT)) FROM {tabla} WHERE snapshot_date = ?", previa)
++        total, en_ad, en_pmp, en_epdr = cursor.fetchone()
++        return {"snapshot_date": str(previa)[:10], "filas": int(total or 0), "en_ad": int(en_ad or 0),
++                "en_pmp": int(en_pmp or 0), "en_epdr": int(en_epdr or 0)}
++    finally:
++        cursor.close()
++        conexion.close()
+ 
+ 
+ def cargar(filas, cfg, tabla: str = "dbo.inventario_conciliado"):
+@@ -47,7 +84,11 @@
+ 
+         marcadores = ", ".join(["?"] * len(COLUMNAS))
+         sql = f"INSERT INTO {tabla} ({', '.join(COLUMNAS)}) VALUES ({marcadores})"
+-        datos = [tuple(_valor(f.get(c)) for c in COLUMNAS) for f in filas]
++        datos = [tuple(_valor(f.get(c), c) for c in COLUMNAS) for f in filas]
++        recortados = sum(1 for f in filas for c, n in LONGITUDES.items()
++                         if isinstance(f.get(c), str) and len(f[c]) > n)
++        if recortados:
++            log.warning("%s valores recortados al ancho de su columna", recortados)
+         cursor.executemany(sql, datos)
+         conexion.commit()
+         log.info("Cargadas %s filas en %s (snapshot %s)", len(datos), tabla, fecha)
+@@ -60,9 +101,9 @@
+         conexion.close()
+ 
+ 
+-def _valor(v):
++def _valor(v, columna=None):
+     if isinstance(v, bool):
+         return 1 if v else 0
+     if v is None or isinstance(v, (int, float)):
+         return v
+-    return str(v)[:255]
++    return str(v)[:LONGITUDES.get(columna, 255)]
+diff -ru '--exclude=__pycache__' .orig/extractores/conciliar.py extractores/conciliar.py
+--- .orig/extractores/conciliar.py	2026-10-22 20:16:59.983906103 +0000
++++ extractores/conciliar.py	2026-10-22 20:19:09.438625578 +0000
+@@ -31,10 +31,24 @@
+   CATSRVWEB01, CATSRVDMZ01, CATSRVDMZ02 -> servidores DMZ que no
+       autentican contra el dominio interno
+ """
++import os
+ from datetime import datetime, timezone
++from zoneinfo import ZoneInfo
+ 
+ from normalizar import ou_coincide
+ 
++
++def fecha_snapshot(umbrales=None):
++    """
++    Fecha del snapshot en hora LOCAL. Antes era la fecha UTC: una corrida manual despues de las
++    8 pm en Santo Domingo quedaba guardada como 'manana' y el semaforo de frescura se confundia.
++    """
++    nombre = (getattr(umbrales, "zona_horaria", "") or os.getenv("TZ") or "America/Santo_Domingo")
++    try:
++        return datetime.now(ZoneInfo(nombre)).date().isoformat()
++    except Exception:  # zona invalida o sin tzdata: cae a UTC, como antes
++        return datetime.now(timezone.utc).date().isoformat()
++
+ ESTADOS = {
+     "COMPLETO": "Presente y comunicando en AD, Patch Manager y EPDR",
+     "SIN_EPDR": "En AD y Patch Manager, sin proteccion EPDR",
+@@ -65,12 +79,12 @@
+     return {r["host"]: r for r in lista if r.get("host")}
+ 
+ 
+-def conciliar(equipos_ad, equipos_pmp, equipos_epdr, umbrales):
++def conciliar(equipos_ad, equipos_pmp, equipos_epdr, umbrales, fecha=None):
+     ad = _indexar(equipos_ad)
+     pmp = _indexar(equipos_pmp)
+     epdr = _indexar(equipos_epdr)
+ 
+-    fecha = datetime.now(timezone.utc).date().isoformat()
++    fecha = fecha or fecha_snapshot(umbrales)
+     todos = sorted(set(ad) | set(pmp) | set(epdr))
+     filas = []
+     descartados = {"fuera_de_ou": 0, "ou_excluida": 0, "deshabilitado": 0}
+diff -ru '--exclude=__pycache__' .orig/extractores/config.py extractores/config.py
+--- .orig/extractores/config.py	2026-10-22 20:16:59.983906103 +0000
++++ extractores/config.py	2026-10-22 20:19:09.438625578 +0000
+@@ -82,6 +82,11 @@
+     ou_excluidas: list = field(default_factory=list)
+     # Lista blanca. Si esta definida, SOLO estas OUs entran al reporte.
+     ou_incluidas: list = field(default_factory=list)
++    # Guardia de carga: si una fuente cae mas que esto (%) contra el ultimo snapshot, no se publica.
++    umbral_caida_pct: float = 30.0
++    # Zona horaria para la fecha del snapshot (la corrida de las 02:00 es "hoy" en Santo Domingo).
++    zona_horaria: str = "America/Santo_Domingo"
++
+ 
+ 
+ def cargar():
+@@ -123,5 +128,7 @@
+             excluir_deshabilitados=_bool("EXCLUIR_DESHABILITADOS", "true"),
+             ou_excluidas=_lista_ous("OU_EXCLUIDAS"),
+             ou_incluidas=_lista_ous("OU_INCLUIDAS"),
++            umbral_caida_pct=float(_int("UMBRAL_CAIDA_PCT", 30)),
++            zona_horaria=_env("TZ", False, "America/Santo_Domingo"),
+         ),
+     }
+Only in extractores: estado.py
+diff -ru '--exclude=__pycache__' .orig/extractores/fuente_admanager.py extractores/fuente_admanager.py
+--- .orig/extractores/fuente_admanager.py	2026-10-22 20:16:59.983906103 +0000
++++ extractores/fuente_admanager.py	2026-10-22 20:21:32.366459183 +0000
+@@ -42,6 +42,7 @@
+ import requests
+ import urllib3
+ 
++from http_util import sesion_con_reintentos
+ from normalizar import (normalizar_host, parsear_fecha, dias_desde, limpio,
+                         clasificar_tipo, es_virtual)
+ 
+@@ -67,7 +68,7 @@
+     def __init__(self, cfg, timeout: int = 120):
+         self.cfg = cfg
+         self.timeout = timeout
+-        self.sesion = requests.Session()
++        self.sesion = sesion_con_reintentos()
+         self.sesion.verify = cfg.verificar_ssl
+         self.sesion.headers.update({
+             "Authorization": cfg.authtoken,
+diff -ru '--exclude=__pycache__' .orig/extractores/fuente_epdr.py extractores/fuente_epdr.py
+--- .orig/extractores/fuente_epdr.py	2026-10-22 20:16:59.983906103 +0000
++++ extractores/fuente_epdr.py	2026-10-22 20:21:32.366459183 +0000
+@@ -56,6 +56,7 @@
+ 
+ import requests
+ 
++from http_util import sesion_con_reintentos
+ from normalizar import (normalizar_host, normalizar_mac, parsear_fecha,
+                         dias_desde, ou_desde_canonical, clasificar_tipo, es_virtual)
+ 
+@@ -73,7 +74,7 @@
+     def __init__(self, cfg, timeout: int = 120):
+         self.cfg = cfg
+         self.timeout = timeout
+-        self.sesion = requests.Session()
++        self.sesion = sesion_con_reintentos()
+         self.token = None
+ 
+     def autenticar(self):
+diff -ru '--exclude=__pycache__' .orig/extractores/fuente_patchmanager.py extractores/fuente_patchmanager.py
+--- .orig/extractores/fuente_patchmanager.py	2026-10-22 20:16:59.983906103 +0000
++++ extractores/fuente_patchmanager.py	2026-10-22 20:21:32.366459183 +0000
+@@ -56,6 +56,7 @@
+ import requests
+ import urllib3
+ 
++from http_util import sesion_con_reintentos
+ from normalizar import (normalizar_host, parsear_fecha, dias_desde, limpio,
+                         lista_csv, clasificar_tipo, es_virtual)
+ 
+@@ -82,7 +83,7 @@
+         self.cfg = cfg
+         self.timeout = timeout
+         self.token = None
+-        self.sesion = requests.Session()
++        self.sesion = sesion_con_reintentos()
+         self.sesion.verify = cfg.verificar_ssl
+         self.sesion.headers.update({"Accept": "application/json"})
+ 
+Only in extractores: guardia.py
+Only in extractores: http_util.py
+diff -ru '--exclude=__pycache__' .orig/extractores/main.py extractores/main.py
+--- .orig/extractores/main.py	2026-10-22 20:16:59.983906103 +0000
++++ extractores/main.py	2026-10-22 20:23:26.748314522 +0000
+@@ -20,6 +20,16 @@
+ 
+   # Para n8n: JSON puro por stdout, logs a stderr
+   python extractores/main.py --modo json --silencioso
++
++  # Publicar aunque la guardia lo rechace (solo si sabes que el resultado es correcto)
++  python extractores/main.py --modo completo --forzar
++
++CODIGOS DE SALIDA
++-----------------
++  0  todo bien
++  1  una fuente fallo (--solo) o error de uso
++  3  la GUARDIA rechazo la carga: una fuente fallo o cayo de golpe. La base NO se modifico.
++  4  fallo la carga a SQL Server (se hizo rollback: el snapshot anterior sigue intacto)
+ """
+ import argparse
+ import csv
+@@ -36,6 +46,9 @@
+ from fuente_patchmanager import ExtractorPatchManager
+ from fuente_epdr import ExtractorEPDR
+ from conciliar import conciliar, resumir
++from estado import escribir_estado
++from guardia import deduplicar, evaluar_carga, prioridad_ad, prioridad_pmp
++from http_util import ocultar_secretos
+ 
+ log = logging.getLogger("main")
+ 
+@@ -56,8 +69,76 @@
+                  nombre, len(datos), vacios)
+         return datos, None
+     except Exception as error:               # noqa: BLE001
+-        log.error("%s: fallo la extraccion -> %s", nombre, error)
+-        return [], f"{type(error).__name__}: {error}"
++        mensaje = ocultar_secretos(error)   # la URL del error puede traer una clave
++        log.error("%s: fallo la extraccion -> %s", nombre, mensaje)
++        return [], f"{type(error).__name__}: {mensaje}"
++
++
++def publicar(filas, cfg, errores, forzar):
++    """
++    Pasa por la guardia y, si procede, carga a SQL Server.
++    Devuelve (detalle_de_la_carga, codigo_de_salida).
++    """
++    from cargar_sql import cargar, conteos_snapshot_previo
++    previo = None
++    if filas:
++        try:
++            previo = conteos_snapshot_previo(cfg["sql"], filas[0]["snapshot_date"])
++        except Exception as error:           # noqa: BLE001 - sin snapshot previo solo se omite la comparacion
++            log.warning("No se pudo leer el snapshot previo (%s): se omite la comparacion de caida",
++                        ocultar_secretos(error))
++    veredicto = evaluar_carga(errores, filas, previo, cfg["umbrales"].umbral_caida_pct)
++    carga = {"guardia": veredicto.como_dict()}
++    if not veredicto.ok:
++        for motivo in veredicto.motivos:
++            log.error("GUARDIA: %s", motivo)
++        if not forzar:
++            log.error("Carga ABORTADA: la base de datos no se modifico. "
++                      "Si el resultado es correcto, repite con --forzar.")
++            carga["estado"] = "ABORTADA"
++            return carga, 3
++        log.warning("--forzar: se publica a pesar de la guardia")
++    try:
++        carga["filas"] = cargar(filas, cfg["sql"])
++    except Exception as error:               # noqa: BLE001
++        log.error("Fallo la carga a SQL Server (rollback hecho): %s", ocultar_secretos(error))
++        carga["estado"] = "ERROR"
++        carga["error"] = f"{type(error).__name__}: {ocultar_secretos(error)}"[:500]
++        return carga, 4
++    carga["estado"] = "CARGADA"
++    carga["forzada"] = not veredicto.ok
++    return carga, 0
++
++
++def registrar_corrida(salida, inicio, resumen, carga, codigo):
++    """Deja el resultado en ./salida/ultima_corrida.json (lo lee el dashboard y el programador)."""
++    fin = datetime.now().astimezone()
++    estado = {"CARGADA": "OK_FORZADA" if carga.get("forzada") else "OK"}.get(carga["estado"], carga["estado"])
++    if estado.startswith("OK"):
++        mensaje = f"{carga.get('filas', 0)} equipos cargados al {resumen.get('snapshot_date')}"
++        if estado == "OK_FORZADA":
++            mensaje += " (carga forzada: " + "; ".join(carga["guardia"]["motivos"]) + ")"
++    elif estado == "ABORTADA":
++        mensaje = "Carga abortada por la guardia: " + "; ".join(carga["guardia"]["motivos"])
++    else:
++        mensaje = "Fallo la carga a SQL Server: " + str(carga.get("error", ""))
++    datos = {
++        "estado": estado, "codigo_salida": codigo, "mensaje": mensaje,
++        "inicio": inicio.isoformat(timespec="seconds"), "fin": fin.isoformat(timespec="seconds"),
++        "duracion_s": round((fin - inicio).total_seconds(), 1),
++        "snapshot_date": resumen.get("snapshot_date"),
++        "filas_cargadas": carga.get("filas", 0),
++        "conteos_crudos": resumen.get("conteos_crudos"),
++        "errores_extraccion": resumen.get("errores_extraccion") or {},
++        "motivos": carga["guardia"]["motivos"],
++        "cobertura_completa_pct": resumen.get("cobertura_completa_pct"),
++        "criticos": resumen.get("criticos"),
++    }
++    try:
++        escribir_estado(salida, datos)
++    except OSError as error:                 # no tener donde escribir no debe tumbar la carga
++        log.warning("No se pudo escribir el estado de la corrida: %s", error)
++    return datos
+ 
+ 
+ def guardar_csv(filas, ruta):
+@@ -109,8 +190,11 @@
+     ap.add_argument("--salida", default="./salida", help="Carpeta de CSV")
+     ap.add_argument("--silencioso", action="store_true",
+                     help="Sin logs en stdout: para n8n")
++    ap.add_argument("--forzar", action="store_true",
++                    help="Publica aunque la guardia lo rechace (fuente caida o caida brusca de equipos)")
+     args = ap.parse_args()
+ 
++    inicio = datetime.now().astimezone()
+     configurar_logging(args.silencioso)
+     cfg = config.cargar()
+     errores = {}
+@@ -130,6 +214,10 @@
+     errores = {k: v for k, v in errores.items() if v}
+     conteos = {"ad": len(eq_ad), "patch_manager": len(eq_pmp), "epdr": len(eq_epdr)}
+ 
++    # Un hostname repetido ya no se resuelve por el orden en que responde la API.
++    eq_ad, dup_ad = deduplicar(eq_ad, prioridad_ad, "ADManager")
++    eq_pmp, dup_pmp = deduplicar(eq_pmp, prioridad_pmp, "PatchManager")
++
+     # ---------- Inventario de OUs ----------
+     if args.listar_ous:
+         print(json.dumps(listar_ous(eq_ad, eq_epdr), indent=2, ensure_ascii=False))
+@@ -147,6 +235,7 @@
+     resumen = resumir(filas, descartados)
+     resumen["conteos_crudos"] = conteos
+     resumen["errores_extraccion"] = errores
++    resumen["duplicados_descartados"] = {"ad": dup_ad, "patch_manager": dup_pmp}
+     resumen["filtro_ou_incluidas"] = cfg["umbrales"].ou_incluidas or "(sin filtro)"
+     resumen["filtro_ou_excluidas"] = cfg["umbrales"].ou_excluidas or "(ninguna)"
+ 
+@@ -176,12 +265,15 @@
+     guardar_csv([f for f in filas if f["critico"]],
+                 f"{args.salida}/excepciones_{sello}.csv")
+ 
++    codigo = 0
+     if args.modo == "completo":
+-        from cargar_sql import cargar
+-        cargar(filas, cfg["sql"])
++        carga, codigo = publicar(filas, cfg, errores, args.forzar)
++        resumen["carga"] = {k: v for k, v in carga.items() if k != "guardia"}
++        resumen["guardia"] = carga["guardia"]
++        registrar_corrida(args.salida, inicio, resumen, carga, codigo)
+ 
+     print(json.dumps(resumen, indent=2, ensure_ascii=False))
+-    return 0
++    return codigo
+ 
+ 
+ if __name__ == "__main__":
+Only in extractores: programador.py

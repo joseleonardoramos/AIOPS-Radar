@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""
+Prueba de punta a punta CON NAVEGADOR: de las APIs falsas hasta lo que se ve en pantalla.
+
+  APIs falsas (ADManager / Patch Manager / EPDR)  ->  extractores/main.py  ->  SQL (SQLite via pyodbc de mentira)  ->  dashboard real (uvicorn)  ->  Chromium
+
+  pip install playwright && playwright install chromium      (o CHROMIUM_PATH=/ruta/al/chrome)
+  python tests/e2e/run_e2e.py
+"""
+import datetime as dt
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RAIZ))
+sys.path.insert(0, str(RAIZ / "tests"))
+
+from fakes.fuentes import Fuentes  # noqa: E402
+from helpers import correr_pipeline, crear_bd, mundo  # noqa: E402
+from playwright.sync_api import sync_playwright  # noqa: E402
+
+PORT = int(os.environ.get("E2E_PORT", "8791"))
+BASE = f"http://127.0.0.1:{PORT}"
+fails, errs = [], []
+
+
+def check(nombre, cond, extra=""):
+    print(("  OK  " if cond else "  FAIL"), nombre, extra)
+    if not cond:
+        fails.append(nombre)
+
+
+def main():
+    tmp = Path(tempfile.mkdtemp())
+    db, salida = crear_bd(tmp / "aiops.sqlite", dias_previos=40), tmp / "salida"
+    fuentes = Fuentes(*mundo.Mundo().crudo(0, dt.datetime.now(dt.timezone.utc))).iniciar()
+    print("PIPELINE (corrida real contra las APIs falsas)")
+    codigo, out, err = correr_pipeline(fuentes.env(), salida, "--modo", "completo", db=db)
+    check("el pipeline termina con codigo 0 y carga 355 equipos", codigo == 0 and '"filas": 355' in out, err[-200:] if codigo else "")
+    env = {**os.environ, "PYTHONPATH": f"{RAIZ}:{RAIZ / 'tests' / 'shims'}", "FAKE_PYODBC_DB": str(db), "MODO_DEMO": "false", "SQL_CLAVE": "x", "STATIC_DIR": str(RAIZ / "static"),
+           "LOG_LEVEL": "WARNING", "PIPELINE_SALIDA": str(salida), "VERSION_TTL": "0", "TZ": "America/Santo_Domingo"}
+    srv = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app_factory", "--factory", "--port", str(PORT), "--log-level", "warning"], cwd=str(RAIZ), env=env)
+    try:
+        for _ in range(80):
+            try:
+                urllib.request.urlopen(BASE + "/healthz", timeout=1)
+                break
+            except Exception:
+                time.sleep(0.25)
+        launch = {"args": ["--no-sandbox"]}
+        if os.environ.get("CHROMIUM_PATH"):
+            launch["executable_path"] = os.environ["CHROMIUM_PATH"]
+        with sync_playwright() as p:
+            b = p.chromium.launch(**launch)
+            pg = b.new_page(viewport={"width": 1440, "height": 900})
+            pg.on("console", lambda m: errs.append(m.text) if m.type in ("error", "warning") else None)
+            pg.on("pageerror", lambda e: errs.append(str(e)))
+            pg.goto(BASE + "/")
+            pg.wait_for_selector("#chip-epdr:not([hidden])", timeout=10000)
+            pg.wait_for_timeout(600)
+            print("PANTALLA (datos que llegaron desde el pipeline)")
+            check("compliance 81,98 %", pg.inner_text("#kpi-compliance").replace(",", ".").startswith("81.98"), pg.inner_text("#kpi-compliance"))
+            check("328 de 344 con EPDR (conteo real)", "328 de 344" in pg.inner_text("#kpi-proteccion-detalle"))
+            check("semaforo verde y sin avisos", "ok" in pg.get_attribute("#punto-estado", "class") and pg.inner_text("#aviso-calidad").strip() == "" and pg.inner_text("#aviso-panorama").strip() == "")
+            check("41 snapshots en el selector de fecha", "41 snapshots" in pg.inner_text("#info-historico"), pg.inner_text("#info-historico"))
+            pg.click("#chip-epdr")
+            pg.wait_for_selector(".modal .vt-row")
+            check("modal 'sin EPDR': 16 equipos, todos con ✗", "16 de 16" in pg.inner_text(".modal .contador") and all("✗" in t for t in pg.locator(".modal .vt-row").all_inner_texts()))
+            pg.keyboard.press("Escape")
+            pg.select_option("#selector-fecha", index=20)
+            pg.wait_for_selector("#aviso-fecha-pasada .aviso")
+            pg.click("nav [data-vista=cola]")
+            pg.wait_for_selector("#grid-cola .vt-row")
+            n_cola = int(pg.inner_text("#grid-cola .contador").split(" de ")[0])
+            pg.click("nav [data-vista=panorama]")
+            pg.wait_for_timeout(500)
+            check("con fecha pasada la cola = equipos incumpliendo de ESE dia", n_cola == int(pg.inner_text("#kpi-incumplen").replace(".", "")), f"{n_cola}")
+            pg.click("[data-action=fecha-hoy]")
+            pg.wait_for_timeout(500)
+            pg.click("nav [data-vista=diferencias]")
+            pg.wait_for_selector("#tabla-brechas table")
+            check("'Con agente, sin AD' = 2 (equipos unicos)", "Con agente, sin AD\t2" in pg.inner_text("#tabla-brechas"))
+            pg.click("nav [data-vista=higiene]")
+            pg.wait_for_selector("#grid-higiene .vt-row")
+            check("higiene: 9 objetos", pg.inner_text("#grid-higiene .contador").startswith("9 de 9"))
+
+            print("FALLO DEL PIPELINE (EPDR caido) -> la base NO cambia y la pantalla lo dice")
+            fuentes.fallos["epdr"] = [503] * 40
+            codigo, _, _ = correr_pipeline(fuentes.env(), salida, "--modo", "completo", db=db)
+            check("la guardia aborta (codigo 3)", codigo == 3)
+            pg.click("#btn-refrescar")
+            pg.wait_for_selector("#aviso-panorama .aviso.alerta", timeout=8000)      # (la CSP estricta prohibe eval: nada de wait_for_function con texto)
+            check("banner rojo con el motivo", "WatchGuard EPDR" in pg.inner_text("#aviso-panorama") and "alerta" in pg.get_attribute("#punto-estado", "class"), pg.inner_text("#aviso-panorama")[:120])
+            pg.click("nav [data-vista=panorama]")
+            pg.wait_for_timeout(400)
+            check("los numeros siguen siendo los del snapshot bueno", pg.inner_text("#kpi-compliance").replace(",", ".").startswith("81.98"))
+            pg.screenshot(path=str(tmp / "final.png"), full_page=True)
+            b.close()
+        bad = [e for e in errs if "favicon" not in e]
+        check("sin errores ni avisos en la consola del navegador", not bad, "; ".join(bad)[:200])
+    finally:
+        srv.terminate()
+        srv.wait(5)
+        fuentes.detener()
+    print("\nRESULTADO:", "TODO OK" if not fails else f"{len(fails)} FALLOS: {fails}", f"(captura: {tmp / 'final.png'})")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

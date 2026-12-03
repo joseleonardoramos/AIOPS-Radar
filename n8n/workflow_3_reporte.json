@@ -1,0 +1,318 @@
+{
+  "name": "AIOps 3 - Reporte diario de cobertura (lee SQL)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "programado-0600",
+      "name": "Programado 06:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -640,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT TOP 2 snapshot_date, total_equipos, base_activa_ad, con_cobertura,\n       cobertura_pct, criticos, sin_epdr, sin_parches, sin_ambos,\n       agentes_fallidos, agentes_mudos, no_gobernados, fantasmas_ad\nFROM dbo.vw_kpi_cobertura ORDER BY snapshot_date DESC;"
+      },
+      "id": "sql---kpi-hoy-y-ayer",
+      "name": "SQL - KPI hoy y ayer",
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        -400,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT host, estado_ayer, estado_hoy, tipo_cambio, tipo_equipo,\n       ad_ou, ad_descripcion, accion\nFROM dbo.vw_delta_diario\nORDER BY CASE tipo_cambio WHEN 'DEGRADADO' THEN 1 WHEN 'NUEVO' THEN 2\n    WHEN 'DESAPARECIDO' THEN 3 WHEN 'REMEDIADO' THEN 4 ELSE 5 END, host;"
+      },
+      "id": "sql---delta-vs-ayer",
+      "name": "SQL - Delta vs ayer",
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        -400,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT tipo_equipo, total, completos, criticos, cobertura_pct\nFROM dbo.vw_kpi_por_tipo\nWHERE snapshot_date = (SELECT MAX(snapshot_date) FROM dbo.inventario_conciliado)\nORDER BY total DESC;"
+      },
+      "id": "sql---cobertura-por-tipo",
+      "name": "SQL - Cobertura por tipo",
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        -400,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Une las 3 consultas SQL y construye los mensajes de Teams y correo.\nconst kpis  = $('SQL - KPI hoy y ayer').all().map(i => i.json);\nconst delta = $('SQL - Delta vs ayer').all().map(i => i.json).filter(r => r && r.host);\nconst tipos = $('SQL - Cobertura por tipo').all().map(i => i.json).filter(r => r && r.tipo_equipo);\n\nconst hoy  = kpis[0] || {};\nconst ayer = kpis[1] || null;\n\n// ---------- Control de frescura ----------\n// Si el snapshot no es de hoy, el job de las 02:00 fallo.\nconst fechaSnap = hoy.snapshot_date ? String(hoy.snapshot_date).slice(0, 10) : null;\nconst fechaHoy  = new Date().toISOString().slice(0, 10);\nconst datosFrescos = fechaSnap === fechaHoy;\n\n// ---------- Variacion del KPI ----------\nconst cobHoy  = Number(hoy.cobertura_pct || 0);\nconst cobAyer = ayer ? Number(ayer.cobertura_pct || 0) : null;\nconst variacion = cobAyer !== null ? +(cobHoy - cobAyer).toFixed(2) : null;\n\nlet flecha = '';\nif (variacion !== null) {\n  if (variacion > 0.01)       flecha = `▲ +${variacion} pts`;\n  else if (variacion < -0.01) flecha = `▼ ${variacion} pts`;\n  else                        flecha = '= sin cambio';\n}\n\n// ---------- Agrupar el delta ----------\nconst g = { DEGRADADO: [], NUEVO: [], DESAPARECIDO: [], REMEDIADO: [], CAMBIO: [] };\nfor (const r of delta) (g[r.tipo_cambio] || g.CAMBIO).push(r);\n\nconst etiqueta = r => `${r.host}` +\n  (r.ad_descripcion ? ` (${r.ad_descripcion})` : '') +\n  (r.estado_hoy ? ` — ${r.estado_hoy}` : '');\n\nfunction bloque(titulo, filas, limite = 10) {\n  if (!filas.length) return '';\n  const lista = filas.slice(0, limite).map(r => `- ${etiqueta(r)}`).join('\\n');\n  const extra = filas.length > limite ? `\\n_...y ${filas.length - limite} más_` : '';\n  return `\\n\\n**${titulo}** (${filas.length})\\n${lista}${extra}`;\n}\n\nconst tablaTipos = tipos\n  .map(t => `| ${t.tipo_equipo} | ${t.total} | ${t.completos} | ${t.criticos} | ${t.cobertura_pct}% |`)\n  .join('\\n');\n\n// ---------- Mensaje Teams (markdown) ----------\nconst mensajeTeams =\n`**Cobertura de controles — ${fechaSnap || 'sin datos'}**\n\n**${cobHoy}%** de cobertura completa ${flecha}\n${hoy.con_cobertura || 0} de ${hoy.base_activa_ad || 0} equipos activos · **${hoy.criticos || 0} críticos**\n\n| Tipo | Total | Completos | Críticos | Cobertura |\n|---|---|---|---|---|\n${tablaTipos}\n\n**Desglose de críticos**\n- Sin EPDR: ${hoy.sin_epdr || 0}\n- Sin parches: ${hoy.sin_parches || 0}\n- Sin ningún agente: ${hoy.sin_ambos || 0}\n- Agente fallido: ${hoy.agentes_fallidos || 0}\n- Agente mudo: ${hoy.agentes_mudos || 0}\n- Fuera del dominio: ${hoy.no_gobernados || 0}` +\nbloque('Degradados desde ayer', g.DEGRADADO) +\nbloque('Equipos nuevos', g.NUEVO) +\nbloque('Desaparecidos', g.DESAPARECIDO) +\nbloque('Remediados', g.REMEDIADO) +\n(delta.length === 0 ? '\\n\\n_Sin cambios respecto a ayer._' : '');\n\n// ---------- Mensaje correo (HTML) ----------\nfunction filasHtml(filas, limite = 15) {\n  return filas.slice(0, limite).map(r => `\n    <tr>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${r.host}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${r.tipo_equipo || ''}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${r.ad_descripcion || ''}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${r.estado_ayer || '—'} → <b>${r.estado_hoy || '—'}</b></td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${r.accion || ''}</td>\n    </tr>`).join('');\n}\n\nfunction seccionHtml(titulo, filas, color) {\n  if (!filas.length) return '';\n  const extra = filas.length > 15\n    ? `<p style=\"color:#666;font-size:12px\">...y ${filas.length - 15} más. Ver Power BI.</p>` : '';\n  return `\n  <h3 style=\"color:${color};margin:20px 0 6px\">${titulo} (${filas.length})</h3>\n  <table style=\"border-collapse:collapse;width:100%;font-size:13px\">\n    <tr style=\"background:#f5f5f5\">\n      <th style=\"padding:6px 10px;text-align:left\">Equipo</th>\n      <th style=\"padding:6px 10px;text-align:left\">Tipo</th>\n      <th style=\"padding:6px 10px;text-align:left\">Asignado a</th>\n      <th style=\"padding:6px 10px;text-align:left\">Cambio</th>\n      <th style=\"padding:6px 10px;text-align:left\">Acción</th>\n    </tr>${filasHtml(filas)}\n  </table>${extra}`;\n}\n\nconst colorKpi = cobHoy >= 98 ? '#107c10' : (cobHoy >= 90 ? '#c19c00' : '#a4262c');\n\nconst mensajeCorreo = `\n<div style=\"font-family:Segoe UI,Arial,sans-serif;max-width:900px;color:#222\">\n  <h2 style=\"margin-bottom:4px\">Cobertura de controles — ${fechaSnap || 'sin datos'}</h2>\n  <p style=\"color:#666;margin-top:0;font-size:13px\">\n    Conciliación Active Directory · Patch Manager Plus · WatchGuard EPDR\n  </p>\n  <div style=\"background:#fafafa;border-left:4px solid ${colorKpi};padding:14px 18px;margin:16px 0\">\n    <div style=\"font-size:34px;font-weight:600;color:${colorKpi}\">${cobHoy}%</div>\n    <div style=\"color:#666;font-size:13px\">\n      ${hoy.con_cobertura || 0} de ${hoy.base_activa_ad || 0} equipos activos\n      ${flecha ? ` &nbsp;·&nbsp; ${flecha} vs. ayer` : ''}\n    </div>\n    <div style=\"margin-top:8px;font-size:14px\"><b>${hoy.criticos || 0}</b> equipos requieren atención</div>\n  </div>\n  <h3 style=\"margin:20px 0 6px\">Cobertura por tipo</h3>\n  <table style=\"border-collapse:collapse;width:100%;font-size:13px\">\n    <tr style=\"background:#f5f5f5\">\n      <th style=\"padding:6px 10px;text-align:left\">Tipo</th>\n      <th style=\"padding:6px 10px;text-align:right\">Total</th>\n      <th style=\"padding:6px 10px;text-align:right\">Completos</th>\n      <th style=\"padding:6px 10px;text-align:right\">Críticos</th>\n      <th style=\"padding:6px 10px;text-align:right\">Cobertura</th>\n    </tr>\n    ${tipos.map(t => `\n    <tr>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${t.tipo_equipo}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee;text-align:right\">${t.total}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee;text-align:right\">${t.completos}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee;text-align:right\">${t.criticos}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee;text-align:right\"><b>${t.cobertura_pct}%</b></td>\n    </tr>`).join('')}\n  </table>\n  ${seccionHtml('Degradados desde ayer', g.DEGRADADO, '#a4262c')}\n  ${seccionHtml('Equipos nuevos', g.NUEVO, '#0078d4')}\n  ${seccionHtml('Desaparecidos', g.DESAPARECIDO, '#8a8886')}\n  ${seccionHtml('Remediados', g.REMEDIADO, '#107c10')}\n  ${delta.length === 0 ? '<p style=\"color:#107c10;margin-top:20px\">Sin cambios respecto a ayer.</p>' : ''}\n  <p style=\"color:#888;font-size:11px;margin-top:28px;border-top:1px solid #eee;padding-top:10px\">\n    Generado automáticamente. Detalle completo en Power BI.\n  </p>\n</div>`;\n\n// Solo se notifica si hay algo que decir\nconst hayCambios = g.DEGRADADO.length > 0 || g.NUEVO.length > 0 ||\n                   g.DESAPARECIDO.length > 0 || g.REMEDIADO.length > 0;\n\nreturn [{ json: {\n  snapshot_date: fechaSnap,\n  datos_frescos: datosFrescos,\n  cobertura_pct: cobHoy,\n  variacion,\n  criticos: hoy.criticos || 0,\n  base_activa_ad: hoy.base_activa_ad || 0,\n  total_cambios: delta.length,\n  degradados: g.DEGRADADO.length,\n  nuevos: g.NUEVO.length,\n  remediados: g.REMEDIADO.length,\n  hay_cambios: hayCambios,\n  asunto: `[TI] Cobertura de controles ${cobHoy}% — ${hoy.criticos || 0} equipos críticos (${fechaSnap})`,\n  mensaje_teams: mensajeTeams,\n  mensaje_correo: mensajeCorreo,\n}}];\n"
+      },
+      "id": "armar-reporte",
+      "name": "Armar reporte",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -140,
+        340
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f1",
+              "leftValue": "={{ $json.datos_frescos }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "datos-frescos",
+      "name": "Datos frescos",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        100,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.hay_cambios }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "hay-cambios",
+      "name": "Hay cambios",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        340,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "channelMessage",
+        "operation": "create",
+        "contentType": "html",
+        "message": "={{ $json.mensaje_teams }}"
+      },
+      "id": "teams---reporte",
+      "name": "Teams - Reporte",
+      "type": "n8n-nodes-base.microsoftTeams",
+      "typeVersion": 2,
+      "position": [
+        600,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "subject": "={{ $json.asunto }}",
+        "bodyContent": "={{ $json.mensaje_correo }}",
+        "toRecipients": "={{ $env.CORREO_DESTINATARIOS }}",
+        "additionalFields": {
+          "bodyContentType": "html"
+        }
+      },
+      "id": "correo---reporte",
+      "name": "Correo - Reporte",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [
+        600,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst j = $input.first().json;\nreturn [{ json: {\n  asunto: '[TI] ALERTA: la conciliacion no se ejecuto hoy',\n  mensaje_teams:\n    `**Pipeline de conciliacion sin datos de hoy**\\n\\n` +\n    `Ultimo snapshot en SQL Server: **${j.snapshot_date || 'ninguno'}**\\n` +\n    `Esperado: **${new Date().toISOString().slice(0,10)}**\\n\\n` +\n    `El job de las 02:00 no corrio o fallo. Revisar:\\n` +\n    `- \\`/var/log/aiops.log\\` en el host\\n` +\n    `- \\`docker compose run --rm conciliacion --modo completo\\`\\n` +\n    `- Credenciales de ADManager, Patch Manager y WatchGuard`,\n}}];\n"
+      },
+      "id": "preparar-alerta",
+      "name": "Preparar alerta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        340,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "channelMessage",
+        "operation": "create",
+        "contentType": "html",
+        "message": "={{ $json.mensaje_teams }}"
+      },
+      "id": "teams---alerta-pipeline",
+      "name": "Teams - Alerta pipeline",
+      "type": "n8n-nodes-base.microsoftTeams",
+      "typeVersion": 2,
+      "position": [
+        600,
+        500
+      ]
+    }
+  ],
+  "connections": {
+    "Programado 06:00": {
+      "main": [
+        [
+          {
+            "node": "SQL - KPI hoy y ayer",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "SQL - Delta vs ayer",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "SQL - Cobertura por tipo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SQL - Cobertura por tipo": {
+      "main": [
+        [
+          {
+            "node": "Armar reporte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar reporte": {
+      "main": [
+        [
+          {
+            "node": "Datos frescos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Datos frescos": {
+      "main": [
+        [
+          {
+            "node": "Hay cambios",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hay cambios": {
+      "main": [
+        [
+          {
+            "node": "Teams - Reporte",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Correo - Reporte",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Preparar alerta": {
+      "main": [
+        [
+          {
+            "node": "Teams - Alerta pipeline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "America/Santo_Domingo"
+  },
+  "tags": [
+    {
+      "name": "AIOps"
+    },
+    {
+      "name": "Reporte"
+    }
+  ]
+}

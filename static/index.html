@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compliance de Controles — Infraestructura TI</title>
+<link rel="stylesheet" href="/assets/app.280d91f411.css">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header class="barra-superior">
+  <div class="titulo"><h1>Compliance de Controles de Seguridad</h1><p>Active Directory · Patch Manager Plus · WatchGuard EPDR</p></div>
+  <div class="estado-pipeline" role="status" aria-live="polite">
+    <span class="punto" id="punto-estado"></span><span id="texto-estado">Conectando…</span><span id="hora-actualizado" style="color:var(--gris-claro)"></span>
+    <button class="boton" id="btn-refrescar" type="button" data-action="refresh" title="Recargar datos" aria-label="Recargar datos"><span>↻</span></button>
+  </div>
+</header>
+<nav role="tablist" aria-label="Vistas del dashboard">
+  <button role="tab" data-action="vista" data-vista="panorama" aria-selected="true">Panorama</button>
+  <button role="tab" data-action="vista" data-vista="cola" aria-selected="false">Cola de trabajo</button>
+  <button role="tab" data-action="vista" data-vista="evolucion" aria-selected="false">Evolución</button>
+  <button role="tab" data-action="vista" data-vista="comparar" aria-selected="false">Comparar fechas</button>
+  <button role="tab" data-action="vista" data-vista="trayectoria" aria-selected="false">Trayectoria</button>
+  <button role="tab" data-action="vista" data-vista="diferencias" aria-selected="false">Diferencias de inventario</button>
+  <button role="tab" data-action="vista" data-vista="higiene" aria-selected="false">Higiene de AD</button>
+  <!-- 1) En <nav>, después de "Higiene de AD": -->
+  <button role="tab" data-action="vista" data-vista="mfa" aria-selected="false">MFA</button>
+
+</nav>
+<main id="main">
+<div id="aviso-panorama"></div>   <!-- estado del pipeline / demo / sin conexion: visible en TODAS las vistas -->
+<div id="zona-fecha">
+  <div class="barra-fecha" id="barra-fecha" hidden>
+    <button class="boton" type="button" data-action="fecha-step" data-step="1" title="Snapshot anterior">‹ Anterior</button>
+    <select id="selector-fecha" aria-label="Fecha del snapshot"></select>
+    <button class="boton" type="button" data-action="fecha-step" data-step="-1" title="Snapshot siguiente">Siguiente ›</button>
+    <button class="boton primario" id="btn-hoy" type="button" data-action="fecha-hoy" hidden>Ir al último</button>
+    <span class="contador" id="info-historico"></span>
+  </div>
+  <div id="aviso-fecha-pasada"></div>
+</div>
+
+<section class="vista activa" id="vista-panorama" role="tabpanel">
+  <div id="aviso-calidad"></div><div id="aviso-panorama-kpi"></div>
+  <div class="grid g4">
+    <div class="tarjeta"><h3>Compliance general</h3><div class="kpi" id="kpi-compliance">—</div><div class="kpi-detalle" id="kpi-compliance-detalle"></div><div class="barra-progreso"><span id="kpi-compliance-barra"></span></div><div class="kpi-delta" id="kpi-compliance-delta"></div>
+      <button type="button" class="chip rojo" id="chip-incumplen" data-action="drill" data-drill="incumplen" hidden></button></div>
+    <div class="tarjeta"><h3>Protección EPDR</h3><div class="kpi" id="kpi-proteccion">—</div><div class="kpi-detalle" id="kpi-proteccion-detalle"></div><div class="barra-progreso"><span id="kpi-proteccion-barra"></span></div><div class="kpi-delta" id="kpi-proteccion-delta"></div>
+      <button type="button" class="chip rojo" id="chip-epdr" data-action="drill" data-drill="sin-epdr" hidden></button></div>
+    <div class="tarjeta"><h3>Gestión de parches</h3><div class="kpi" id="kpi-parches">—</div><div class="kpi-detalle" id="kpi-parches-detalle"></div><div class="barra-progreso"><span id="kpi-parches-barra"></span></div><div class="kpi-delta" id="kpi-parches-delta"></div>
+      <button type="button" class="chip ambar" id="chip-parches" data-action="drill" data-drill="sin-parches" hidden></button></div>
+    <div class="tarjeta"><h3>Equipos incumpliendo</h3><button type="button" class="kpi" id="kpi-incumplen" style="color:var(--rojo)" data-action="drill" data-drill="incumplen" title="Ver los equipos">—</button><div class="kpi-detalle" id="kpi-brecha"></div><div id="antiguedad-resumen" style="margin-top:11px"></div></div>
+  </div>
+  <div class="grid g3">
+    <div class="tarjeta"><div class="tarjeta-cabecera"><h3>Tendencia de compliance</h3><select id="dias-tendencia" aria-label="Rango de la tendencia"><option value="14">14 días</option><option value="30" selected>30 días</option><option value="90">90 días</option></select></div><div id="grafico-tendencia"><div class="skeleton" style="height:200px"></div></div></div>
+    <div class="tarjeta"><h3>Por tipo de equipo</h3><div id="tabla-tipo"><div class="skeleton" style="height:140px"></div></div></div>
+    <div class="tarjeta"><h3>Motivos de incumplimiento</h3><div id="pareto-motivos"><div class="skeleton" style="height:140px"></div></div></div>
+  </div>
+  <div class="tarjeta"><h3>Compliance por unidad organizativa</h3><div id="tabla-ou"><div class="skeleton" style="height:100px"></div></div></div>
+</section>
+
+<section class="vista" id="vista-cola" role="tabpanel"><div class="tarjeta"><div id="cola-error"></div><div id="grid-cola"></div></div></section>
+
+<section class="vista" id="vista-evolucion" role="tabpanel">
+  <div class="tarjeta"><div class="tarjeta-cabecera"><h3>Evolución del compliance</h3><div style="display:flex;gap:9px">
+    <select id="rango-dias" aria-label="Rango"><option value="30">Últimos 30 días</option><option value="90" selected>Últimos 90 días</option><option value="180">Últimos 6 meses</option><option value="365">Último año</option><option value="0">Todo el histórico</option></select>
+    <select id="granularidad" aria-label="Granularidad"><option value="dia" selected>Por día</option><option value="semana">Por semana</option><option value="mes">Por mes</option></select></div></div>
+    <div id="grafico-tendencia-larga"><div class="skeleton" style="height:280px"></div></div></div>
+  <div class="tarjeta"><h3>Equipos con más días incumpliendo</h3><div class="nota-vista">Reincidencia acumulada en todo el histórico. Un equipo que aparece aquí repetidamente suele tener un problema de fondo, no un incidente puntual.</div><div id="error-reincidentes"></div><div id="grid-reincidentes"></div></div>
+</section>
+
+<section class="vista" id="vista-comparar" role="tabpanel">
+  <div class="tarjeta" style="margin-bottom:16px"><h3>Comparar dos fechas</h3><div class="filtros"><label class="etiqueta-campo" for="cmp-fecha-a">Desde</label><select id="cmp-fecha-a"></select><label class="etiqueta-campo" for="cmp-fecha-b">hasta</label><select id="cmp-fecha-b"></select><button class="boton primario" type="button" data-action="comparar">Comparar</button></div></div>
+  <div id="resultado-comparacion"><div class="vacio">Elige dos fechas y pulsa <b>Comparar</b></div></div>
+</section>
+
+<section class="vista" id="vista-trayectoria" role="tabpanel">
+  <div class="tarjeta" style="margin-bottom:16px"><h3>Historial de un equipo</h3><div class="filtros"><div class="campo-busqueda">
+    <input type="search" id="busca-equipo" placeholder="Nombre del equipo o de la persona…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sugerencias" aria-label="Buscar equipo"><div id="sugerencias" class="sugerencias" role="listbox"></div></div>
+    <label class="etiqueta-check"><input type="checkbox" id="solo-cambios"> Solo días con cambios</label></div></div>
+  <div id="resultado-trayectoria"><div class="vacio">Busca un equipo para ver su historial completo</div></div>
+</section>
+
+<section class="vista" id="vista-diferencias" role="tabpanel">
+  <div class="grid g2"><div class="tarjeta"><h3>Inventario por fuente</h3><div class="venn" id="venn-fuentes"></div><div id="tabla-brechas"><div class="skeleton" style="height:120px"></div></div></div>
+    <div class="tarjeta"><h3>Combinaciones de presencia</h3><div id="tabla-combinaciones"><div class="skeleton" style="height:120px"></div></div></div></div>
+  <div class="tarjeta"><h3>Equipos fuera de gobierno</h3><div class="nota-vista">Tienen agente instalado pero no existen en Active Directory. No entran al indicador de compliance, pero son riesgo de gobierno.</div><div class="tabla-scroll" id="tabla-no-gobernados"></div></div>
+</section>
+
+<section class="vista" id="vista-higiene" role="tabpanel">
+  <div class="tarjeta"><h3>Objetos candidatos a limpieza</h3><div class="aviso info"><span>Estos equipos están <b>fuera del indicador de compliance</b> a propósito: no son incumplimiento, son higiene de Active Directory. Depurarlos sube el indicador sin instalar un solo agente.</span></div><div id="error-higiene"></div><div id="grid-higiene"></div></div>
+</section>
+
+<!-- 2) Dentro de <main>, después de la sección vista-higiene: -->
+<section class="vista" id="vista-mfa" role="tabpanel">
+  <div class="tarjeta" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <div><h3 style="margin:0 0 4px">Cumplimiento MFA por tenant</h3>
+      <div class="nota-vista" style="margin:0">Alcance: usuarios <b>habilitados</b> que <b>no son invitados</b>.
+        Cumple = tiene un método MFA fuerte registrado y permitido por la política (Entra ID «MFA capable»).</div></div>
+    <div class="contador" id="mfa-fecha"></div>
+  </div>
+  <div id="mfa-contenido"></div>
+</section>
+</main>
+<footer>Fuente: <span class="mono">AIOPS.dbo.vw_compliance_*</span> · Denominador: equipos vigentes en Active Directory · Un equipo cumple cuando tiene EPDR y agente de parches instalados y comunicando en los últimos 30 días.</footer>
+<script src="/assets/app.63540d2020.js" defer></script>
+</body>
+</html>

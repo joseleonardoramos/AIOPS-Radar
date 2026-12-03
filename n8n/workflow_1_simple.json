@@ -1,0 +1,185 @@
+{
+  "name": "AIOps 1 - Conciliacion via contenedor (recomendado)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 2 * * *"
+            }
+          ]
+        }
+      },
+      "id": "programado-0200",
+      "name": "Programado 02:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "command": "docker run --rm --env-file /opt/aiops/.env conciliacion-aiops:2.0 --modo json --silencioso"
+      },
+      "id": "ejecutar-conciliacion",
+      "name": "Ejecutar conciliacion",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst salida = $input.first().json;\nconst texto = salida.stdout || salida.stderr || '';\nlet datos;\ntry { datos = JSON.parse(texto); }\ncatch (e) { throw new Error('El contenedor no devolvio JSON valido: ' + String(texto).slice(0,500)); }\n\nconst r = datos.resumen || {};\nconst equipos = datos.equipos || [];\nconst criticos = equipos.filter(e => e.critico === true || e.critico === 1);\n\nconst lista = criticos.slice(0,15)\n  .map(e => `- **${e.host}** (${e.estado})` + (e.ad_descripcion ? ` - ${e.ad_descripcion}` : ''))\n  .join('\\n');\nconst porTipo = Object.entries(r.por_tipo || {})\n  .map(([t,d]) => `- ${t}: ${d.cobertura_pct}% (${d.completos}/${d.total})`).join('\\n');\n\nreturn [{ json: {\n  snapshot_date: r.snapshot_date,\n  cobertura_pct: r.cobertura_completa_pct,\n  total_equipos: r.total_equipos,\n  base_activa_ad: r.base_activa_ad,\n  total_criticos: r.criticos,\n  conteos_crudos: r.conteos_crudos,\n  descartados: r.descartados_por_filtro,\n  filtro_ou: r.filtro_ou_incluidas,\n  por_estado: r.por_estado,\n  hay_criticos: criticos.length > 0,\n  hosts_criticos: criticos.map(e => e.host),\n  mensaje_teams:\n    `**Conciliacion AD / Patch Manager / EPDR** - ${r.snapshot_date}\\n\\n` +\n    `Cobertura completa: **${r.cobertura_completa_pct}%** (${r.base_activa_ad} equipos activos)\\n` +\n    `Equipos criticos: **${r.criticos}**\\n\\n` +\n    `**Por tipo:**\\n${porTipo}\\n\\n` +\n    `**Fuentes:** AD ${r.conteos_crudos?.ad} | PMP ${r.conteos_crudos?.patch_manager} | EPDR ${r.conteos_crudos?.epdr}\\n` +\n    `**Filtro OU:** ${JSON.stringify(r.filtro_ou_incluidas)}\\n\\n` +\n    (lista ? `**Excepciones:**\\n${lista}` : 'Sin excepciones.') +\n    (criticos.length > 15 ? `\\n\\n...y ${criticos.length-15} mas. Ver Power BI.` : ''),\n}}];\n"
+      },
+      "id": "procesar-resultado",
+      "name": "Procesar resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -20,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.total_criticos }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "hay-criticos",
+      "name": "Hay criticos",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "channelMessage",
+        "operation": "create",
+        "contentType": "html",
+        "message": "={{ $json.mensaje_teams }}"
+      },
+      "id": "teams---alerta",
+      "name": "Teams - Alerta",
+      "type": "n8n-nodes-base.microsoftTeams",
+      "typeVersion": 2,
+      "position": [
+        440,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "project": "={{ $env.JIRA_PROYECTO }}",
+        "issueType": "={{ $env.JIRA_TIPO_INCIDENCIA }}",
+        "summary": "=[AIOps] {{ $json.total_criticos }} equipos sin cobertura - {{ $json.snapshot_date }}",
+        "additionalFields": {
+          "description": "={{ $json.mensaje_teams }}"
+        }
+      },
+      "id": "jira---ticket",
+      "name": "Jira - Ticket",
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        440,
+        380
+      ]
+    }
+  ],
+  "connections": {
+    "Programado 02:00": {
+      "main": [
+        [
+          {
+            "node": "Ejecutar conciliacion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ejecutar conciliacion": {
+      "main": [
+        [
+          {
+            "node": "Procesar resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procesar resultado": {
+      "main": [
+        [
+          {
+            "node": "Hay criticos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hay criticos": {
+      "main": [
+        [
+          {
+            "node": "Teams - Alerta",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Jira - Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "America/Santo_Domingo"
+  },
+  "tags": [
+    {
+      "name": "AIOps"
+    },
+    {
+      "name": "Seguridad"
+    }
+  ]
+}

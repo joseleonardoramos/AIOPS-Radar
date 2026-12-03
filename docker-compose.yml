@@ -1,0 +1,95 @@
+# =====================================================================================================================
+#  Sistema de compliance: conciliacion (AD + Patch Manager Plus + WatchGuard EPDR)  ->  SQL Server AIOPS  ->  dashboard
+#
+#    docker compose build
+#    docker compose up -d                              # dashboard (8081) + programador diario (02:00)
+#    docker compose run --rm conciliacion --solo ad    # los comandos de siempre del job (ver README)
+#    docker compose run --rm conciliacion --modo completo
+#
+#  Un solo archivo .env (el del pipeline de siempre) + 3 variables nuevas para el dashboard (ver .env.ejemplo).
+#  El dashboard NO recibe los tokens de AD/Patch Manager/EPDR: solo las variables de SQL de lectura.
+# =====================================================================================================================
+name: compliance
+
+x-pipeline: &pipeline
+  build: { context: ., target: pipeline }
+  image: conciliacion-aiops:2.0
+  env_file: .env
+  user: "${PIPELINE_USER:-10001}"          # dueño de ./salida (ver README: ./ejecutar.sh preparar). 0 = root
+  volumes:
+    - ./salida:/app/salida
+    # Certificados internos (opcional): habilita TLS verificado.   - ./certs:/certs:ro
+  # El contenedor usa el DNS de Docker, que NO resuelve elcatador.local: completa las IPs reales (o usa --network host).
+  extra_hosts:
+    - "catsrvadmad01.elcatador.local:192.168.69.151"
+    - "catsrvwsus01.elcatador.local:192.168.69.92"
+    - "catsrvdev01.elcatador.local:192.168.67.11"
+  environment:
+    - TZ=America/Santo_Domingo
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+
+services:
+  # ---- Es un JOB: arranca, trabaja y sale. NO levanta tu n8n existente. -----------------------------------------------
+  conciliacion:
+    <<: *pipeline
+    container_name: conciliacion-aiops
+    restart: "no"
+    profiles: ["job"]
+
+  # ---- Reemplaza al cron del host: corre la conciliacion todos los dias a PROGRAMADOR_HORA (02:00) ---------------------
+  programador:
+    <<: *pipeline
+    container_name: conciliacion-programador
+    restart: unless-stopped
+    entrypoint: ["python", "extractores/programador.py"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(0 if time.time()-os.path.getmtime('/app/salida/.programador_latido')<180 else 1)"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # ---- Pantalla web + API (solo lectura sobre las vistas vw_*) -------------------------------------------------------
+  dashboard:
+    build:
+      context: .
+      target: dashboard
+      args: { INCLUDE_DEMO: "${INCLUDE_DEMO:-false}" }
+    image: compliance-dashboard:2.0
+    container_name: compliance-dashboard-v2
+    restart: unless-stopped
+    ports: ["${PUERTO:-8081}:8080"]
+    environment:
+      MODO_DEMO: "${MODO_DEMO:-false}"
+      SQL_SERVIDOR: "${SQL_SERVIDOR:-catsrvdev01.elcatador.local}"
+      SQL_BASE_DATOS: "${SQL_BASE_DATOS:-AIOPS}"
+      SQL_USUARIO: "${DASH_SQL_USUARIO:-svc_aiops_lectura}"
+      SQL_CLAVE: "${DASH_SQL_CLAVE:-}"
+      SQL_DRIVER: "${SQL_DRIVER:-ODBC Driver 17 for SQL Server}"
+      SQL_ENCRYPT: "${SQL_ENCRYPT:-no}"
+      SQL_TRUST_CERT: "${SQL_TRUST_CERT:-yes}"
+      META_COMPLIANCE: "${META_COMPLIANCE:-98}"
+      FRESCURA_DIAS_MAX: "${FRESCURA_DIAS_MAX:-1}"
+      WEB_CONCURRENCY: "${WEB_CONCURRENCY:-2}"
+      POOL_SIZE: "${POOL_SIZE:-8}"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+      FORWARDED_ALLOW_IPS: "${FORWARDED_ALLOW_IPS:-127.0.0.1}"
+      HSTS: "${HSTS:-false}"
+      AUTH_BASIC_USER: "${AUTH_BASIC_USER:-}"
+      AUTH_BASIC_PASSWORD: "${AUTH_BASIC_PASSWORD:-}"
+      PIPELINE_SALIDA: /app/salida
+      TZ: America/Santo_Domingo
+    volumes:
+      - ./salida:/app/salida:ro               # solo para mostrar el resultado de la ultima corrida
+    # Si el contenedor no resuelve el nombre del servidor SQL: usa SQL_SERVIDOR=<ip> en el .env o docker-compose.hosts.yml
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 200
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }

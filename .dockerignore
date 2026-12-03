@@ -1,0 +1,11 @@
+.git
+.env
+**/__pycache__
+**/*.pyc
+tests/
+frontend/
+docs/
+.orig/
+salida/
+*.zip
+.pytest_cache
