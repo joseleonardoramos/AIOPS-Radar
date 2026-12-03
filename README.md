@@ -1,4 +1,4 @@
-# Sistema de compliance de controles — conciliacion + SQL Server + dashboard
+# AIOPS-Radar · Tablero de Riesgo TI — conciliacion + SQL Server + dashboard
 
 Une en un solo proyecto lo que tenias en dos carpetas (`conciliacion-backend` y `conciliacion-dashboard`):
 

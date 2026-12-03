@@ -28,5 +28,9 @@ Todos los endpoints son **GET** y de solo lectura. Los que llevan `fecha` acepta
 | `/api/consistencia` | ¿Las vistas SQL cuadran entre si y con el detalle? | `fecha` |
 | `/api/diagnostico` | Verifica que la BD cumple el contrato que la app espera | — |
 | `/api/exportar/{recurso}` | CSV con BOM para Excel (queda en el log de auditoria) | `recurso`*, `fecha` |
+| `/api/mfa/fechas` | Fechas con snapshot de MFA | — |
+| `/api/mfa/resumen` | Cumplimiento MFA por tenant (habilitados, sin invitados) | `fecha` |
+| `/api/mfa/usuarios` | Usuarios detras de cada numero (drill-down) | `tenant`*, `filtro`, `valor`, `fecha` |
+| `/api/mfa/tendencia` | Serie diaria del % de cumplimiento de un tenant | `tenant`*, `dias` |
 
 `*` = obligatorio.

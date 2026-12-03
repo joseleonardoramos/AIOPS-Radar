@@ -54,7 +54,7 @@ def test_compose_servicios_y_endurecimiento():
     assert set(c) == {"conciliacion", "programador", "dashboard"}
     assert c["conciliacion"]["profiles"] == ["job"] and c["conciliacion"]["restart"] == "no" and c["conciliacion"]["build"]["target"] == "pipeline"
     assert c["programador"]["entrypoint"][-1] == "extractores/programador.py" and c["programador"]["restart"] == "unless-stopped"
-    assert c["dashboard"]["build"]["target"] == "dashboard" and c["dashboard"]["image"] == "compliance-dashboard:2.0"
+    assert c["dashboard"]["build"]["target"] == "dashboard" and c["dashboard"]["image"] == "aiops-radar-dashboard:2.0"
     for s in ("programador", "dashboard"):
         assert c[s]["read_only"] is True and c[s]["cap_drop"] == ["ALL"] and "no-new-privileges:true" in c[s]["security_opt"]
     assert "./salida:/app/salida:ro" in c["dashboard"]["volumes"] and "./salida:/app/salida" in c["conciliacion"]["volumes"]
@@ -70,9 +70,9 @@ def test_el_dashboard_no_recibe_ningun_secreto_de_las_fuentes():
 
 def test_el_pipeline_y_el_programador_usan_la_misma_imagen_y_el_tag_que_espera_n8n():
     c = compose()["services"]
-    assert c["conciliacion"]["image"] == c["programador"]["image"] == "conciliacion-aiops:2.0"
+    assert c["conciliacion"]["image"] == c["programador"]["image"] == "aiops-radar-pipeline:2.0"
     wf = (RAIZ / "n8n" / "workflow_1_simple.json").read_text(encoding="utf-8")
-    assert "conciliacion-aiops:2.0 --modo json --silencioso" in wf
+    assert "aiops-radar-pipeline:2.0 --modo json --silencioso" in wf
 
 
 def test_todas_las_variables_del_compose_estan_en_el_env_ejemplo():

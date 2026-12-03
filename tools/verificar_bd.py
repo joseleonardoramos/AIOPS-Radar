@@ -3,7 +3,7 @@
 
   python tools/verificar_bd.py --url http://localhost:8081      contra un dashboard en marcha
   python -m tools.verificar_bd --directo                         directo contra SQL (usa las variables SQL_* del entorno)
-  docker exec compliance-dashboard-v2 python -m tools.verificar_bd --directo
+  docker exec aiops-radar-dashboard python -m tools.verificar_bd --directo
 Codigo de salida: 0 todo bien · 1 hay algo que corregir · 2 no se pudo verificar.
 """
 import argparse

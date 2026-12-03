@@ -31,7 +31,7 @@ def connection_string(s: Settings) -> str:
     server = s.sql_servidor + (f",{s.sql_puerto}" if s.sql_puerto else "")
     return ";".join([f"DRIVER={{{s.sql_driver}}}", f"SERVER={server}", f"DATABASE={s.sql_base_datos}", f"UID={s.sql_usuario}",
                      f"PWD={_escape_odbc(s.sql_clave)}", f"Encrypt={s.sql_encrypt}",
-                     f"TrustServerCertificate={s.sql_trust_cert}", "APP=compliance-dashboard"])
+                     f"TrustServerCertificate={s.sql_trust_cert}", "APP=aiops-radar-dashboard"])
 
 
 def normalize(value: Any) -> Any:

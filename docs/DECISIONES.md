@@ -1,0 +1,12 @@
+# AIOPS-Radar — Decisiones de implementación
+
+| # | Fecha | Decisión | Motivo | Descartado |
+|---|---|---|---|---|
+| F-R1 | 2026-12-03 | Renombrado de imágenes (`aiops-radar-pipeline:2.0`, `aiops-radar-dashboard:2.0`), contenedores (`aiops-radar-job`, `aiops-radar-programador`, `aiops-radar-dashboard`) y proyecto Compose (`aiops-radar`) | Nombre del sistema según `RENOMBRADO_AIOPS_RADAR.md` | Mantener nombres viejos |
+| F-R2 | 2026-12-03 | El servicio Compose del job se llama `conciliacion` (sin cambio) | Evita romper comandos y documentación de operación | Renombrar el servicio |
+| F-R3 | 2026-12-03 | Las etiquetas `APP=` de las conexiones SQL pasan a `aiops-radar-dashboard` y `aiops-radar-mfa` | Identificación consistente en `sys.dm_exec_sessions`; no es un objeto de base de datos | Dejar los nombres viejos |
+| F-R4 | 2026-12-03 | La palabra "conciliación" como término funcional (módulos, mensajes de log, `prueba_conciliacion.py`) no cambia | El renombrado cubre nombres de producto, imagen y contenedor, no el vocabulario del proceso | Renombrar todas las apariciones |
+| F-R5 | 2026-12-03 | El dashboard v1 (`compliance-dashboard`, puerto 8080) no se toca | Sigue en paralelo hasta que se apague (CLAUDE §12, pregunta 16) | Renombrarlo |
+| F-R6 | 2026-12-03 | Base `AIOPS`, usuarios `svc_aiops_*`, vistas `vw_*` y variables del `.env` sin cambio | Ver `RENOMBRADO_AIOPS_RADAR.md` §2 | — |
+
+Historial de decisiones de parches: `docs/DECISIONES_PARCHES.md`.

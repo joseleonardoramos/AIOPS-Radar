@@ -5,7 +5,7 @@ flowchart LR
   AD[ADManager Plus<br/>API v2] --> X
   PMP[Patch Manager Plus<br/>API 1.4 SoM] --> X
   EP[WatchGuard EPDR<br/>API v1] --> X
-  subgraph PIPE[Contenedor conciliacion-aiops · extractores/]
+  subgraph PIPE[Contenedor aiops-radar-job · extractores/]
     X[fuente_*.py<br/>reintentos · paginacion] --> D[deduplicar<br/>por hostname] --> C[conciliar.py<br/>estados y cobertura] --> G{guardia}
     G -- ok --> L[cargar_sql.py<br/>DELETE+INSERT en 1 transaccion]
     G -- falla --> A[aborta: la BD no se toca]

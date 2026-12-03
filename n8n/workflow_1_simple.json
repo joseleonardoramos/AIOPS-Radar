@@ -23,7 +23,7 @@
     },
     {
       "parameters": {
-        "command": "docker run --rm --env-file /opt/aiops/.env conciliacion-aiops:2.0 --modo json --silencioso"
+        "command": "docker run --rm --env-file /opt/aiops/.env aiops-radar-pipeline:2.0 --modo json --silencioso"
       },
       "id": "ejecutar-conciliacion",
       "name": "Ejecutar conciliacion",

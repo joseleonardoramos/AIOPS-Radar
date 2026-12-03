@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Una sola receta, dos imagenes:
-#   --target pipeline   conciliacion-aiops:2.0    extractores + conciliacion + carga a SQL (job y programador)
-#   --target dashboard  compliance-dashboard:2.0  API + pantalla web (solo lectura)   <- ultimo stage: es el que se construye por defecto
+#   --target pipeline   aiops-radar-pipeline:2.0    extractores + conciliacion + carga a SQL (job y programador)
+#   --target dashboard  aiops-radar-dashboard:2.0  API + pantalla web (solo lectura)   <- ultimo stage: es el que se construye por defecto
 FROM python:3.12-slim-bookworm AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 TZ=America/Santo_Domingo
@@ -27,7 +27,7 @@ COPY requirements-pipeline.txt .
 RUN pip install -r requirements-pipeline.txt
 COPY extractores/ extractores/
 USER appuser
-# Mismo contrato que el contenedor original: `docker run ... conciliacion-aiops --modo json --silencioso`
+# Mismo contrato que el contenedor original: `docker run ... aiops-radar-pipeline --modo json --silencioso`
 ENTRYPOINT ["python", "extractores/main.py"]
 CMD ["--modo", "diagnostico"]
 

@@ -62,9 +62,7 @@ capturas) y no tolera conclusiones falsas.
 | Usuarios SQL | `svc_aiops_carga` · `svc_aiops_lectura` (**no se renombran**) |
 | Vistas | `vw_*` (**no se renombran**) |
 
-Hasta completar la Fase R (`docs/RENOMBRADO_AIOPS_RADAR.md`) el código todavía usa los nombres viejos
-(`conciliacion-aiops:2.0`, `compliance-dashboard:2.0`, proyecto `compliance`). No mezcles el
-renombrado con funcionalidad nueva.
+Fase R aplicada en la rama `fase-r-renombrado` (pendiente de aprobación). Los nombres viejos solo deben quedar en documentos históricos. No mezcles el renombrado con funcionalidad nueva.
 
 ---
 

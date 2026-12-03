@@ -9,11 +9,11 @@
 #  Un solo archivo .env (el del pipeline de siempre) + 3 variables nuevas para el dashboard (ver .env.ejemplo).
 #  El dashboard NO recibe los tokens de AD/Patch Manager/EPDR: solo las variables de SQL de lectura.
 # =====================================================================================================================
-name: compliance
+name: aiops-radar
 
 x-pipeline: &pipeline
   build: { context: ., target: pipeline }
-  image: conciliacion-aiops:2.0
+  image: aiops-radar-pipeline:2.0
   env_file: .env
   user: "${PIPELINE_USER:-10001}"          # dueño de ./salida (ver README: ./ejecutar.sh preparar). 0 = root
   volumes:
@@ -32,14 +32,14 @@ services:
   # ---- Es un JOB: arranca, trabaja y sale. NO levanta tu n8n existente. -----------------------------------------------
   conciliacion:
     <<: *pipeline
-    container_name: conciliacion-aiops
+    container_name: aiops-radar-job
     restart: "no"
     profiles: ["job"]
 
   # ---- Reemplaza al cron del host: corre la conciliacion todos los dias a PROGRAMADOR_HORA (02:00) ---------------------
   programador:
     <<: *pipeline
-    container_name: conciliacion-programador
+    container_name: aiops-radar-programador
     restart: unless-stopped
     entrypoint: ["python", "extractores/programador.py"]
     healthcheck:
@@ -59,8 +59,8 @@ services:
       context: .
       target: dashboard
       args: { INCLUDE_DEMO: "${INCLUDE_DEMO:-false}" }
-    image: compliance-dashboard:2.0
-    container_name: compliance-dashboard-v2
+    image: aiops-radar-dashboard:2.0
+    container_name: aiops-radar-dashboard
     restart: unless-stopped
     ports: ["${PUERTO:-8081}:8080"]
     environment:

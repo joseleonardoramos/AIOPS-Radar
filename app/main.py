@@ -36,7 +36,7 @@ def create_app(settings: Settings | None = None, service: Compliance | None = No
         if owned_db is not None:
             owned_db.pool.close()
 
-    app = FastAPI(title="Compliance de Controles de Seguridad", version=VERSION, lifespan=lifespan,
+    app = FastAPI(title="AIOPS-Radar · Tablero de Riesgo TI", version=VERSION, lifespan=lifespan,
                   description="Solo lectura sobre las vistas vw_compliance_* de AIOPS.")
     app.state.svc, app.state.settings = service, s
     app.include_router(router)

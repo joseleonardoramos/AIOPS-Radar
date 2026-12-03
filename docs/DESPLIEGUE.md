@@ -44,7 +44,7 @@ python tools/verificar_bd.py --url http://localhost:8081      # contrato de la B
 `docker compose ps` debe mostrar `healthy` en `programador` y `dashboard`.
 
 ## 6. Reemplazar lo anterior
-* **Cron del host / workflow 1 que ejecuta `docker run`** → ya no hace falta el cron (lo hace `programador`). Si mantienes n8n: la imagen es `conciliacion-aiops:2.0`
+* **Cron del host / workflow 1 que ejecuta `docker run`** → ya no hace falta el cron (lo hace `programador`). Si mantienes n8n: la imagen es `aiops-radar-pipeline:2.0`
   (workflow 1 ya lo trae). **No dejes ambos ejecutando `--modo completo`**: no rompe nada (es idempotente) pero duplica llamadas a las APIs.
 * **Dashboard v1** (`compliance-dashboard`, puerto 8080): corre en paralelo (la v2 usa 8081). Compara con `python tools/comparar_v1_v2.py --v1 http://localhost:8080 --v2 http://localhost:8081`
   y, cuando coincida, pon `PUERTO=8080` en el `.env`, `docker stop` la v1 y `docker compose up -d`. Regreso atras: `docker compose down && docker start <v1>`.

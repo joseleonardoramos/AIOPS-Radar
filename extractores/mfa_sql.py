@@ -19,7 +19,7 @@ def conectar():
     cs = (f"DRIVER={{{os.environ.get('SQL_DRIVER', 'ODBC Driver 17 for SQL Server')}}};SERVER={srv};"
           f"DATABASE={os.environ.get('SQL_BASE_DATOS', 'AIOPS')};UID={os.environ['SQL_USUARIO']};PWD={clave};"
           f"Encrypt={os.environ.get('SQL_ENCRYPT', 'no')};TrustServerCertificate={os.environ.get('SQL_TRUST_CERT', 'yes')};"
-          "APP=conciliacion-mfa")
+          "APP=aiops-radar-mfa")
     return pyodbc.connect(cs, timeout=30, autocommit=False)
 
 
