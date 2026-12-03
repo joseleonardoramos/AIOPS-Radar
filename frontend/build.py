@@ -22,13 +22,13 @@ def build() -> dict:
 def main() -> int:
     files = build()
     if "--check" in sys.argv:
-        ok = out.is_dir() and {str(p.relative_to(out)) for p in out.rglob("*") if p.is_file()} == set(files) and all((out / k).read_text(encoding="utf-8") == v for k, v in files.items())
+        ok = out.is_dir() and {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()} == set(files) and all((out / k).read_text(encoding="utf-8") == v for k, v in files.items())
         print("static/ esta al dia" if ok else "static/ NO corresponde al codigo fuente: ejecuta  python frontend/build.py")
         return 0 if ok else 1
     shutil.rmtree(out, ignore_errors=True)
     (out / "assets").mkdir(parents=True)
     for name, content in files.items():
-        (out / name).write_text(content, encoding="utf-8")
+        (out / name).write_text(content, encoding="utf-8", newline="\n")
     try:
         subprocess.run(["node", "--check", str(out / next(k for k in files if k.endswith(".js")))], check=True, capture_output=True)
         print("node --check OK")

@@ -17,5 +17,5 @@ for path, ops in spec["paths"].items():
     L.append(f"| `{path}` | {op.get('summary', '')} | {', '.join(f'`{p['name']}`' + ('*' if p.get('required') else '') for p in op.get('parameters', [])) or '—'} |")
 L += ["", "`*` = obligatorio.", ""]
 out = pathlib.Path(__file__).resolve().parent.parent / "docs" / "API.md"
-out.write_text("\n".join(L), encoding="utf-8")
+out.write_text("\n".join(L), encoding="utf-8", newline="\n")
 print("OK", out)
