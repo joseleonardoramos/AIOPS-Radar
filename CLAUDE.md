@@ -390,3 +390,36 @@ una regla.
 1. Ejecuta la §0 y resume el estado.
 2. Indica qué pendientes de §10 siguen vigentes.
 3. Propón el siguiente paso (la primera fase abierta) y pregunta antes de empezar.
+
+## 14. Plugins de Claude Code
+
+Este proyecto usa **Superpowers** (obra/superpowers) y **PonyTail** (DietrichGebert/ponytail).
+
+**Superpowers**
+- Los documentos de `docs/` (RENOMBRADO_AIOPS_RADAR, PARCHES_ESPECIFICACION,
+  PARCHES_PLAN_IMPLEMENTACION, DECISIONES_PARCHES) son el **diseño ya aprobado**.
+  No repitas la lluvia de ideas: pregunta solo lo que falte o lo que contradiga el código.
+- Usa `writing-plans` para convertir cada fase del plan en tareas, y TDD para cada regla:
+  primero la prueba que falla, después el código.
+- Usa `systematic-debugging` ante cualquier prueba que falle.
+- Usa `verification-before-completion` antes de declarar una fase terminada.
+- Ramas: una por fase. **Nunca** `push`, merge a `main` ni pull request sin aprobación
+  del usuario, aunque una habilidad lo sugiera.
+- Si una habilidad choca con este archivo, este archivo manda.
+
+**PonyTail**
+- Aplica "menos código": reutiliza lo que ya existe (`normalizar.py`, `http_util.py`,
+  el patrón de MFA, `DataGrid`, `Api`) antes de escribir algo nuevo.
+- **No se recortan:** pruebas, guardias de carga, contrato SQL, validación de parámetros,
+  manejo de errores, seguridad, accesibilidad ni el endurecimiento de los contenedores.
+- Si al empezar una fase no ves que PonyTail esté activo, avísame.
+
+## 15. Identidad visual y unslop
+
+- Paleta El Catador obligatoria: `docs/UI_IDENTIDAD_VISUAL.md`. Ninguna habilidad la reemplaza.
+- unslop (heydamir) puede ajustar espaciado, jerarquía, textos, iconos y detalles,
+  pero no la paleta, la accesibilidad, el drill-down ni los ids que usan las pruebas.
+  Muestra la dirección antes de editar y espera aprobación.
+- Colores de estado y tipografía: proponer y esperar aprobación (§3 y §4 del documento).
+- Orden de fases: R (renombrado) → U (identidad visual) → parches.
+
