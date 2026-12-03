@@ -43,7 +43,8 @@ def contar(ruta, sql, *params):
 
 def correr_pipeline(entorno, salida, *args, db=None, falla=None, timeout=120):
     """Ejecuta extractores/main.py EN UN PROCESO APARTE (igual que el contenedor) con el pyodbc de mentira. -> (codigo, stdout, stderr)"""
-    env = {k: v for k, v in os.environ.items() if k.startswith(("PATH", "HOME", "LANG", "LC_"))}
+    # En Windows el hijo necesita SYSTEMROOT/APPDATA/USERPROFILE para hallar los paquetes instalados por usuario.
+    env = {k: v for k, v in os.environ.items() if k.startswith(("PATH", "HOME", "LANG", "LC_", "SYSTEMROOT", "USERPROFILE", "APPDATA", "LOCALAPPDATA"))}
     env.update(entorno)
     env["PYTHONPATH"] = str(RAIZ / "tests" / "shims")
     if db:
