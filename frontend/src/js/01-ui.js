@@ -117,7 +117,7 @@
       min: s.compliance_min != null ? Number(s.compliance_min) : null, max: s.compliance_max != null ? Number(s.compliance_max) : null }));
     const vals = pts.map(p => p.valor), lo = Math.max(0, Math.floor((Math.min(...vals, meta) - 5) / 5) * 5), hi = Math.min(100, Math.ceil((Math.max(...vals, meta) + 3) / 5) * 5);
     const x = i => ML + (pts.length === 1 ? ancho / 2 : i * ancho / (pts.length - 1)), y = v => MT + alto - ((v - lo) / ((hi - lo) || 1)) * alto;
-    const ult = pts[pts.length - 1], col = toneVar(ult.valor, meta), n = compacto ? 4 : 5, clickable = !!o.onPick && gran === 'dia';
+    const ult = pts[pts.length - 1], col = o.color || toneVar(ult.valor, meta), n = compacto ? 4 : 5, clickable = !!o.onPick && gran === 'dia';
     let grid = '';
     for (let i = 0; i <= n; i++) { const v = lo + (hi - lo) / n * i; grid += `<line x1="${ML}" y1="${y(v)}" x2="${W - MR}" y2="${y(v)}" stroke="rgba(74,79,79,.15)"/><text x="${ML - 7}" y="${y(v) + 3.5}" font-size="10" fill="#4a4f4f" text-anchor="end">${v.toFixed(0)}%</text>`; }
     let banda = '';
@@ -126,7 +126,7 @@
     let ejeX = ''; for (let i = 0; i < pts.length; i += paso) ejeX += `<text x="${x(i)}" y="${H - 8}" font-size="9.5" fill="#4a4f4f" text-anchor="middle">${esc(fmtFecha(pts[i].fecha, gran === 'mes' ? 'mes' : 'corta'))}</text>`;
     const svg = `<svg viewBox="0 0 ${W} ${H}" style="height:${H}px;cursor:${clickable ? 'pointer' : 'default'}" aria-hidden="true">${grid}
       <line x1="${ML}" y1="${y(meta)}" x2="${W - MR}" y2="${y(meta)}" stroke="#4a4f4f" stroke-dasharray="5,4" opacity=".65"/><text x="${W - MR}" y="${y(meta) - 5}" font-size="9.5" fill="#4a4f4f" text-anchor="end">meta ${meta}%</text>
-      ${banda}${gran === 'dia' ? `<polygon points="${area}" fill="${col}" fill-opacity=".15"/>` : ''}<polyline points="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>
+      ${banda}${gran === 'dia' ? `<polygon points="${area}" fill="${o.area || col}" fill-opacity="${o.area ? .6 : .15}"/>` : ''}<polyline points="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>
       <circle cx="${x(pts.length - 1)}" cy="${y(ult.valor)}" r="4.5" fill="${col}"/><text x="${x(pts.length - 1) - 8}" y="${y(ult.valor) - 9}" font-size="11.5" font-weight="600" fill="${col}" text-anchor="end">${fmtPct(ult.valor)}%</text>${ejeX}
       <line class="xhair" y1="${MT}" y2="${MT + alto}" stroke="#4a4f4f" stroke-dasharray="3,3" style="display:none"/><circle class="xdot" r="5" fill="#f6f4ee" stroke="${col}" stroke-width="2.5" style="display:none"/></svg>`;
     st.m = { pts, x, y, W, H, ML, ancho, onPick: clickable ? o.onPick : null };

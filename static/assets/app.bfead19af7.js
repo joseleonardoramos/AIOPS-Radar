@@ -259,7 +259,7 @@
       min: s.compliance_min != null ? Number(s.compliance_min) : null, max: s.compliance_max != null ? Number(s.compliance_max) : null }));
     const vals = pts.map(p => p.valor), lo = Math.max(0, Math.floor((Math.min(...vals, meta) - 5) / 5) * 5), hi = Math.min(100, Math.ceil((Math.max(...vals, meta) + 3) / 5) * 5);
     const x = i => ML + (pts.length === 1 ? ancho / 2 : i * ancho / (pts.length - 1)), y = v => MT + alto - ((v - lo) / ((hi - lo) || 1)) * alto;
-    const ult = pts[pts.length - 1], col = toneVar(ult.valor, meta), n = compacto ? 4 : 5, clickable = !!o.onPick && gran === 'dia';
+    const ult = pts[pts.length - 1], col = o.color || toneVar(ult.valor, meta), n = compacto ? 4 : 5, clickable = !!o.onPick && gran === 'dia';
     let grid = '';
     for (let i = 0; i <= n; i++) { const v = lo + (hi - lo) / n * i; grid += `<line x1="${ML}" y1="${y(v)}" x2="${W - MR}" y2="${y(v)}" stroke="rgba(74,79,79,.15)"/><text x="${ML - 7}" y="${y(v) + 3.5}" font-size="10" fill="#4a4f4f" text-anchor="end">${v.toFixed(0)}%</text>`; }
     let banda = '';
@@ -268,7 +268,7 @@
     let ejeX = ''; for (let i = 0; i < pts.length; i += paso) ejeX += `<text x="${x(i)}" y="${H - 8}" font-size="9.5" fill="#4a4f4f" text-anchor="middle">${esc(fmtFecha(pts[i].fecha, gran === 'mes' ? 'mes' : 'corta'))}</text>`;
     const svg = `<svg viewBox="0 0 ${W} ${H}" style="height:${H}px;cursor:${clickable ? 'pointer' : 'default'}" aria-hidden="true">${grid}
       <line x1="${ML}" y1="${y(meta)}" x2="${W - MR}" y2="${y(meta)}" stroke="#4a4f4f" stroke-dasharray="5,4" opacity=".65"/><text x="${W - MR}" y="${y(meta) - 5}" font-size="9.5" fill="#4a4f4f" text-anchor="end">meta ${meta}%</text>
-      ${banda}${gran === 'dia' ? `<polygon points="${area}" fill="${col}" fill-opacity=".15"/>` : ''}<polyline points="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>
+      ${banda}${gran === 'dia' ? `<polygon points="${area}" fill="${o.area || col}" fill-opacity="${o.area ? .6 : .15}"/>` : ''}<polyline points="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>
       <circle cx="${x(pts.length - 1)}" cy="${y(ult.valor)}" r="4.5" fill="${col}"/><text x="${x(pts.length - 1) - 8}" y="${y(ult.valor) - 9}" font-size="11.5" font-weight="600" fill="${col}" text-anchor="end">${fmtPct(ult.valor)}%</text>${ejeX}
       <line class="xhair" y1="${MT}" y2="${MT + alto}" stroke="#4a4f4f" stroke-dasharray="3,3" style="display:none"/><circle class="xdot" r="5" fill="#f6f4ee" stroke="${col}" stroke-width="2.5" style="display:none"/></svg>`;
     st.m = { pts, x, y, W, H, ML, ancho, onPick: clickable ? o.onPick : null };
@@ -929,4 +929,134 @@
   }
   A.start = init; A.debug = { store, Api, Dates };
   document.addEventListener('DOMContentLoaded', init);
+})(window.App);
+
+/* =====================================================================
+   06-parches.js  ·  Pestaña "Parches": postura de parches por tipo de equipo.
+   Alcance: equipos vigentes en AD con indicador (laptops, desktops, servidores). Cada número abre los equipos.
+   Depende de App (00-core, 01-ui). Se carga después de 05-main.js (orden alfabético del build) y antes de DOMContentLoaded.
+   El estado nunca va solo por color: cada chip lleva también un símbolo de texto.
+   ===================================================================== */
+(function (A) {
+  'use strict';
+  const { Api, html, setHTML, $, fmtN, fmtPct, fmtFecha, toneVar, isAbort, Modal, LineChart } = A;
+
+  const ESTADOS = { AL_DIA: 'Al día', ATRASADO: 'Atrasado', MUY_ATRASADO: 'Muy atrasado', DESCONOCIDO: 'Sin datos', LEGACY: 'Legacy' };
+  const CLASE = { AL_DIA: 'e-bajo', ATRASADO: 'e-alto', MUY_ATRASADO: 'e-critico', DESCONOCIDO: 'e-medio', LEGACY: 'e-bajo' };
+  const SIMBOLO = { MUY_ATRASADO: '▲', ATRASADO: '△', DESCONOCIDO: '?' };
+  const TIPOS = { Laptop: 'Laptops', Desktop: 'Desktops', Servidor: 'Servidores' };
+  const COLOR_SERIE = '#262727', COLOR_AREA = '#d6cda5';          /* identidad §5: serie principal y áreas */
+  const nombreTipo = t => TIPOS[t] || t || 'Sin clasificar';
+  const etiqueta = e => html`<span class="etiqueta ${CLASE[e] || 'e-bajo'}">${ESTADOS[e] || e || '—'}</span>`;
+  const variante = d => d.variante_mostrada === 'con' ? 'con .NET' : 'sin .NET (oficial)';
+
+  const COLS = [
+    { key: 'host', label: 'Equipo', width: '1.2fr', html: r => html`<span class="mono">${r.host}</span>`, val: r => r.host },
+    { key: 'tipo_equipo', label: 'Tipo', width: '.9fr', val: r => nombreTipo(r.tipo_equipo) },
+    { key: 'estado', label: 'Estado', width: '1fr', html: r => etiqueta(r.estado), val: r => ESTADOS[r.estado] || r.estado },
+    { key: 'dias_atraso', label: 'Días de atraso', width: '100px', align: 'right', val: r => r.estado === 'DESCONOCIDO' ? null : r.dias_atraso },
+    { key: 'kb_pendiente_mas_antiguo', label: 'KB más antiguo', width: '1fr', val: r => r.kb_pendiente_mas_antiguo || '—' },
+    { key: 'dias_sin_escaneo', label: 'Días sin escaneo', width: '110px', align: 'right', val: r => r.dias_sin_escaneo ?? null },
+  ];
+  const COLS_LEGACY = [
+    { key: 'host', label: 'Equipo', width: '1.2fr', html: r => html`<span class="mono">${r.host}</span>`, val: r => r.host },
+    { key: 'sistema_operativo', label: 'Sistema operativo', width: '1.6fr', val: r => r.sistema_operativo || '—' },
+    { key: 'legacy_motivo', label: 'Motivo', width: '1.4fr', val: r => r.legacy_motivo || '—' },
+    { key: 'dias_sin_escaneo', label: 'Días sin escaneo', width: '110px', align: 'right', val: r => r.dias_sin_escaneo ?? null },
+  ];
+
+  const Parches = {
+    id: 'parches', token: 0, fecha: null, datos: null, key: null, metaGlobal: 95,
+    async activate(force) {
+      const k = String(this.fecha) + '|' + (A.store.get().snapshot || '');
+      if (!force && this.key === k) return;
+      const t = ++this.token, out = $('#parches-contenido');
+      if (!this.datos) setHTML(out, '<div class="skeleton" style="height:220px" aria-busy="true"></div>');
+      try {
+        const d = await Api.get('/api/parches/resumen', { fecha: this.fecha }, { channel: 'parches' });
+        if (t !== this.token) return;
+        this.key = k; this.datos = d; this.render(d);
+        this.tendencia();
+      } catch (e) {
+        if (isAbort(e)) return;
+        setHTML(out, html`<div class="error-panel" role="alert">${e.status === 404 ? e.message : 'No se pudo cargar Parches: ' + e.message}<br>
+          <button class="boton" type="button" data-action="parches-retry">Reintentar</button></div>`);
+      }
+    },
+    render(d) {
+      setHTML($('#parches-fecha'), html`Snapshot del <b>${fmtFecha(d.fecha, 'larga')}</b> · variante ${variante(d)}`);
+      const tipos = d.tipos.filter(t => t.en_indicador > 0);
+      if (!tipos.length) { setHTML($('#parches-contenido'), '<div class="vacio">Sin equipos con indicador de parches en este snapshot</div>'); return; }
+      const en = tipos.reduce((s, t) => s + t.en_indicador, 0);
+      this.metaGlobal = Math.round(tipos.reduce((s, t) => s + t.en_indicador * t.meta_pct, 0) / en * 10) / 10;   /* meta del grafico: ponderada, 1 decimal */
+      setHTML($('#parches-contenido'), html`<div class="grid g3">${tipos.map(t => this.tarjeta(t))}</div>${this.filaLegacy(d.legacy)}`);
+    },
+    chip(t, estado, n, texto, tono) {
+      if (!n) return '';
+      return html`<button type="button" class="chip ${tono}" data-action="parches-drill" data-tipo="${t.tipo_equipo}" data-estado="${estado}">
+        <span aria-hidden="true">${SIMBOLO[estado]}</span> <b>${fmtN(n)}</b> ${texto} <span aria-hidden="true">›</span></button>`;
+    },
+    tarjeta(t) {
+      const p = t.compliance_pct ?? 0, col = toneVar(p, t.meta_pct), e = t.estados || {};
+      return html`<section class="tarjeta" aria-label="${nombreTipo(t.tipo_equipo)}">
+        <div class="tarjeta-cabecera"><h3>${nombreTipo(t.tipo_equipo)}</h3><span class="contador">Meta ${t.meta_pct}%</span></div>
+        <button type="button" class="kpi" style="color:var(--texto)" data-action="parches-drill" data-tipo="${t.tipo_equipo}" data-estado="">${fmtPct(p)}<small>%</small></button>
+        <div class="kpi-detalle">${fmtN(t.cumplen)} de ${fmtN(t.en_indicador)} equipos al día</div>
+        <div class="barra-progreso"><span style="width:${Math.min(100, p)}%;background:${col}"></span></div>
+        <div class="parches-chips">
+          ${this.chip(t, 'MUY_ATRASADO', e.MUY_ATRASADO, 'muy atrasados', 'rojo')}
+          ${this.chip(t, 'ATRASADO', e.ATRASADO, 'atrasados', 'ambar')}
+          ${this.chip(t, 'DESCONOCIDO', e.DESCONOCIDO, 'sin datos', 'ambar')}
+        </div>
+      </section>`;
+    },
+    filaLegacy(n) {
+      return html`<section class="tarjeta parches-legacy" aria-label="Sistemas legacy">
+        <div><h3>Sistemas legacy</h3><div class="kpi-detalle">Riesgo aceptado: fuera del indicador, visible aquí.</div></div>
+        <button type="button" class="kpi" style="color:var(--texto)" data-action="parches-legacy" ${n ? '' : 'disabled'}>${fmtN(n)}</button></section>`;
+    },
+    async tendencia() {
+      const el = document.getElementById('parches-tend'); if (!el) return;
+      try {
+        const filas = await Api.get('/api/parches/tendencia', null, { channel: 'parches-t' });
+        const dias = new Map();                       /* % global del dia: ponderado por equipos en indicador de cada tipo */
+        for (const f of filas) {
+          if (!f.en_indicador) continue;
+          const v = dias.get(f.snapshot_date) || { en: 0, ok: 0 };
+          v.en += f.en_indicador; v.ok += f.en_indicador * f.compliance_pct;
+          dias.set(f.snapshot_date, v);
+        }
+        const serie = [...dias].map(([snapshot_date, v]) => ({ snapshot_date, compliance_pct: v.ok / v.en }));
+        LineChart(el, serie, { meta: this.metaGlobal, color: COLOR_SERIE, area: COLOR_AREA, label: 'Tendencia de parches' });
+      } catch (e) { if (!isAbort(e)) setHTML(el, html`<div class="vacio">${e.message}</div>`); }
+    },
+    drill(tipo, estado) {
+      const d = this.datos;
+      Modal.open({
+        title: `${ESTADOS[estado] || 'Equipos'} · ${nombreTipo(tipo)}`,
+        subtitle: `Snapshot del ${fmtFecha(d.fecha, 'media')} · variante ${variante(d)}`,
+        columns: COLS, filename: `parches_${tipo || 'todos'}_${estado || 'indicador'}`, noun: 'equipos', empty: 'Sin equipos',
+        load: async () => (await Api.get('/api/parches/equipos', { fecha: this.fecha, tipo: tipo || null, estado: estado || null },
+          { channel: 'parches-e' })).filter(r => r.en_indicador),
+      });
+    },
+    legacy() {
+      Modal.open({
+        title: 'Sistemas legacy', subtitle: 'Riesgo aceptado · fuera del indicador', columns: COLS_LEGACY, filename: 'parches_legacy',
+        noun: 'equipos', empty: 'Sin sistemas legacy',
+        load: () => Api.get('/api/parches/legacy', { fecha: this.fecha }, { channel: 'parches-l' }),
+      });
+    },
+  };
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-action^="parches-"]'); if (!b || b.disabled) return;
+    const d = b.dataset;
+    if (d.action === 'parches-drill') Parches.drill(d.tipo || null, d.estado || null);
+    else if (d.action === 'parches-legacy') Parches.legacy();
+    else if (d.action === 'parches-retry') Parches.activate(true);
+  });
+
+  A.Views = A.Views || {};
+  A.Views.parches = Parches;
 })(window.App);

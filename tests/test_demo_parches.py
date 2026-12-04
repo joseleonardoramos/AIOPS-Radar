@@ -66,3 +66,16 @@ def test_es_determinista():
     kpi = ("SELECT snapshot_date, tipo_equipo, en_indicador, cumplen, compliance_pct, atrasados, muy_atrasados, desconocidos, legacy "
            "FROM vw_parches_kpi ORDER BY snapshot_date, tipo_equipo")   # sin cargado_en: es la hora de pared
     assert a.execute(kpi).fetchall() == b.execute(kpi).fetchall()
+
+
+def test_la_api_usa_el_esquema_del_repositorio_aunque_la_variable_diga_dbo(demo, monkeypatch):
+    """Regresion: en el demo el repositorio usa esquema vacio; la ruta no debe usar SQL_SCHEMA=dbo. (fallaba con 503)."""
+    from types import SimpleNamespace
+    from fastapi import FastAPI
+    from app import parches_routes
+    monkeypatch.setattr(parches_routes, "S", "dbo.")
+    app = FastAPI()
+    app.include_router(parches_routes.router)
+    app.state.svc = SimpleNamespace(repo=SimpleNamespace(db=tpa.DbFalsa(demo), s=""))
+    r = tpa.TestClient(app).get("/api/parches/resumen")
+    assert r.status_code == 200 and r.json()["legacy"] == 1
