@@ -340,7 +340,13 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 16. Frontend MFA: `NO_CUMPLEN_SOLOS` con TAP; texto neutral de "Cumple"; fecha y versión de datos.
 17. PIM elegibles probablemente no aparecen en `admins()` (*inferencia*).
 18. `docs/MFA.md` y MFA en `ARQUITECTURA`, `DESPLIEGUE`, `OPERACION`.
-19. Regla MFA de §9.3.1: filtrar por activos en AD, contar Enabled y Registrado / Aplicación registrada, sección aparte para solo nube. Pendiente de implementar y de confirmar la correspondencia de estados.
+19. Regla MFA de §9.3.1: filtrar por activos en AD (ADManager, `ADM_DOMINIOS_USUARIOS`, OU de cada tenant), contar Enabled y registrado con cualquier método fuerte, sección aparte para solo nube. Pendiente de implementar y de confirmar en Graph el campo del estado Enabled.
+20. Leer `perUserMfaState` (`disabled` · `enabled` · `enforced`) de `beta /users/{id}/authentication/requirements` para separar "Enabled sin registro" de "Enabled y registrado" (referencia: `Enable-MFAPorUsuario.ps1`).
+21. Sección "solo nube" con `onPremisesSyncEnabled` de Graph como apoyo a ADManager.
+22. Listado de cuentas desactivadas con licencia asignada (licencia pagada sin uso), como alerta de costo.
+23. Exclusiones de MFA en `dbo.excepcion` con `afecta=mfa` (§9.2), no en un CSV como el script de referencia.
+24. Histórico del avance de MFA por tenant, para la tendencia del dashboard.
+25. Conflicto a resolver: el script de referencia cuenta TAP como MFA; §3.2 dice que TAP no cuenta. Mantener la regla de §3.2 salvo decisión contraria.
 
 ### P3 — Mantenibilidad
 19. Puerto: `Makefile`/`tools` leen solo `PUERTO` del `.env`.
