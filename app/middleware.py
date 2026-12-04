@@ -16,7 +16,7 @@ from .config import Settings
 
 log = logging.getLogger("compliance.access")
 SIN_ETAG = {"/api/salud", "/api/diagnostico"}
-SIN_ETAG_PREFIJOS = ("/api/exportar/", "/api/mfa/")
+SIN_ETAG_PREFIJOS = ("/api/exportar/", "/api/mfa/", "/api/parches/")   # su version no sale de vw_estado_pipeline
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
        "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 CSP_DOCS = ("default-src 'self' https://cdn.jsdelivr.net; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
