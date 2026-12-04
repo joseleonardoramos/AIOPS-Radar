@@ -93,8 +93,63 @@ class ConfigUmbrales:
 
 
 
+@dataclass
+class ConfigParches:
+    """Postura de parches (PARCHES_ESPECIFICACION §4). Reusa PMP_BASE_URL y PMP_VERIFICAR_SSL de Patch Manager."""
+    base_url: str
+    token: str              # PMP_PATCH_AUTHTOKEN: API Key de solo lectura, modulo de parches (no la de SoM)
+    verificar_ssl: bool
+    page_limit: int
+    so_legacy: list         # textos de SO legacy; coincidencia por subcadena
+    equipos_legacy: list    # lista provisional de hostnames legacy
+    gravedades: list
+    incluir_net: bool
+    escaneo_dias_max: int
+
+
+def _quitar_comillas(valor: str) -> str:
+    """Mismo criterio que _env: Docker conserva las comillas del .env."""
+    valor = valor.strip()
+    if len(valor) >= 2 and valor[0] == valor[-1] and valor[0] in ("'", '"'):
+        valor = valor[1:-1]
+    return valor.strip()
+
+
+def _lista_env(env, nombre: str, defecto: str = "") -> list:
+    return [x.strip() for x in _quitar_comillas(env.get(nombre, defecto)).split(",") if x.strip()]
+
+
+def parches_desde_entorno(env=None) -> ConfigParches:
+    e = os.environ if env is None else env
+
+    def texto(nombre, defecto=""):
+        return _quitar_comillas(e.get(nombre, defecto))
+
+    def booleano(nombre, defecto):
+        return texto(nombre, defecto).lower() in ("true", "1", "yes", "si")
+
+    def entero(nombre, defecto):
+        try:
+            return int(texto(nombre, str(defecto)))
+        except ValueError:
+            return defecto
+
+    return ConfigParches(
+        base_url=texto("PMP_BASE_URL"),
+        token=texto("PMP_PATCH_AUTHTOKEN"),
+        verificar_ssl=booleano("PMP_VERIFICAR_SSL", "false"),
+        page_limit=entero("PARCHES_PAGE_LIMIT", 300),
+        so_legacy=_lista_env(e, "PARCHES_SO_LEGACY"),
+        equipos_legacy=_lista_env(e, "PARCHES_EQUIPOS_LEGACY"),
+        gravedades=_lista_env(e, "PARCHES_GRAVEDADES", "Critical,Important,Unrated"),
+        incluir_net=booleano("PARCHES_INCLUIR_NET", "false"),
+        escaneo_dias_max=entero("PARCHES_ESCANEO_DIAS_MAX", 7),
+    )
+
+
 def cargar():
     return {
+        "parches": parches_desde_entorno(),
         "admanager": ConfigADManager(
             base_url=_env("ADM_BASE_URL"),
             authtoken=_env("ADM_AUTHTOKEN"),
