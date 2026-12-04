@@ -266,7 +266,7 @@
     if (gran !== 'dia' && pts[0].min !== null) banda = `<polygon points="${pts.map((p, i) => `${x(i)},${y(p.max)}`).join(' ')} ${pts.map((p, i) => `${x(i)},${y(p.min)}`).reverse().join(' ')}" fill="var(--azul)" opacity=".12"/>`;
     const line = pts.map((p, i) => `${x(i)},${y(p.valor)}`).join(' '), area = `${ML},${MT + alto} ${line} ${x(pts.length - 1)},${MT + alto}`, paso = Math.max(1, Math.ceil(pts.length / (compacto ? 3 : 10)));
     let ejeX = ''; for (let i = 0; i < pts.length; i += paso) ejeX += `<text x="${x(i)}" y="${H - 8}" font-size="9.5" fill="#4a4f4f" text-anchor="middle">${esc(fmtFecha(pts[i].fecha, gran === 'mes' ? 'mes' : 'corta'))}</text>`;
-        const svg = `<svg viewBox="0 0 ${W} ${H}" style="height:${H}px;cursor:${clickable ? 'pointer' : 'default'}" aria-hidden="true">${grid}
+    const svg = `<svg viewBox="0 0 ${W} ${H}" style="height:${H}px;cursor:${clickable ? 'pointer' : 'default'}" aria-hidden="true">${grid}
       <line x1="${ML}" y1="${y(meta)}" x2="${W - MR}" y2="${y(meta)}" stroke="#4a4f4f" stroke-dasharray="5,4" opacity=".65"/><text x="${W - MR}" y="${y(meta) - 5}" font-size="9.5" fill="#4a4f4f" text-anchor="end">meta ${meta}%</text>
       ${banda}${gran === 'dia' ? `<polygon points="${area}" fill="${col}" fill-opacity=".15"/>` : ''}<polyline points="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>
       <circle cx="${x(pts.length - 1)}" cy="${y(ult.valor)}" r="4.5" fill="${col}"/><text x="${x(pts.length - 1) - 8}" y="${y(ult.valor) - 9}" font-size="11.5" font-weight="600" fill="${col}" text-anchor="end">${fmtPct(ult.valor)}%</text>${ejeX}
