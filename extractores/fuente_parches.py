@@ -148,8 +148,8 @@ class ExtractorParches:
             eq = equipos.setdefault(rid, _equipo(rid))
             eq.update(host=normalizar_host(esc.get("resource_name")) or None,
                       ultimo_escaneo=_fecha_ms(esc.get("last_successful_scan")),
-                      escaneo_estado=esc.get("scan_status"),
-                      salud_pmp=esc.get("resource_health_status"))
+                      escaneo_estado=_entero(esc.get("scan_status")),        # "--" = sin estado (LAPTOPCAT156, 2026-12-04)
+                      salud_pmp=_entero(esc.get("resource_health_status")))
 
         return {"equipos": list(equipos.values()), "total_declarado": declarado,
                 "descargados": len(registros), "omitidos": omitidos}

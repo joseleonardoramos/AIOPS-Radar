@@ -175,6 +175,12 @@ def test_entero_con_texto_se_rechaza_nombrando_columna_y_host(db):
         ps.cargar(db, HOY.isoformat(), f["equipos"], f["pendientes"], 90)
 
 
+def test_estado_de_escaneo_sin_valor_es_nulo_no_texto():
+    """Regresion (servidor): Patch Manager manda '--' en scan_status; debe llegar como None, no como texto."""
+    assert fp._entero("--") is None and fp._entero("") is None
+    assert fp._entero(" 228 ") == 228
+
+
 # ---------- caso 24 ----------
 def test_caso_24_retencion_borra_pendientes_viejos_y_no_toca_parches_equipo(db):
     viejo, hoy = "2026-08-01", HOY.isoformat()
