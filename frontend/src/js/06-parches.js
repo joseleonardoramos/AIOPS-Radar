@@ -2,25 +2,24 @@
    06-parches.js  ·  Pestaña "Parches": postura de parches por tipo de equipo.
    Alcance: equipos vigentes en AD con indicador (laptops, desktops, servidores). Cada número abre los equipos.
    Depende de App (00-core, 01-ui). Se carga después de 05-main.js (orden alfabético del build) y antes de DOMContentLoaded.
-   El estado nunca va solo por color: cada chip lleva también un símbolo de texto.
+   El estado nunca va solo por color: cada estado lleva símbolo y texto. Sin colores de estado hasta aprobar §3 de la identidad.
    ===================================================================== */
 (function (A) {
   'use strict';
-  const { Api, html, setHTML, $, fmtN, fmtPct, fmtFecha, toneVar, isAbort, Modal, LineChart } = A;
+  const { Api, html, setHTML, $, fmtN, fmtPct, fmtFecha, isAbort, Modal, LineChart } = A;
 
   const ESTADOS = { AL_DIA: 'Al día', ATRASADO: 'Atrasado', MUY_ATRASADO: 'Muy atrasado', DESCONOCIDO: 'Sin datos', LEGACY: 'Legacy' };
-  const CLASE = { AL_DIA: 'e-bajo', ATRASADO: 'e-alto', MUY_ATRASADO: 'e-critico', DESCONOCIDO: 'e-medio', LEGACY: 'e-bajo' };
   const SIMBOLO = { MUY_ATRASADO: '▲', ATRASADO: '△', DESCONOCIDO: '?' };
   const TIPOS = { Laptop: 'Laptops', Desktop: 'Desktops', Servidor: 'Servidores' };
   const COLOR_SERIE = '#262727', COLOR_AREA = '#d6cda5';          /* identidad §5: serie principal y áreas */
   const nombreTipo = t => TIPOS[t] || t || 'Sin clasificar';
-  const etiqueta = e => html`<span class="etiqueta ${CLASE[e] || 'e-bajo'}">${ESTADOS[e] || e || '—'}</span>`;
+  const estado = e => html`${SIMBOLO[e] ? SIMBOLO[e] + ' ' : ''}${ESTADOS[e] || e || '—'}`;
   const variante = d => d.variante_mostrada === 'con' ? 'con .NET' : 'sin .NET (oficial)';
 
   const COLS = [
     { key: 'host', label: 'Equipo', width: '1.2fr', html: r => html`<span class="mono">${r.host}</span>`, val: r => r.host },
     { key: 'tipo_equipo', label: 'Tipo', width: '.9fr', val: r => nombreTipo(r.tipo_equipo) },
-    { key: 'estado', label: 'Estado', width: '1fr', html: r => etiqueta(r.estado), val: r => ESTADOS[r.estado] || r.estado },
+    { key: 'estado', label: 'Estado', width: '1fr', html: r => estado(r.estado), val: r => ESTADOS[r.estado] || r.estado },
     { key: 'dias_atraso', label: 'Días de atraso', width: '100px', align: 'right', val: r => r.estado === 'DESCONOCIDO' ? null : r.dias_atraso },
     { key: 'kb_pendiente_mas_antiguo', label: 'KB más antiguo', width: '1fr', val: r => r.kb_pendiente_mas_antiguo || '—' },
     { key: 'dias_sin_escaneo', label: 'Días sin escaneo', width: '110px', align: 'right', val: r => r.dias_sin_escaneo ?? null },
@@ -38,7 +37,7 @@
       const k = String(this.fecha) + '|' + (A.store.get().snapshot || '');
       if (!force && this.key === k) return;
       const t = ++this.token, out = $('#parches-contenido');
-      if (!this.datos) setHTML(out, '<div class="skeleton" style="height:220px" aria-busy="true"></div>');
+      if (!this.datos) setHTML(out, '<div class="skeleton" style="height:180px" aria-busy="true"></div>');
       try {
         const d = await Api.get('/api/parches/resumen', { fecha: this.fecha }, { channel: 'parches' });
         if (t !== this.token) return;
@@ -51,42 +50,39 @@
       }
     },
     render(d) {
-      setHTML($('#parches-fecha'), html`Snapshot del <b>${fmtFecha(d.fecha, 'larga')}</b> · variante ${variante(d)}`);
+      setHTML($('#parches-fecha'), html`Snapshot del <b>${fmtFecha(d.fecha, 'larga')}</b> · ${variante(d)}`);
       const tipos = d.tipos.filter(t => t.en_indicador > 0);
-      if (!tipos.length) { setHTML($('#parches-contenido'), '<div class="vacio">Sin equipos con indicador de parches en este snapshot</div>'); return; }
+      if (!tipos.length) { setHTML($('#parches-contenido'), '<div class="vacio">Sin equipos con indicador en este snapshot</div>'); return; }
       const en = tipos.reduce((s, t) => s + t.en_indicador, 0);
-      this.metaGlobal = Math.round(tipos.reduce((s, t) => s + t.en_indicador * t.meta_pct, 0) / en * 10) / 10;   /* meta del grafico: ponderada, 1 decimal */
+      this.metaGlobal = Math.round(tipos.reduce((s, t) => s + t.en_indicador * t.meta_pct, 0) / en * 10) / 10;   /* meta del gráfico: ponderada, 1 decimal */
       setHTML($('#parches-contenido'), html`<div class="grid g3">${tipos.map(t => this.tarjeta(t))}</div>${this.filaLegacy(d.legacy)}`);
     },
-    chip(t, estado, n, texto, tono) {
+    chip(t, est, n, texto) {
       if (!n) return '';
-      return html`<button type="button" class="chip ${tono}" data-action="parches-drill" data-tipo="${t.tipo_equipo}" data-estado="${estado}">
-        <span aria-hidden="true">${SIMBOLO[estado]}</span> <b>${fmtN(n)}</b> ${texto} <span aria-hidden="true">›</span></button>`;
+      return html`<button type="button" class="parches-chip" data-action="parches-drill" data-tipo="${t.tipo_equipo}" data-estado="${est}">${SIMBOLO[est]} <b>${fmtN(n)}</b> ${texto} ›</button>`;
     },
     tarjeta(t) {
-      const p = t.compliance_pct ?? 0, col = toneVar(p, t.meta_pct), e = t.estados || {};
+      const p = t.compliance_pct ?? 0, e = t.estados || {};
       return html`<section class="tarjeta" aria-label="${nombreTipo(t.tipo_equipo)}">
         <div class="tarjeta-cabecera"><h3>${nombreTipo(t.tipo_equipo)}</h3><span class="contador">Meta ${t.meta_pct}%</span></div>
         <button type="button" class="kpi" style="color:var(--texto)" data-action="parches-drill" data-tipo="${t.tipo_equipo}" data-estado="">${fmtPct(p)}<small>%</small></button>
-        <div class="kpi-detalle">${fmtN(t.cumplen)} de ${fmtN(t.en_indicador)} equipos al día</div>
-        <div class="barra-progreso"><span style="width:${Math.min(100, p)}%;background:${col}"></span></div>
+        <div class="kpi-detalle">${fmtN(t.cumplen)} de ${fmtN(t.en_indicador)} al día</div>
+        <div class="barra-progreso"><span style="width:${Math.min(100, p)}%;background:${COLOR_SERIE}"></span></div>
         <div class="parches-chips">
-          ${this.chip(t, 'MUY_ATRASADO', e.MUY_ATRASADO, 'muy atrasados', 'rojo')}
-          ${this.chip(t, 'ATRASADO', e.ATRASADO, 'atrasados', 'ambar')}
-          ${this.chip(t, 'DESCONOCIDO', e.DESCONOCIDO, 'sin datos', 'ambar')}
+          ${this.chip(t, 'MUY_ATRASADO', e.MUY_ATRASADO, 'muy atrasados')}
+          ${this.chip(t, 'ATRASADO', e.ATRASADO, 'atrasados')}
+          ${this.chip(t, 'DESCONOCIDO', e.DESCONOCIDO, 'sin datos')}
         </div>
       </section>`;
     },
     filaLegacy(n) {
-      return html`<section class="tarjeta parches-legacy" aria-label="Sistemas legacy">
-        <div><h3>Sistemas legacy</h3><div class="kpi-detalle">Riesgo aceptado: fuera del indicador, visible aquí.</div></div>
-        <button type="button" class="kpi" style="color:var(--texto)" data-action="parches-legacy" ${n ? '' : 'disabled'}>${fmtN(n)}</button></section>`;
+      return html`<p class="parches-legacy">Sistemas legacy: <button type="button" class="parches-legacy-n" data-action="parches-legacy" ${n ? '' : 'disabled'}>${fmtN(n)}</button> · riesgo aceptado, fuera del indicador</p>`;
     },
     async tendencia() {
       const el = document.getElementById('parches-tend'); if (!el) return;
       try {
         const filas = await Api.get('/api/parches/tendencia', null, { channel: 'parches-t' });
-        const dias = new Map();                       /* % global del dia: ponderado por equipos en indicador de cada tipo */
+        const dias = new Map();                       /* % global del día: ponderado por equipos en indicador de cada tipo */
         for (const f of filas) {
           if (!f.en_indicador) continue;
           const v = dias.get(f.snapshot_date) || { en: 0, ok: 0 };
@@ -97,13 +93,13 @@
         LineChart(el, serie, { meta: this.metaGlobal, color: COLOR_SERIE, area: COLOR_AREA, label: 'Tendencia de parches' });
       } catch (e) { if (!isAbort(e)) setHTML(el, html`<div class="vacio">${e.message}</div>`); }
     },
-    drill(tipo, estado) {
+    drill(tipo, est) {
       const d = this.datos;
       Modal.open({
-        title: `${ESTADOS[estado] || 'Equipos'} · ${nombreTipo(tipo)}`,
-        subtitle: `Snapshot del ${fmtFecha(d.fecha, 'media')} · variante ${variante(d)}`,
-        columns: COLS, filename: `parches_${tipo || 'todos'}_${estado || 'indicador'}`, noun: 'equipos', empty: 'Sin equipos',
-        load: async () => (await Api.get('/api/parches/equipos', { fecha: this.fecha, tipo: tipo || null, estado: estado || null },
+        title: `${ESTADOS[est] || 'Equipos'} · ${nombreTipo(tipo)}`,
+        subtitle: `Snapshot del ${fmtFecha(d.fecha, 'media')} · ${variante(d)}`,
+        columns: COLS, filename: `parches_${tipo || 'todos'}_${est || 'indicador'}`, noun: 'equipos', empty: 'Sin equipos',
+        load: async () => (await Api.get('/api/parches/equipos', { fecha: this.fecha, tipo: tipo || null, estado: est || null },
           { channel: 'parches-e' })).filter(r => r.en_indicador),
       });
     },

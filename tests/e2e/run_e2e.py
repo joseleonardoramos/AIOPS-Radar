@@ -98,7 +98,7 @@ def main():
             pg.click("nav [data-vista=parches]")
             pg.wait_for_selector("#parches-contenido section.tarjeta .kpi")
             pg.wait_for_selector("#parches-tend svg", timeout=8000)
-            check("parches: una tarjeta por tipo con indicador y meta", pg.locator("#parches-contenido section.tarjeta").count() == 4 and
+            check("parches: una tarjeta por tipo con indicador y meta", pg.locator("#parches-contenido section.tarjeta").count() == 3 and
                   "Meta 95%" in pg.inner_text("#parches-contenido"), pg.inner_text("#parches-contenido")[:120])
             check("parches: legacy = 1", pg.inner_text("#parches-contenido [data-action=parches-legacy]").strip() == "1")
             pg.click("#parches-contenido section.tarjeta button.kpi[data-action=parches-drill]")
