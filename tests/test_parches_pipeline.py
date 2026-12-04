@@ -236,3 +236,14 @@ def test_parches_se_activan_con_el_token_en_modo_auto():
     assert pg.ConfigProgramador.desde_entorno({"PMP_PATCH_AUTHTOKEN": "x"}).parches is True
     assert pg.ConfigProgramador.desde_entorno({}).parches is False
     assert pg.ConfigProgramador.desde_entorno({"PMP_PATCH_AUTHTOKEN": "x", "PROGRAMADOR_PARCHES": "false"}).parches is False
+
+
+# ---------- caso 15 ----------
+def test_caso_15_vigente_en_ad_sin_agente_es_desconocido_y_resta(db):
+    fecha = HOY.isoformat()
+    compliance(db, fecha, [("PCSINAGENTE", "Laptop", True, True, "Windows 11"), ("PCOK", "Laptop", True, True, "Windows 11")])
+    cargar(db, extraccion([equipo(1, "PCOK", [cruda_parche("1", dias=5)])]), fecha, HOY)
+    assert dict(db.execute("SELECT host, estado_parches FROM vw_parches_detalle").fetchall()) == {
+        "PCOK": "AL_DIA", "PCSINAGENTE": "DESCONOCIDO"}
+    assert db.execute("SELECT en_indicador, cumplen, compliance_pct FROM vw_parches_kpi WHERE tipo_equipo = 'Laptop'").fetchone() \
+        == (2, 1, 50.0)

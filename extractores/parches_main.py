@@ -78,7 +78,12 @@ def construir(extraccion: dict, compliance: dict, hoy: dt.date, cfg) -> dict:
     for eq in sorted(validos, key=_antiguedad_escaneo, reverse=True):
         elegidos.setdefault(eq["host"], eq)
     duplicados = len(validos) - len(elegidos)
-    for host, eq in elegidos.items():
+    # Vigentes en AD con indicador y sin agente de parches: sin datos = DESCONOCIDO, restan (ESPECIFICACION §3.4, caso 15)
+    sin_agente = {"resource_id": "", "host": None, "ultimo_escaneo": None, "escaneo_estado": None, "salud_pmp": None, "parches": []}
+    pares = list(elegidos.items()) + [
+        (h, sin_agente) for h, c in compliance.items()
+        if h not in elegidos and c.get("ad_vigente") and reglas.tipo_indicador(c.get("tipo_equipo"))]
+    for host, eq in pares:
         c = compliance.get(host, {})
         tipo = reglas.tipo_indicador(c.get("tipo_equipo"))
         motivo = reglas.motivo_legacy(c.get("ad_so"), host, cfg.so_legacy, cfg.equipos_legacy)
