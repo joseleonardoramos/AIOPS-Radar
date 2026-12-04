@@ -8,11 +8,14 @@
 | Logs | `docker compose logs -f programador` · `docker compose logs -f dashboard` (incluye quien exporto que) |
 | Estado | `curl localhost:8081/healthz` · `/readyz` (toca la BD) · `/api/salud` · `/api/consistencia` |
 | Verificar la BD | `python tools/verificar_bd.py --url http://localhost:8081` |
+| Carga de parches a mano | `docker compose run --rm --entrypoint python conciliacion extractores/parches_main.py` · estado: `salida/ultima_corrida_parches.json` (`--forzar` solo con el mismo criterio que la guardia) |
 | Medir | `python tools/benchmark.py --url http://localhost:8081` |
 | Pruebas | `./ejecutar.sh prueba` (las 45 originales) · `./ejecutar.sh tests` (toda la suite) |
 
 ## Codigos de salida de `main.py`
 `0` ok · `1` fuente fallo (`--solo`) · `3` la guardia rechazo la carga (**la base no se modifico**) · `4` fallo la carga a SQL (rollback hecho).
+
+Codigos de `parches_main.py`: `0` cargado · `1` extraccion · `3` guardia · `4` carga · `5` no hay snapshot de compliance del dia (corre primero la conciliacion).
 
 ## Si algo falla
 | Sintoma | Causa mas probable | Que hacer |
@@ -27,6 +30,10 @@
 | Banner amarillo «Los datos no cuadran entre si» | Dos vistas SQL dicen cosas distintas | `/api/consistencia` indica la comprobacion; se corrige la **vista** |
 | `PermissionError` al escribir `salida/` | El dueño de `./salida` no es el del contenedor | `./ejecutar.sh preparar` o `PIPELINE_USER=0` |
 | El contenedor no resuelve `elcatador.local` | DNS de Docker | `extra_hosts` con IPs (`docker-compose.hosts.yml`), `SQL_SERVIDOR=<ip>` en el `.env`, o `--network host` |
+| Pestaña Parches: «Aun no hay datos de parches» | Parches nunca corrio (falta `PMP_PATCH_AUTHTOKEN` o `PROGRAMADOR_PARCHES=false`) | Pon el token en `.env` y corre la carga manual de parches |
+| Pestaña Parches: error al cargar o «Falta un objeto» | No se ejecuto `09_parches.sql` | `sql/desplegar.sh` |
+| `parches_main` codigo 3: «…quedo DESCONOCIDO (limite 20%)» | Muchos vigentes en AD sin agente de parches o sin escaneo reciente | Revisa la lista «sin datos» de la pestaña antes de tocar nada. Si el numero es real, decide tu si subes `PARCHES_MAX_DESCONOCIDO_PCT` o usas `--forzar` una vez |
+| `parches_main` codigo 5 | La conciliacion de hoy no cargo | Corre primero `--modo completo` |
 
 ## Acceso
 Sin login por defecto (red interna). Los nombres de usuario asignados a cada equipo son datos personales: antes de abrirlo mas alla de TI, `AUTH_BASIC_USER/PASSWORD` o un proxy con Entra ID (oauth2-proxy);

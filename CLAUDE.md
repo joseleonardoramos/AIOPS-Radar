@@ -109,12 +109,13 @@ TAP no cuentan; una transacción por tenant, salida 0/2/3; guardia propia
 (`MFA_MAX_SIN_REGISTRO_PCT`, `UMBRAL_CAIDA_PCT`); corre tras la conciliación en la primera hora del
 programador; acepta `MFA_<CLAVE>_CLIENT_SECRET_FILE`.
 
-### 3.3 Postura de parches (por construir)
+### 3.3 Postura de parches (implementada en `parches-fase-1`, falta validación real)
 
 Especificación cerrada en `docs/PARCHES_ESPECIFICACION.md`, plan en
 `docs/PARCHES_PLAN_IMPLEMENTACION.md`, decisiones en `docs/DECISIONES_PARCHES.md`. Resumen:
 acumulativos de Windows, estado por lo pendiente, 30 días endpoints / 50 días servidores, legacy
-aparte, interruptor de .NET.
+aparte, interruptor de .NET. Pendiente: `PMP_PATCH_AUTHTOKEN`, distribución real y la guardia de
+DESCONOCIDO (ver `DECISIONES_PARCHES.md`).
 
 ---
 
@@ -316,7 +317,7 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 9. `SIN_LOGON_ESPERADO` incluye `.*OS01\d*` sin documentar.
 
 ### P2 — Parches y MFA como módulos de primera clase
-10. Módulo de parches (`docs/PARCHES_*`).
+10. Módulo de parches (`docs/PARCHES_*`): implementado en fases 1–8 (rama `parches-fase-1`); falta validación real en `catsrvdev01`.
 11. MFA en `desplegar.sh/.ps1`, contrato, `/api/diagnostico`, `tools/verificar_bd.py`.
 12. `META_MFA` y `SQL_SCHEMA` al servicio dashboard del compose.
 13. Estado MFA por tenant en el dashboard (`ultima_corrida_mfa.json`).

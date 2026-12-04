@@ -8,7 +8,7 @@ cd sql
 # edita las claves en 03_usuarios.sql (CAMBIAR_...) y luego:
 INCLUIR_USUARIOS=1 ./desplegar.sh          # Windows: .\desplegar.ps1 -IncluirUsuarios
 ```
-Si la base ya existe, **solo** hacen falta `05_compliance.sql` y `06_estado_pipeline.sql` (idempotentes; `CREATE OR ALTER`). Nada de esto modifica datos.
+Si la base ya existe, **solo** hacen falta `05_compliance.sql`, `06_estado_pipeline.sql` y `09_parches.sql` (idempotentes: `CREATE OR ALTER` y tablas e indices creados solo si faltan). Nada de esto modifica datos.
 Comprueba con el usuario de lectura (la app usa ese): `sqlcmd -S catsrvdev01.elcatador.local -U svc_aiops_lectura -P '***' -i 07_verificar_contrato.sql` → todo en `OK`, segunda tabla vacia.
 
 ## 2. Configuracion
@@ -17,6 +17,7 @@ cp .env.ejemplo .env && nano .env      # tu .env actual sirve: solo agrega DASH_
 ./ejecutar.sh preparar                  # crea ./salida con el dueño del contenedor
 ```
 `SQL_CLAVE` = clave de **carga** (`svc_aiops_carga`) · `DASH_SQL_CLAVE` = clave de **lectura** (`svc_aiops_lectura`).
+Parches: `PMP_PATCH_AUTHTOKEN` es una clave **nueva**, de solo lectura, del modulo de parches de Patch Manager. **Pendiente**: la pone el usuario en `.env`. Sin ella, `PROGRAMADOR_PARCHES=auto` no corre parches (compliance sigue funcionando).
 
 ## 3. Comprobar las fuentes, sin tocar la base
 ```bash
@@ -34,6 +35,13 @@ Si no resuelve `elcatador.local`: completa las IPs de `extra_hosts` (compose) o 
 docker compose run --rm conciliacion --modo completo
 cat salida/ultima_corrida.json          # estado, filas, motivos
 ```
+Carga de parches, a mano (despues de la conciliacion del dia):
+```bash
+docker compose run --rm --entrypoint python conciliacion extractores/parches_main.py
+cat salida/ultima_corrida_parches.json  # codigo 0 cargado · 3 guardia · 4 carga · 5 falta la conciliacion del dia
+```
+Antes de comunicar el indicador de parches: revisa la distribucion real de endpoints y servidores en la pestaña Parches (las metas y los plazos son supuestos hasta verla).
+
 Primera semana: modo observacion (deja desactivado el ticket de Jira en n8n hasta confiar en los estados).
 
 ## 5. Arrancar todo
