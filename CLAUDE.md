@@ -294,6 +294,7 @@ Administrador sin MFA = riesgo crítico siempre visible.
    **Alcance por OU (aprobado 2026-12-04):** solo usuarios cuyo `DISTINGUISHED_NAME` está dentro de `OU=ElCatador,DC=elcatador,DC=local` (El Catador) y `OU=Bona SA,DC=bona,DC=com,DC=do` (Bona). Los demás objetos de AD quedan fuera del indicador.
 2. Un usuario cumple cuando tiene MFA **Enabled** en el tenant **y** completó el registro: **Registrado** (método fuerte inscrito) o **Aplicación registrada** (Microsoft Authenticator push). Un usuario Enabled sin registro no cumple. Hoy el código no lee el estado Enabled por usuario y cumple con cualquier método de `MFA_METODOS_VALIDOS` (`isMfaCapable`). Decidido (2026-12-04): cuenta **cualquier método fuerte** registrado, como hoy (`MFA_METODOS_VALIDOS`). *Pendiente*: confirmar en Graph el campo del estado Enabled por usuario antes de implementar.
 3. Los usuarios **solo en la nube** (sin cuenta sincronizada desde AD local) van en una sección aparte para revisión, sin mezclarse con el indicador.
+4. **Cruce con Entra (confirmado 2026-12-04):** primero por correo (`EMAIL_ADDRESS` de ADManager contra `mail` de Entra); si no hay coincidencia, por UPN (`LOGON_NAME` contra `userPrincipalName`). Se cruza contra todos los usuarios de los dominios y el filtro de OU se aplica después.
 
 ### 9.4 Hacia el tablero de riesgo
 Primero hechos explicables (qué falta, desde cuándo, de quién es, qué se hace); después registro de
