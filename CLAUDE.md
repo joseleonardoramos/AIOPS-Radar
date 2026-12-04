@@ -223,6 +223,7 @@ Salud HTTP: `/healthz`, `/readyz`. Caché del dashboard: verifica versión cada 
 | SQL Server | `catsrvdev01.elcatador.local` → 192.168.67.11 · base `AIOPS` |
 | Host Docker | `catsrvdkrdvm01` |
 | Tenants Entra ID | El Catador, Bona |
+| Dominios AD (ADManager `domains`) | El Catador: `elcatador.local` (sufijo UPN `elcatador.com`) · Bona: `bona.com.do` |
 | Zona horaria | `America/Santo_Domingo` |
 | Programador | `PROGRAMADOR_HORA=02:00,6:00,8:00,10:00,` (válido: 4 corridas/día; MFA solo 02:00) |
 
@@ -236,6 +237,13 @@ Filtro de OU: `OU_INCLUIDAS="Desktop Computers,Servers,Laptop Computers"`,
 - **ADManager v2:** `Authorization: <token>` sin Bearer + `X-Module: External API`; `limit` ≤ 100;
   `domains` DNS; fechas con corchetes `[.273][-04:00]`; `"0"` = nunca logon; `COMPUTER_STATUS`;
   usar el más reciente de `LAST_LOGON_TIME`/`LAST_LOGON_TIMESTAMP`; SCIM no acepta espacios.
+- **ADManager usuarios (`GET /api/v2/users`):** `domains` obligatorio. Las columnas hay que activarlas en la
+  consola (Rest API > columnas de respuesta); `fields` con una columna no activa da 400 `00000100`. Activas
+  (2026-12-04): `LOGON_NAME`, `SAM_ACCOUNT_NAME`, `EMAIL_ADDRESS`, `DOMAIN_NAME`, `USER_ACCOUNT_CONTROL`,
+  `USER_ACCOUNT_CONTROL_FLAG`, `DAYS_SINCE_LAST_LOGON`, `DISTINGUISHED_NAME`, `OU_NAME`, `DISPLAY_NAME`,
+  `WHEN_CHANGED`, `LOGON_COUNT`. `ACCOUNT_STATUS` y `LAST_LOGON_TIME` siguen sin activar. Habilitado = bit
+  `0x2` de `USER_ACCOUNT_CONTROL` (texto: `514` deshabilitada, `66048` habilitada). `DAYS_SINCE_LAST_LOGON`
+  llega como texto. `LOGON_NAME` puede ser `-`, y hay UPN `elcatador.local` además de `elcatador.com`.
 - **Patch Manager SoM:** `page`+`pagelimit` (≤1000), `message_response.computers`;
   `agent_last_contact_time`, `computer_live_status`, `resource_name`; solo `installation_status=22`
   es agente instalado; fechas en ms, vacío `-1`.
@@ -280,6 +288,12 @@ salvo que el código las contradiga.
 Clases: humano, administrador, servicio, técnica, compartida, break-glass, otra. Se gestionan con §9.2.
 El indicador MFA mide solo humanos y administradores; las demás clases tienen sección propia.
 Administrador sin MFA = riesgo crítico siempre visible.
+
+### 9.3.1 Regla de cálculo MFA (aprobada 2026-12-04)
+1. Solo cuentan usuarios **activos en Active Directory**, es decir, habilitados. Los deshabilitados no aparecen en el indicador ni en los listados MFA. La exclusión de invitados de §3.2 sigue vigente.
+   **Alcance por OU (aprobado 2026-12-04):** solo usuarios cuyo `DISTINGUISHED_NAME` está dentro de `OU=ElCatador,DC=elcatador,DC=local` (El Catador) y `OU=Bona SA,DC=bona,DC=com,DC=do` (Bona). Los demás objetos de AD quedan fuera del indicador.
+2. Un usuario cumple cuando tiene MFA **Enabled** en el tenant **y** completó el registro: **Registrado** (método fuerte inscrito) o **Aplicación registrada** (Microsoft Authenticator push). Un usuario Enabled sin registro no cumple. Hoy el código no lee el estado Enabled por usuario y cumple con cualquier método de `MFA_METODOS_VALIDOS` (`isMfaCapable`). Decidido (2026-12-04): cuenta **cualquier método fuerte** registrado, como hoy (`MFA_METODOS_VALIDOS`). *Pendiente*: confirmar en Graph el campo del estado Enabled por usuario antes de implementar.
+3. Los usuarios **solo en la nube** (sin cuenta sincronizada desde AD local) van en una sección aparte para revisión, sin mezclarse con el indicador.
 
 ### 9.4 Hacia el tablero de riesgo
 Primero hechos explicables (qué falta, desde cuándo, de quién es, qué se hace); después registro de
@@ -326,6 +340,7 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 16. Frontend MFA: `NO_CUMPLEN_SOLOS` con TAP; texto neutral de "Cumple"; fecha y versión de datos.
 17. PIM elegibles probablemente no aparecen en `admins()` (*inferencia*).
 18. `docs/MFA.md` y MFA en `ARQUITECTURA`, `DESPLIEGUE`, `OPERACION`.
+19. Regla MFA de §9.3.1: filtrar por activos en AD, contar Enabled y Registrado / Aplicación registrada, sección aparte para solo nube. Pendiente de implementar y de confirmar la correspondencia de estados.
 
 ### P3 — Mantenibilidad
 19. Puerto: `Makefile`/`tools` leen solo `PUERTO` del `.env`.

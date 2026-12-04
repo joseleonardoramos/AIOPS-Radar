@@ -39,6 +39,7 @@ class ConfigADManager:
     authtoken: str          # header Authorization, sin prefijo Bearer
     dominios: str           # OBLIGATORIO: "elcatador.local,bona.com.do"
     verificar_ssl: bool
+    dominios_usuarios: str = ""   # ADM_DOMINIOS_USUARIOS: dominios para usuarios (MFA); no cambia el alcance de equipos
 
 
 @dataclass
@@ -159,6 +160,7 @@ def cargar():
             authtoken=_env("ADM_AUTHTOKEN"),
             dominios=_env("ADM_DOMINIOS"),
             verificar_ssl=_bool("ADM_VERIFICAR_SSL"),
+            dominios_usuarios=_env("ADM_DOMINIOS_USUARIOS", False, ""),
         ),
         "patchmanager": ConfigPatchManager(
             base_url=_env("PMP_BASE_URL"),
