@@ -28,6 +28,19 @@ def conectar():
     return conectar_sql()
 
 
+# Columnas INT de sql/09_parches.sql: un texto aqui hace que SQL Server rechace la carga entera (22018).
+ENTEROS = {"dias_sin_escaneo", "escaneo_estado", "salud_pmp", "dias_atraso", "dias_atraso_con_net", "pend_cuentan",
+           "pend_net", "pend_terceros", "pend_otros", "pend_reinicio", "errores_instalacion", "dias_desde_publicacion"}
+
+
+def _validar_enteros(filas):
+    for f in filas:
+        for c in ENTEROS & f.keys():
+            v = f[c]
+            if v is not None and not isinstance(v, int):
+                raise ValueError(f"{c} no es entero: {type(v).__name__} {str(v)[:40]!r} (host {f.get('host')})")
+
+
 def _valor(columna, x):
     if isinstance(x, bool):
         return int(x)
@@ -69,6 +82,8 @@ def cargar(conn, fecha: str, equipos: list[dict], pendientes: list[dict], retenc
     if hasattr(cur, "fast_executemany"):
         cur.fast_executemany = True
     try:
+        _validar_enteros(equipos)
+        _validar_enteros(pendientes)
         cur.execute("DELETE FROM parches_pendientes WHERE snapshot_date = ?", (fecha,))
         cur.execute("DELETE FROM parches_equipo WHERE snapshot_date = ?", (fecha,))
         cur.executemany(f"INSERT INTO parches_equipo ({', '.join(COLS_EQUIPO)}) VALUES ({', '.join('?' * len(COLS_EQUIPO))})",

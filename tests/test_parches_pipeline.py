@@ -165,6 +165,16 @@ def test_sin_escritura_en_salida_la_falla_de_extraccion_devuelve_su_codigo(tmp_p
     assert pm.main([], extraer=sin_token) == pm.EXTRACCION
 
 
+def test_entero_con_texto_se_rechaza_nombrando_columna_y_host(db):
+    """Regresion (servidor): un texto en una columna INT hacia fallar la carga con 22018 sin decir cual."""
+    compliance(db, HOY.isoformat(), [("PC1", "Laptop", True, True, "Windows 10")])
+    ext = extraccion([equipo(1, "PC1", [cruda_parche("1", dias=5)])])
+    f = pm.construir(ext, ps.compliance_del_dia(db, HOY.isoformat()), HOY, cfg())
+    f["equipos"][0]["escaneo_estado"] = ""
+    with pytest.raises(ValueError, match="escaneo_estado.*PC1"):
+        ps.cargar(db, HOY.isoformat(), f["equipos"], f["pendientes"], 90)
+
+
 # ---------- caso 24 ----------
 def test_caso_24_retencion_borra_pendientes_viejos_y_no_toca_parches_equipo(db):
     viejo, hoy = "2026-08-01", HOY.isoformat()
