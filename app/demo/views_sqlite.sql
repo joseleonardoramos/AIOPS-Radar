@@ -97,3 +97,68 @@ SELECT snapshot_date, COUNT(*) AS total_hosts_unicos, SUM(CASE WHEN en_ad = 1 TH
     SUM(CASE WHEN en_ad=0 AND en_pmp=1 THEN 1 ELSE 0 END) AS patch_sin_ad, SUM(CASE WHEN en_ad=0 AND en_epdr=1 THEN 1 ELSE 0 END) AS epdr_sin_ad,
     SUM(CASE WHEN en_pmp=1 AND COALESCE(pmp_instalado,0)=0 THEN 1 ELSE 0 END) AS patch_sin_agente_real
 FROM vw_compliance_detalle GROUP BY snapshot_date;
+
+-- Parches: emulacion de sql/09_parches.sql (mismas columnas y misma logica de agregacion; el calculo de estados vive en Python)
+CREATE TABLE parches_equipo (
+    snapshot_date TEXT NOT NULL, host TEXT NOT NULL, resource_id TEXT NOT NULL, tipo_equipo TEXT,
+    en_ad INTEGER NOT NULL, ad_vigente INTEGER NOT NULL, es_legacy INTEGER NOT NULL, legacy_motivo TEXT, sistema_operativo TEXT,
+    ultimo_escaneo TEXT, dias_sin_escaneo INTEGER, escaneo_estado INTEGER, salud_pmp INTEGER, estado_parches TEXT, dias_atraso INTEGER,
+    estado_parches_con_net TEXT, dias_atraso_con_net INTEGER, kb_pendiente_mas_antiguo TEXT, fecha_pendiente_mas_antiguo TEXT,
+    pend_cuentan INTEGER NOT NULL, pend_net INTEGER NOT NULL, pend_terceros INTEGER NOT NULL, pend_otros INTEGER NOT NULL,
+    pend_reinicio INTEGER NOT NULL, errores_instalacion INTEGER NOT NULL, ultima_vez_parchado TEXT,
+    cargado_en TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (snapshot_date, host)
+);
+
+CREATE TABLE parches_pendientes (
+    snapshot_date TEXT NOT NULL, host TEXT NOT NULL, resource_id TEXT NOT NULL, patch_id TEXT NOT NULL, kb TEXT, titulo TEXT,
+    fabricante TEXT, tipo_actualizacion TEXT, gravedad TEXT, boletin TEXT, publicado TEXT, dias_desde_publicacion INTEGER,
+    cuenta_indicador INTEGER NOT NULL, cuenta_indicador_con_net INTEGER NOT NULL, es_net INTEGER NOT NULL, es_acumulativo INTEGER NOT NULL,
+    aprobado TEXT, reinicio TEXT, codigo_error TEXT, cve TEXT, cargado_en TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (snapshot_date, host, patch_id)
+);
+
+CREATE VIEW vw_parches_estado AS
+SELECT MAX(snapshot_date) AS ultimo_snapshot, COUNT(DISTINCT snapshot_date) AS dias_historico, MAX(cargado_en) AS ultima_carga
+FROM parches_equipo;
+
+CREATE VIEW vw_parches_detalle AS
+SELECT snapshot_date, host, resource_id, tipo_equipo, en_ad, ad_vigente, es_legacy, legacy_motivo, sistema_operativo,
+    ultimo_escaneo, dias_sin_escaneo, escaneo_estado, salud_pmp, estado_parches, dias_atraso,
+    estado_parches_con_net, dias_atraso_con_net, kb_pendiente_mas_antiguo, fecha_pendiente_mas_antiguo,
+    pend_cuentan, pend_net, pend_terceros, pend_otros, pend_reinicio, errores_instalacion, ultima_vez_parchado, cargado_en,
+    CASE WHEN ad_vigente = 1 AND es_legacy = 0 AND estado_parches IS NOT NULL THEN 1 ELSE 0 END AS en_indicador,
+    CASE WHEN ad_vigente = 1 AND es_legacy = 0 AND estado_parches = 'AL_DIA' THEN 1 ELSE 0 END AS cumple,
+    CASE WHEN ad_vigente = 1 AND es_legacy = 0 AND estado_parches_con_net = 'AL_DIA' THEN 1 ELSE 0 END AS cumple_con_net
+FROM parches_equipo;
+
+CREATE VIEW vw_parches_kpi AS
+SELECT snapshot_date, tipo_equipo,
+    SUM(en_indicador) AS en_indicador,
+    SUM(cumple) AS cumplen,
+    SUM(en_indicador) - SUM(cumple) AS incumplen,
+    ROUND(100.0 * SUM(cumple) / NULLIF(SUM(en_indicador), 0), 2) AS compliance_pct,
+    SUM(cumple_con_net) AS cumplen_con_net,
+    ROUND(100.0 * SUM(cumple_con_net) / NULLIF(SUM(en_indicador), 0), 2) AS compliance_pct_con_net,
+    SUM(CASE WHEN en_indicador = 1 AND estado_parches = 'ATRASADO' THEN 1 ELSE 0 END) AS atrasados,
+    SUM(CASE WHEN en_indicador = 1 AND estado_parches = 'MUY_ATRASADO' THEN 1 ELSE 0 END) AS muy_atrasados,
+    SUM(CASE WHEN en_indicador = 1 AND estado_parches = 'DESCONOCIDO' THEN 1 ELSE 0 END) AS desconocidos,
+    SUM(CASE WHEN ad_vigente = 1 AND es_legacy = 1 THEN 1 ELSE 0 END) AS legacy,
+    MAX(cargado_en) AS cargado_en
+FROM vw_parches_detalle GROUP BY snapshot_date, tipo_equipo;
+
+CREATE VIEW vw_parches_pendientes AS
+SELECT snapshot_date, host, resource_id, patch_id, kb, titulo, fabricante, tipo_actualizacion, gravedad, boletin, publicado,
+    dias_desde_publicacion, cuenta_indicador, cuenta_indicador_con_net, es_net, es_acumulativo, aprobado, reinicio,
+    codigo_error, cve, cargado_en
+FROM parches_pendientes;
+
+CREATE VIEW vw_parches_legacy AS
+SELECT snapshot_date, host, tipo_equipo, sistema_operativo, legacy_motivo, ultimo_escaneo, dias_sin_escaneo,
+    dias_atraso, dias_atraso_con_net, pend_cuentan, kb_pendiente_mas_antiguo, fecha_pendiente_mas_antiguo
+FROM parches_equipo WHERE es_legacy = 1;
+
+CREATE VIEW vw_parches_por_kb AS
+SELECT snapshot_date, kb, MAX(titulo) AS titulo, MAX(gravedad) AS gravedad,
+    COUNT(DISTINCT host) AS equipos_afectados, MIN(publicado) AS publicado
+FROM parches_pendientes WHERE kb IS NOT NULL GROUP BY snapshot_date, kb;
