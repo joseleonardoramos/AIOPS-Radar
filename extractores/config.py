@@ -105,6 +105,8 @@ class ConfigParches:
     gravedades: list
     incluir_net: bool
     escaneo_dias_max: int
+    retencion_dias: int = 90            # pendientes de snapshots mas viejos se borran; parches_equipo no
+    max_desconocido_pct: float = 20.0   # guardia: % DESCONOCIDO maximo si el dia anterior no lo superaba
 
 
 def _quitar_comillas(valor: str) -> str:
@@ -144,6 +146,8 @@ def parches_desde_entorno(env=None) -> ConfigParches:
         gravedades=_lista_env(e, "PARCHES_GRAVEDADES", "Critical,Important,Unrated"),
         incluir_net=booleano("PARCHES_INCLUIR_NET", "false"),
         escaneo_dias_max=entero("PARCHES_ESCANEO_DIAS_MAX", 7),
+        retencion_dias=entero("PARCHES_RETENCION_DIAS", 90),
+        max_desconocido_pct=float(entero("PARCHES_MAX_DESCONOCIDO_PCT", 20)),
     )
 
 
