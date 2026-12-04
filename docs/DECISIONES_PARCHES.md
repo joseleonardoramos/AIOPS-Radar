@@ -25,6 +25,7 @@
 | P-18 | 2026-12-04 | Parches corren en cada corrida del programador, tras la conciliación | Respuesta del usuario en Fase 0 | Corrida aparte o solo una vez al día |
 | P-19 | 2026-12-04 | Estados de parches sin color (símbolo + texto) hasta aprobar §3 de la identidad visual | La paleta de estado no está aprobada | Rojo y ámbar en barras y fichas |
 | P-20 | 2026-12-04 | En móvil se ocultan las fichas de estado; el porcentaje de cada tipo sigue abriendo el listado | Pantalla estrecha; las cifras y la tendencia van primero | Fichas también en móvil |
+| P-21 | 2026-12-04 | Escaneo con más de 7 días (`PARCHES_ESCANEO_DIAS_MAX=7`) cuenta como DESCONOCIDO | Decisión del usuario tras revisar 14 portátiles apagados o fuera de red | Plazo mayor (p. ej. 30 días) |
 
 ## Pendiente de decisión
 
