@@ -152,6 +152,19 @@ def test_caso_23_sin_snapshot_de_compliance_devuelve_5(db, tmp_path, monkeypatch
     assert db.execute("SELECT COUNT(*) FROM parches_equipo").fetchone()[0] == 0
 
 
+def test_sin_escritura_en_salida_la_falla_de_extraccion_devuelve_su_codigo(tmp_path, monkeypatch):
+    """Regresion (servidor Linux): token vacio y salida/ sin permiso. El error de escritura no debe reventar main()."""
+    bloqueada = tmp_path / "salida"
+    bloqueada.write_text("archivo, no carpeta")      # mkdir falla con OSError
+    monkeypatch.setenv("PARCHES_SALIDA", str(bloqueada))
+    monkeypatch.setenv("PMP_BASE_URL", "https://pmp.test")
+    monkeypatch.setenv("PMP_PATCH_AUTHTOKEN", "")
+
+    def sin_token(_cfg):
+        raise RuntimeError("PMP_PATCH_AUTHTOKEN vacia")
+    assert pm.main([], extraer=sin_token) == pm.EXTRACCION
+
+
 # ---------- caso 24 ----------
 def test_caso_24_retencion_borra_pendientes_viejos_y_no_toca_parches_equipo(db):
     viejo, hoy = "2026-08-01", HOY.isoformat()

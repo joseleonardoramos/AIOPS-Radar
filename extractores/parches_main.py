@@ -180,9 +180,12 @@ def main(argv=None, extraer=None, conectar=None) -> int:
 
     def terminar(codigo, estado, motivos=()):
         res.update(codigo=codigo, estado=estado, motivos=list(motivos))
-        salida.mkdir(parents=True, exist_ok=True)
-        (salida / "ultima_corrida_parches.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str),
-                                                            encoding="utf-8")
+        try:   # sin permiso en salida/ no debe ocultar el codigo de salida ni el motivo
+            salida.mkdir(parents=True, exist_ok=True)
+            (salida / "ultima_corrida_parches.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str),
+                                                                encoding="utf-8")
+        except OSError as e:
+            log.error("No se pudo escribir ultima_corrida_parches.json en %s: %s (la carpeta debe ser del UID 10001)", salida, e)
         print(json.dumps(res, ensure_ascii=False, default=str))
         return codigo
 
