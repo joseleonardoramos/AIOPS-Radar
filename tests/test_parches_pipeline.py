@@ -164,6 +164,16 @@ def test_caso_24_retencion_borra_pendientes_viejos_y_no_toca_parches_equipo(db):
     assert db.execute("SELECT COUNT(*) FROM parches_pendientes WHERE snapshot_date = ?", (hoy,)).fetchone()[0] == 1
 
 
+def test_dos_registros_con_el_mismo_host_no_rompen_la_carga_y_gana_el_escaneo_mas_reciente(db):
+    fecha = HOY.isoformat()
+    compliance(db, fecha, [("PCDUP", "Laptop", True, True, "Windows 10")])
+    viejo = equipo(10, "PCDUP", [cruda_parche("1", dias=5)], escaneo_dias=3)
+    nuevo = equipo(11, "PCDUP", [cruda_parche("2", dias=5)], escaneo_dias=0)
+    cargar(db, extraccion([viejo, nuevo]), fecha, HOY)
+    assert db.execute("SELECT resource_id FROM parches_equipo").fetchall() == [("11",)]
+    assert db.execute("SELECT COUNT(*) FROM parches_pendientes").fetchone()[0] == 1
+
+
 # ---------- guardia ----------
 def _actual(con, des):
     return {"con_datos": con, "desconocidos": des}

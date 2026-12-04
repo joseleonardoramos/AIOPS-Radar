@@ -45,8 +45,13 @@ def _cve(texto: str) -> str | None:
     return m.group(0).upper() if m else None
 
 
+def _fecha_ms(ms: int | None) -> dt.date | None:
+    """Milisegundos de Patch Manager -> fecha local. None si no hay fecha."""
+    return dt.datetime.fromtimestamp(ms / 1000, reglas.TZ).date() if ms else None
+
+
 def _fila_pendiente(p: dict, hoy: dt.date) -> dict:
-    publicado = dt.datetime.fromtimestamp(p["publicado_ms"] / 1000, reglas.TZ).date() if p["publicado_ms"] else None
+    publicado = _fecha_ms(p["publicado_ms"])
     return {
         "patch_id": p["patch_id"], "kb": p["kb"], "titulo": p["descripcion"], "fabricante": p["vendor"],
         "tipo_actualizacion": p["tipo_actualizacion"], "gravedad": p["gravedad"], "boletin": p["boletin"],
@@ -59,14 +64,21 @@ def _fila_pendiente(p: dict, hoy: dt.date) -> dict:
     }
 
 
+def _antiguedad_escaneo(eq: dict) -> dt.datetime:
+    return eq["ultimo_escaneo"] or dt.datetime.min.replace(tzinfo=dt.timezone.utc)
+
+
 def construir(extraccion: dict, compliance: dict, hoy: dt.date, cfg) -> dict:
-    """Filas de parches_equipo y parches_pendientes. Funcion pura: sin red ni base."""
-    equipos, pendientes, sin_host = [], [], 0
-    for eq in extraccion["equipos"]:
-        host = eq["host"]
-        if not host:
-            sin_host += 1                                  # sin hostname no hay cruce con compliance
-            continue
+    """Filas de parches_equipo y parches_pendientes. Funcion pura: sin red ni base.
+    Dos registros con el mismo hostname: se usa el de escaneo mas reciente (clave primaria por host)."""
+    equipos, pendientes = [], []
+    validos = [e for e in extraccion["equipos"] if e["host"]]   # sin hostname no hay cruce con compliance
+    sin_host = len(extraccion["equipos"]) - len(validos)
+    elegidos = {}
+    for eq in sorted(validos, key=_antiguedad_escaneo, reverse=True):
+        elegidos.setdefault(eq["host"], eq)
+    duplicados = len(validos) - len(elegidos)
+    for host, eq in elegidos.items():
         c = compliance.get(host, {})
         tipo = reglas.tipo_indicador(c.get("tipo_equipo"))
         motivo = reglas.motivo_legacy(c.get("ad_so"), host, cfg.so_legacy, cfg.equipos_legacy)
@@ -96,8 +108,7 @@ def construir(extraccion: dict, compliance: dict, hoy: dt.date, cfg) -> dict:
             "estado_parches_con_net": reglas.estado(tipo, dias_net, con_datos, dias_sin, es_legacy, cfg.escaneo_dias_max),
             "dias_atraso_con_net": dias_net,
             "kb_pendiente_mas_antiguo": antiguo["kb"] if antiguo else None,
-            "fecha_pendiente_mas_antiguo": (dt.datetime.fromtimestamp(antiguo["publicado_ms"] / 1000, reglas.TZ).date()
-                                            if antiguo else None),
+            "fecha_pendiente_mas_antiguo": _fecha_ms(antiguo["publicado_ms"]) if antiguo else None,
             "pend_cuentan": len(oficial), "pend_net": pend_net, "pend_terceros": pend_terceros,
             "pend_otros": len(missing) - len(oficial) - pend_net - pend_terceros,
             "pend_reinicio": sum(1 for p in missing if "required" in (p["reinicio"] or "").lower()),
@@ -111,7 +122,7 @@ def construir(extraccion: dict, compliance: dict, hoy: dt.date, cfg) -> dict:
                 vistos.add(p["patch_id"])
                 pendientes.append({"snapshot_date": hoy, "host": host, "resource_id": eq["resource_id"],
                                    **_fila_pendiente(p, hoy)})
-    return {"equipos": equipos, "pendientes": pendientes, "sin_host": sin_host}
+    return {"equipos": equipos, "pendientes": pendientes, "sin_host": sin_host, "duplicados": duplicados}
 
 
 def metricas(equipos: list[dict]) -> dict:
@@ -184,9 +195,13 @@ def main(argv=None, extraer=None, conectar=None) -> int:
             log.error("No hay snapshot de compliance para %s: ejecuta la conciliacion primero", fecha)
             return terminar(SIN_COMPLIANCE, "ERROR", ["No hay snapshot de compliance del dia"])
         filas = construir(extraccion, compliance, hoy, cfg)
+        if filas["duplicados"]:
+            log.warning("%s registros de Patch Manager repiten hostname: se usa el de escaneo mas reciente",
+                        filas["duplicados"])
         actual = metricas(filas["equipos"])
         res["metricas"] = {**actual, "equipos": len(filas["equipos"]), "pendientes": len(filas["pendientes"]),
-                           "sin_host": filas["sin_host"], "descargados": extraccion["descargados"],
+                           "sin_host": filas["sin_host"], "duplicados": filas["duplicados"],
+                           "descargados": extraccion["descargados"],
                            "total_declarado": extraccion.get("total_declarado"), "omitidos": extraccion["omitidos"]}
         motivos = guardia(extraccion, actual, parches_sql.metricas_previas(conn, fecha), cfg, umbral_caida)
         if motivos and not a.forzar:
