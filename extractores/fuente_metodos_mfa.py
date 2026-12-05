@@ -9,6 +9,7 @@ Permisos de APLICACION (no Delegated) + consentimiento de administrador, en cada
   User.Read.All                       (lista de usuarios)
   UserAuthenticationMethod.Read.All   (metodos de cada usuario)
   RoleManagement.Read.Directory       (OPCIONAL: marcar administradores; sin el, nadie sale como admin)
+  Policy.Read.All                     (estado MFA por usuario, perUserMfaState; sin el la guardia de mfa_main no publica)
 """
 from __future__ import annotations
 
@@ -56,20 +57,23 @@ def traducir(metodos: list[dict]) -> list[str]:
     return sorted(out)
 
 
-def _batch(g, ids: list[str]) -> dict[str, list[dict] | None]:
-    """Un POST /$batch con hasta 20 usuarios. Reintenta solo los que vuelvan 429/5xx. None = no se pudo leer."""
+def _batch(g, ids: list[str], ruta: str = "authentication/methods", version: str = "v1.0",
+           clave: str | None = "value", permiso: str = "UserAuthenticationMethod.Read.All") -> dict:
+    """Un POST /$batch con hasta 20 usuarios. Reintenta solo los que vuelvan 429/5xx. None = no se pudo leer.
+    clave=None devuelve el cuerpo completo de cada respuesta."""
     pendientes, resultado, espera = list(ids), {}, 2.0
     for intento in range(1, g.reintentos + 1):
-        cuerpo = {"requests": [{"id": str(i), "method": "GET", "url": f"/users/{u}/authentication/methods"}
+        cuerpo = {"requests": [{"id": str(i), "method": "GET", "url": f"/users/{u}/{ruta}"}
                                for i, u in enumerate(pendientes)]}
-        resp = g.post_json(f"{g.base}/v1.0/$batch", cuerpo)
+        resp = g.post_json(f"{g.base}/{version}/$batch", cuerpo)
         por_id = {r["id"]: r for r in resp.get("responses", [])}
         reintentar, pausa = [], 0.0
         for i, u in enumerate(pendientes):
             r = por_id.get(str(i), {})
             st = int(r.get("status", 0))
             if st == 200:
-                resultado[u] = r.get("body", {}).get("value", [])
+                cuerpo_u = r.get("body", {})
+                resultado[u] = cuerpo_u.get(clave, []) if clave else cuerpo_u
             elif st in (429, 500, 502, 503, 504) and intento < g.reintentos:
                 reintentar.append(u)
                 try:
@@ -77,8 +81,8 @@ def _batch(g, ids: list[str]) -> dict[str, list[dict] | None]:
                 except ValueError:
                     pausa = max(pausa, espera)
             elif st == 403:
-                raise GraphError("Graph HTTP 403 leyendo metodos de autenticacion: falta el permiso de APLICACION "
-                                 "UserAuthenticationMethod.Read.All (con consentimiento de administrador)")
+                raise GraphError(f"Graph HTTP 403 leyendo {ruta}: falta el permiso de APLICACION "
+                                 f"{permiso} (con consentimiento de administrador)")
             else:
                 resultado[u] = None
                 if st != 404:
@@ -109,10 +113,31 @@ def admins(g) -> set[str]:
         return set()
 
 
+def _ids_en_alcance(usuarios: list[dict]) -> list[str]:
+    """Habilitados y no invitados: los demas no cuentan y ahorra llamadas."""
+    return [u["id"] for u in usuarios if u.get("accountEnabled") and str(u.get("userType") or "").lower() != "guest"]
+
+
+def estados_mfa(g, usuarios: list[dict]) -> dict[str, str]:
+    """perUserMfaState (disabled | enabled | enforced) por usuario, de beta /authentication/requirements.
+    Exige el permiso de APLICACION Policy.Read.All. Sin el devuelve {} y avisa: la guardia de mfa_main lo detecta."""
+    ids, estados = _ids_en_alcance(usuarios), {}
+    try:
+        for i in range(0, len(ids), 20):
+            leidos = _batch(g, ids[i:i + 20], "authentication/requirements", "beta", None, "Policy.Read.All")
+            for uid, cuerpo in leidos.items():
+                if cuerpo and cuerpo.get("perUserMfaState"):
+                    estados[uid] = str(cuerpo["perUserMfaState"]).lower()
+    except GraphError as e:
+        log.warning("No se pudo leer el estado MFA por usuario: %s", e)
+        return {}
+    return estados
+
+
 def registro_por_metodos(g, usuarios: list[dict]) -> list[dict]:
     """Solo consulta a los usuarios EN ALCANCE (habilitados, no invitados): los demas no cuentan y ahorra llamadas."""
     validos = metodos_validos()
-    ids = [u["id"] for u in usuarios if u.get("accountEnabled") and str(u.get("userType") or "").lower() != "guest"]
+    ids = _ids_en_alcance(usuarios)
     adm = admins(g)
     registros = []
     for i in range(0, len(ids), 20):

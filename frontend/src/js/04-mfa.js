@@ -21,16 +21,34 @@
   const COLS = [
     { key: 'nombre', label: 'Usuario', width: '1.3fr', val: r => r.nombre || r.upn },
     { key: 'upn', label: 'Correo (UPN)', width: '1.6fr', html: r => html`<span class="mono">${r.upn}</span>`, val: r => r.upn },
+    // Cargo y departamento vienen de Entra (jobTitle/department); el encabezado ordena la lista por departamento
+    { key: 'departamento', label: 'Departamento', width: '1.1fr', val: r => r.departamento || '—' },
+    { key: 'cargo', label: 'Cargo', width: '1.1fr', val: r => r.cargo || '—' },
     { key: 'es_admin', label: 'Admin', width: '64px', html: r => r.es_admin ? raw('<span class="etiqueta e-critico">Admin</span>') : '', val: r => r.es_admin ? 'Sí' : '' },
-    { key: 'cumple', label: 'MFA', width: '56px', html: r => si(r.cumple), val: r => r.cumple ? 'Sí' : 'No' },
+    { key: 'cumple', label: 'MFA', width: '56px', html: r => r.en_alcance ? si(r.cumple) : '—', val: r => !r.en_alcance ? '—' : r.cumple ? 'Sí' : 'No' },
     { key: 'metodos', label: 'Métodos registrados', width: '1.6fr', val: r => (r.metodos || '').split(',').filter(Boolean).map(nombreMetodo).join(', ') || '—' },
     { key: 'sincronizado_ad', label: 'Origen', width: '86px', val: r => r.sincronizado_ad ? 'AD local' : 'Nube' },
     { key: 'motivo', label: 'Estado', width: '1.4fr', val: r => r.motivo },
   ];
+  // Solo nube: Entra sin P1 no da el ultimo inicio de sesion; licencia y fecha de creacion son los indicios disponibles
+  const COLS_NUBE = [
+    COLS[0], COLS[1], COLS[2], COLS[3],
+    { key: 'con_licencia', label: 'Licencia', width: '84px', html: r => r.con_licencia ? raw('<span style="color:var(--verde)">✓</span>') : '—', val: r => r.con_licencia ? 'Sí' : 'No' },
+    { key: 'creado_en', label: 'Creada', width: '100px', val: r => r.creado_en ? String(r.creado_en).slice(0, 10) : '—' },
+    { key: 'mfa_ok', label: 'MFA', width: '56px', html: r => si(r.mfa_ok), val: r => r.mfa_ok ? 'Sí' : 'No' },
+    { key: 'sincronizado_ad', label: 'Según Entra', width: '1.2fr', val: r => r.sincronizado_ad ? 'Sincronizada con AD (revisar cruce)' : 'Solo nube' },
+    COLS[6],
+  ];
+  const CAUSAS = {
+    sin_metodo: 'sin método fuerte registrado', sin_registrar: 'habilitados sin completar el registro',
+    estado_off: 'con método registrado pero MFA por usuario desactivado',
+  };
   const TITULOS = {
     sin_mfa: 'Usuarios sin MFA', cumplen: 'Usuarios con MFA', alcance: 'Usuarios en alcance', admins_sin_mfa: 'Administradores sin MFA',
     registrado_sin_fuerte: 'Registrados sin método fuerte', sin_datos: 'Sin datos en el informe de registro',
     invitados: 'Invitados (excluidos)', deshabilitados: 'Deshabilitados (excluidos)', metodo: 'Usuarios con el método',
+    solo_nube: 'Solo en la nube (fuera del indicador, por revisar)', solo_nube_sin_mfa: 'Solo en la nube sin MFA',
+    sin_mfa_causa: 'Sin MFA', solo_nube_causa: 'Solo en la nube sin MFA',
   };
 
   const Mfa = {
@@ -66,7 +84,9 @@
       const p = t.compliance_pct ?? 0, col = toneVar(p, t.meta_pct), d = t.delta_pct;
       const delta = d == null ? '' : d > 0.004 ? html`<span class="sube">▲ +${fmtPct(d)} pts</span>` : d < -0.004 ? html`<span class="baja">▼ ${fmtPct(d)} pts</span>` : html`<span class="igual">= sin cambio</span>`;
       const max = Math.max(1, ...t.metodos.map(m => m.usuarios));
-      const link = (n, filtro) => html`<button type="button" class="num-btn" data-action="mfa-drill" data-tenant="${t.tenant}" data-filtro="${filtro}" ${n ? '' : 'disabled'}>${fmtN(n)}</button>`;
+      const link = (n, filtro, valor = '') => html`<button type="button" class="num-btn" data-action="mfa-drill" data-tenant="${t.tenant}" data-filtro="${filtro}" data-valor="${valor}" ${n ? '' : 'disabled'}>${fmtN(n)}</button>`;
+      const causas = (pre, filtro) => ['sin_metodo', 'sin_registrar', 'estado_off']
+        .map(c => html`${link(t[`${pre}_${c}`], filtro, c)} ${CAUSAS[c]}`).reduce((a, b) => html`${a} · ${b}`);
       return html`<section class="tarjeta" aria-label="${t.tenant_nombre}">
         <div class="tarjeta-cabecera"><h3 style="font-size:14px;color:var(--texto);text-transform:none;letter-spacing:0">${t.tenant_nombre}</h3>
           <span class="contador">Meta ${t.meta_pct}%</span></div>
@@ -78,10 +98,15 @@
           ${this.chip(t, t.sin_mfa, 'sin_mfa', 'sin MFA', 'rojo')}
           ${this.chip(t, t.admins_sin_mfa, 'admins_sin_mfa', 'administradores sin MFA', 'rojo')}
         </div>
+        ${t.sin_mfa ? html`<div class="nota-vista" style="margin:10px 0 0">Los sin MFA, por causa: ${causas('sin_mfa', 'sin_mfa_causa')}</div>` : ''}
         ${t.brecha_a_meta ? html`<div class="kpi-detalle" style="margin-top:10px">Faltan <b>${fmtN(t.brecha_a_meta)}</b> usuarios para la meta</div>` : ''}
         <div class="nota-vista" style="margin:12px 0 6px">Excluidos del indicador:
           ${link(t.deshabilitados, 'deshabilitados')} deshabilitados · ${link(t.invitados, 'invitados')} invitados
           · ${fmtN(t.registrados)} con algún método registrado</div>
+        <div class="nota-vista" style="margin:6px 0">Solo en la nube, fuera del indicador y por revisar:
+          ${link(t.solo_nube, 'solo_nube')} activos · ${fmtN(t.solo_nube_con_licencia)} con licencia
+          ${t.solo_nube_mfa_pct == null ? '' : html` · <b>${fmtPct(t.solo_nube_mfa_pct)}%</b> con MFA (${link(t.solo_nube_sin_mfa, 'solo_nube_sin_mfa')} sin MFA)`}</div>
+        ${t.solo_nube_sin_mfa ? html`<div class="nota-vista" style="margin:0 0 6px">Los solo nube sin MFA, por causa: ${causas('solo_nube', 'solo_nube_causa')}</div>` : ''}
         <h3 style="margin-top:14px">Métodos registrados (usuarios en alcance)</h3>
         ${t.metodos.length ? t.metodos.map(m => html`<button type="button" class="pareto" data-action="mfa-drill" data-tenant="${t.tenant}" data-filtro="metodo" data-valor="${m.metodo}">
             <div class="pareto-top"><span>${nombreMetodo(m.metodo)}${DEBILES.has(m.metodo) ? raw(' <small style="color:var(--gris)">(débil)</small>') : ''}</span><b>${fmtN(m.usuarios)}</b></div>
@@ -102,9 +127,9 @@
     drill(tenant, filtro, valor) {
       const t = (this.datos?.tenants || []).find(x => x.tenant === tenant);
       Modal.open({
-        title: `${TITULOS[filtro] || filtro}${filtro === 'metodo' ? ': ' + nombreMetodo(valor) : ''}`,
+        title: `${TITULOS[filtro] || filtro}${filtro === 'metodo' ? ': ' + nombreMetodo(valor) : filtro.endsWith('_causa') ? ': ' + CAUSAS[valor] : ''}`,
         subtitle: `${t ? t.tenant_nombre : tenant} · snapshot del ${fmtFecha(this.datos.fecha, 'media')}`,
-        columns: COLS, filename: `mfa_${tenant}_${filtro}`, noun: 'usuarios', empty: 'Sin usuarios',
+        columns: filtro.startsWith('solo_nube') ? COLS_NUBE : COLS, filename: `mfa_${tenant}_${filtro}`, noun: 'usuarios', empty: 'Sin usuarios',
         load: () => Api.get('/api/mfa/usuarios', { tenant, filtro, valor: valor || null, fecha: this.fecha }, { channel: 'mfa-u' }),
       });
     },

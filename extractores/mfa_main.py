@@ -22,20 +22,52 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import cruce_usuarios_ad as cu  # noqa: E402
 import mfa_sql  # noqa: E402
 from fuente_entra_mfa import Graph, GraphError, consolidar  # noqa: E402
 
 log = logging.getLogger("mfa")
+
+# perUserMfaState que cuenta como MFA activado en el tenant (CLAUDE §9.3.1 punto 2); disabled y desconocido no cuentan
+MFA_ACTIVO = ("enabled", "enforced")
 
 
 def _env(nombre: str, obligatorio: bool = True, defecto: str = "") -> str:
     ruta = os.environ.get(f"{nombre}_FILE")
     if ruta:
         return Path(ruta).read_text(encoding="utf-8").strip()
-    v = os.environ.get(nombre, defecto)
+    v = os.environ.get(nombre, defecto).strip()
+    # Docker env_file conserva las comillas del .env (mismo criterio que extractores/config.py)
+    if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"'):
+        v = v[1:-1]
     if obligatorio and not v:
         raise SystemExit(f"Falta la variable {nombre} en el .env")
     return v
+
+
+def leer_ad_usuarios() -> list[dict]:
+    """Usuarios de ADManager de los dominios ADM_DOMINIOS_USUARIOS (una vez por corrida)."""
+    verificar = os.environ.get("ADM_VERIFICAR_SSL", "false").strip().lower() in ("true", "1", "yes", "si")
+    return cu.leer_usuarios(_env("ADM_BASE_URL"), _env("ADM_AUTHTOKEN"), _env("ADM_DOMINIOS_USUARIOS"),
+                            verificar_ssl=verificar)
+
+
+def aplicar_alcance(filas: list[dict], ad_users: list[dict]) -> dict:
+    """Marca alcance_ad en cada fila y recalcula el indicador: solo cuenta lo que queda en_alcance (CLAUDE §9.3.1)."""
+    for f, c in zip(filas, cu.cruzar(filas, ad_users)):
+        f["alcance_ad"] = c["categoria"]
+    activos = [f for f in filas if f["habilitado"] and f["tipo_usuario"] == "Member"]   # invitados y apagadas no se revisan
+    en = [f for f in activos if f["alcance_ad"] == "en_alcance"]
+
+    def cuenta(categoria: str) -> int:
+        return sum(1 for f in activos if f["alcance_ad"] == categoria)
+
+    return {"en_alcance": len(en),
+            "cumplen": sum(1 for f in en if f["mfa_capaz"] and f["estado_mfa"] in MFA_ACTIVO),
+            "sin_datos_registro": sum(1 for f in en if f["sin_datos_registro"]),
+            "sin_estado": sum(1 for f in en if f["estado_mfa"] == "desconocido"),
+            "solo_nube": cuenta("solo_nube"), "fuera_de_ou": cuenta("ad_fuera_de_ou"),
+            "deshabilitados_ad": cuenta("ad_deshabilitado")}
 
 
 def tenants_configurados() -> list[dict]:
@@ -58,6 +90,10 @@ def guardia(m: dict, previo: int | None, umbral_pct: float, max_sin_registro_pct
     pct_sin = 100.0 * m["sin_datos_registro"] / m["en_alcance"]
     if pct_sin > max_sin_registro_pct:
         return f"{pct_sin:.0f}% de los usuarios en alcance no aparece en el informe de registro (limite {max_sin_registro_pct:.0f}%)"
+    pct_estado = 100.0 * m.get("sin_estado", 0) / m["en_alcance"]
+    if pct_estado > max_sin_registro_pct:
+        return (f"{pct_estado:.0f}% de los usuarios en alcance sin estado MFA por usuario "
+                f"(falta el permiso Policy.Read.All o Graph no respondio; limite {max_sin_registro_pct:.0f}%)")
     if previo and m["en_alcance"] < previo * (1 - umbral_pct / 100):
         return f"Usuarios en alcance cayeron de {previo} a {m['en_alcance']} (mas de {umbral_pct:.0f}%)"
     return None
@@ -84,13 +120,26 @@ def main(argv=None, conectar=None, graph_factory=Graph) -> int:
     conn = None if a.modo == "diagnostico" else (conectar or mfa_sql.conectar)()
     resultado = {"fecha": fecha, "modo": a.modo, "tenants": {}}
     ok = 0
+    ad_users, ad_error = None, None
+    try:
+        ad_users = leer_ad_usuarios()
+        if not ad_users:
+            ad_error = "ADManager devolvio 0 usuarios para ADM_DOMINIOS_USUARIOS"
+    except Exception as e:  # noqa: BLE001
+        ad_error = f"ADManager: {type(e).__name__}: {str(e)[:300]}"
+    if ad_error:
+        log.error("%s", ad_error)
     for t in tenants:
         r = resultado["tenants"][t["clave"]] = {"nombre": t["nombre"]}
+        if ad_error:
+            r.update(estado="ERROR", motivo=ad_error)
+            continue
         try:
             g = graph_factory(t["tenant_id"], t["client_id"], t["secret"])
             filas, m = consolidar(g.usuarios(), g.registro_mfa())
+            m.update(aplicar_alcance(filas, ad_users))
             r.update(m)
-            cumplen = sum(1 for f in filas if f["habilitado"] and f["tipo_usuario"] == "Member" and f["mfa_capaz"])
+            cumplen = m["cumplen"]
             r["cumplen"] = cumplen
             r["compliance_pct"] = round(100.0 * cumplen / m["en_alcance"], 2) if m["en_alcance"] else None
             with open(salida / f"mfa_{t['clave']}_{fecha.replace('-', '')}.csv", "w", newline="", encoding="utf-8-sig") as fh:
