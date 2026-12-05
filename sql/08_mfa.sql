@@ -29,12 +29,19 @@ CREATE TABLE dbo.mfa_usuarios (
     CONSTRAINT PK_mfa_usuarios PRIMARY KEY CLUSTERED (snapshot_date, tenant, user_id)
 );
 GO
+/* alcance_ad: en_alcance | ad_deshabilitado | ad_fuera_de_ou | solo_nube (CLAUDE §9.3.1). NULL = snapshot anterior. */
+IF COL_LENGTH('dbo.mfa_usuarios', 'alcance_ad') IS NULL
+    ALTER TABLE dbo.mfa_usuarios ADD alcance_ad VARCHAR(20) NULL;
+GO
 CREATE OR ALTER VIEW dbo.vw_mfa_detalle AS
 SELECT  snapshot_date, tenant, tenant_nombre, user_id, upn, nombre, tipo_usuario, habilitado, sincronizado_ad, es_admin,
         mfa_registrado, mfa_capaz, sin_contrasena, metodo_predeterminado, metodos, sin_datos_registro, registro_actualizado, cargado_en,
-        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' THEN 1 ELSE 0 END AS BIT) AS en_alcance,
-        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND mfa_capaz = 1 THEN 1 ELSE 0 END AS BIT) AS cumple,
+        alcance_ad,
+        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance') THEN 1 ELSE 0 END AS BIT) AS en_alcance,
+        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance') AND mfa_capaz = 1 THEN 1 ELSE 0 END AS BIT) AS cumple,
         CASE WHEN tipo_usuario = 'Guest'          THEN 'Excluido: invitado'
+             WHEN alcance_ad = 'solo_nube'        THEN 'Excluido: solo en la nube (revisar)'
+             WHEN alcance_ad IN ('ad_fuera_de_ou', 'ad_deshabilitado') THEN 'Excluido: fuera de la OU o deshabilitado en AD'
              WHEN habilitado = 0                  THEN 'Excluido: deshabilitado'
              WHEN mfa_capaz = 1                   THEN 'Cumple'
              WHEN sin_datos_registro = 1          THEN 'Sin datos en el informe de registro'
