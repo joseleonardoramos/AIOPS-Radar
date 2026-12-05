@@ -21,7 +21,8 @@ import requests
 
 log = logging.getLogger("mfa.graph")
 
-SELECT_USERS = "id,displayName,userPrincipalName,mail,accountEnabled,userType,onPremisesSyncEnabled"
+SELECT_USERS = ("id,displayName,userPrincipalName,mail,accountEnabled,userType,onPremisesSyncEnabled,"
+                "assignedLicenses,createdDateTime")
 
 
 class GraphError(Exception):
@@ -144,6 +145,7 @@ def consolidar(usuarios: list[dict], registros: list[dict]) -> tuple[list[dict],
             "nombre": u.get("displayName") or "",
             "tipo_usuario": "Guest" if tipo.lower() == "guest" else "Member",
             "habilitado": habilitado, "sincronizado_ad": bool(u.get("onPremisesSyncEnabled")),
+            "con_licencia": bool(u.get("assignedLicenses")), "creado_en": u.get("createdDateTime") or None,
             "es_admin": bool((r or {}).get("isAdmin")),
             "mfa_registrado": bool((r or {}).get("isMfaRegistered")),
             "mfa_capaz": bool((r or {}).get("isMfaCapable")),

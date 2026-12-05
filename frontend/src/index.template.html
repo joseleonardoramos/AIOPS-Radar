@@ -97,8 +97,10 @@
 <section class="vista" id="vista-mfa" role="tabpanel">
   <div class="tarjeta" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
     <div><h3 style="margin:0 0 4px">Cumplimiento MFA por tenant</h3>
-      <div class="nota-vista" style="margin:0">Alcance: usuarios <b>habilitados</b> que <b>no son invitados</b>.
-        Cumple = tiene un método MFA fuerte registrado y permitido por la política (Entra ID «MFA capable»).</div></div>
+      <div class="nota-vista" style="margin:0">Alcance: usuarios <b>habilitados</b>, <b>no invitados</b>, activos en AD y dentro de la OU de su tenant.
+        Cumple = método MFA fuerte registrado y MFA por usuario activado (Enabled o Enforced).
+        Los usuarios solo en la nube quedan fuera del indicador y se listan aparte; Entra ID sin P1 no informa su último inicio de sesión,
+        así que la licencia y la fecha de creación son los indicios disponibles.</div></div>
     <div class="contador" id="mfa-fecha"></div>
   </div>
   <div id="mfa-contenido"></div>

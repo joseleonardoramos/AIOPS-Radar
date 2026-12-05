@@ -38,10 +38,18 @@ GO
 IF COL_LENGTH('dbo.mfa_usuarios', 'estado_mfa') IS NULL
     ALTER TABLE dbo.mfa_usuarios ADD estado_mfa VARCHAR(20) NULL;
 GO
+/* con_licencia y creado_en (Graph assignedLicenses y createdDateTime): ayudan a revisar los usuarios solo en la nube.
+   Entra ID sin P1 no entrega el ultimo inicio de sesion (signInActivity da 403), asi que no hay columna de actividad. */
+IF COL_LENGTH('dbo.mfa_usuarios', 'con_licencia') IS NULL
+    ALTER TABLE dbo.mfa_usuarios ADD con_licencia BIT NULL;
+GO
+IF COL_LENGTH('dbo.mfa_usuarios', 'creado_en') IS NULL
+    ALTER TABLE dbo.mfa_usuarios ADD creado_en DATETIME2(0) NULL;
+GO
 CREATE OR ALTER VIEW dbo.vw_mfa_detalle AS
 SELECT  snapshot_date, tenant, tenant_nombre, user_id, upn, nombre, tipo_usuario, habilitado, sincronizado_ad, es_admin,
         mfa_registrado, mfa_capaz, sin_contrasena, metodo_predeterminado, metodos, sin_datos_registro, registro_actualizado, cargado_en,
-        alcance_ad, estado_mfa,
+        alcance_ad, estado_mfa, con_licencia, creado_en,
         CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance') THEN 1 ELSE 0 END AS BIT) AS en_alcance,
         CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance') AND mfa_capaz = 1
                        AND (estado_mfa IS NULL OR estado_mfa IN ('enabled', 'enforced')) THEN 1 ELSE 0 END AS BIT) AS cumple,
@@ -70,6 +78,8 @@ SELECT  snapshot_date, tenant, MAX(tenant_nombre) AS tenant_nombre,
         SUM(CASE WHEN en_alcance = 1 AND es_admin = 1 THEN 1 ELSE 0 END)                 AS admins,
         SUM(CASE WHEN en_alcance = 1 AND es_admin = 1 AND cumple = 0 THEN 1 ELSE 0 END)  AS admins_sin_mfa,
         SUM(CASE WHEN en_alcance = 1 AND sin_contrasena = 1 THEN 1 ELSE 0 END)           AS sin_contrasena,
+        SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND alcance_ad = 'solo_nube' THEN 1 ELSE 0 END)                  AS solo_nube,
+        SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND alcance_ad = 'solo_nube' AND con_licencia = 1 THEN 1 ELSE 0 END) AS solo_nube_con_licencia,
         CAST(ROUND(100.0 * SUM(CAST(cumple AS INT)) / NULLIF(SUM(CAST(en_alcance AS INT)), 0), 2) AS DECIMAL(5,2)) AS compliance_pct,
         MAX(cargado_en)                                                                  AS cargado_en
 FROM    dbo.vw_mfa_detalle
