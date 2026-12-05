@@ -16,13 +16,15 @@ router = APIRouter(prefix="/api/mfa", tags=["MFA"])
 S = os.environ.get("SQL_SCHEMA", "dbo.")
 META = float(os.environ.get("META_MFA", "100"))
 KPI_COLS = ("snapshot_date, tenant, tenant_nombre, total_usuarios, invitados, deshabilitados, en_alcance, cumplen, sin_mfa, "
-            "registrados, admins, admins_sin_mfa, sin_contrasena, compliance_pct")
+            "registrados, admins, admins_sin_mfa, sin_contrasena, solo_nube, solo_nube_con_licencia, "
+            "solo_nube_con_mfa, solo_nube_sin_mfa, solo_nube_mfa_pct, compliance_pct")
 DET_COLS = ("tenant, tenant_nombre, upn, nombre, tipo_usuario, habilitado, sincronizado_ad, es_admin, mfa_registrado, "
-            "mfa_capaz, sin_contrasena, metodo_predeterminado, metodos, sin_datos_registro, en_alcance, cumple, motivo")
+            "mfa_capaz, sin_contrasena, metodo_predeterminado, metodos, sin_datos_registro, en_alcance, cumple, motivo, "
+            "alcance_ad, con_licencia, creado_en, mfa_ok")
 INT_K = ("total_usuarios", "invitados", "deshabilitados", "en_alcance", "cumplen", "sin_mfa", "registrados", "admins",
-         "admins_sin_mfa", "sin_contrasena")
+         "admins_sin_mfa", "sin_contrasena", "solo_nube", "solo_nube_con_licencia", "solo_nube_con_mfa", "solo_nube_sin_mfa")
 BOOL_K = ("habilitado", "sincronizado_ad", "es_admin", "mfa_registrado", "mfa_capaz", "sin_contrasena", "sin_datos_registro",
-          "en_alcance", "cumple")
+          "en_alcance", "cumple", "con_licencia", "mfa_ok")
 
 
 def _db(request: Request):
@@ -38,6 +40,7 @@ def _kpi(r: dict) -> dict:
     out = {k: int(r[k] or 0) if k in INT_K else r[k] for k in r}
     out["snapshot_date"] = str(r["snapshot_date"])[:10]
     out["compliance_pct"] = None if r["compliance_pct"] is None else round(float(r["compliance_pct"]), 2)
+    out["solo_nube_mfa_pct"] = None if r["solo_nube_mfa_pct"] is None else round(float(r["solo_nube_mfa_pct"]), 2)
     return out
 
 
@@ -85,7 +88,7 @@ def resumen(request: Request, fecha: Optional[dt.date] = None):
 
 
 FILTROS = Literal["sin_mfa", "cumplen", "alcance", "admins_sin_mfa", "registrado_sin_fuerte", "sin_datos",
-                  "invitados", "deshabilitados", "metodo"]
+                  "invitados", "deshabilitados", "solo_nube", "solo_nube_sin_mfa", "metodo"]
 
 
 @router.get("/usuarios", summary="Usuarios detras de cada numero (drill-down)")
@@ -108,6 +111,9 @@ def usuarios(request: Request, tenant: str = Query(..., max_length=40), filtro: 
         "sin_datos": lambda r: r["en_alcance"] and r["sin_datos_registro"],
         "invitados": lambda r: r["tipo_usuario"] == "Guest",
         "deshabilitados": lambda r: r["tipo_usuario"] != "Guest" and not r["habilitado"],
+        "solo_nube": lambda r: r["habilitado"] and r["tipo_usuario"] != "Guest" and r["alcance_ad"] == "solo_nube",
+        "solo_nube_sin_mfa": lambda r: r["habilitado"] and r["tipo_usuario"] != "Guest" and r["alcance_ad"] == "solo_nube"
+        and not r["mfa_ok"],
         "metodo": lambda r: r["en_alcance"] and valor in (r["metodos"] or "").split(","),
     }[filtro]
     if filtro == "metodo" and not valor:

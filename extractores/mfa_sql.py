@@ -6,7 +6,7 @@ import os
 
 COLS = ("snapshot_date", "tenant", "tenant_nombre", "user_id", "upn", "nombre", "tipo_usuario", "habilitado",
         "sincronizado_ad", "es_admin", "mfa_registrado", "mfa_capaz", "sin_contrasena", "metodo_predeterminado",
-        "metodos", "sin_datos_registro", "registro_actualizado")
+        "metodos", "sin_datos_registro", "registro_actualizado", "alcance_ad", "estado_mfa", "con_licencia", "creado_en")
 ANCHO = {"upn": 256, "nombre": 256, "metodo_predeterminado": 60, "metodos": 400, "tenant_nombre": 80}
 
 
@@ -30,8 +30,9 @@ def ultimo_en_alcance(conn, tenant: str, antes_de: str) -> int | None:
     f = cur.fetchone()[0]
     if f is None:
         return None
+    # Mismo criterio que vw_mfa_detalle.en_alcance; los snapshots anteriores a alcance_ad son NULL y cuentan como antes
     cur.execute("SELECT COUNT(*) FROM mfa_usuarios WHERE tenant = ? AND snapshot_date = ? AND habilitado = 1 "
-                "AND tipo_usuario <> 'Guest'", (tenant, f))
+                "AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance')", (tenant, f))
     return int(cur.fetchone()[0])
 
 
@@ -40,7 +41,7 @@ def cargar(conn, tenant: str, tenant_nombre: str, fecha: str, filas: list[dict])
         x = {"snapshot_date": fecha, "tenant": tenant, "tenant_nombre": tenant_nombre}.get(c, f.get(c))
         if isinstance(x, bool):
             return int(x)
-        if c == "registro_actualizado" and x:
+        if c in ("registro_actualizado", "creado_en") and x:
             return str(x).replace("T", " ").replace("Z", "")[:26]
         if isinstance(x, str) and c in ANCHO:
             return x[:ANCHO[c]]
