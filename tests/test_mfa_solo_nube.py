@@ -64,7 +64,7 @@ def detalle(upn, **kw):
             "tipo_usuario": "Member", "habilitado": 1, "sincronizado_ad": 0, "es_admin": 0, "mfa_registrado": 0,
             "mfa_capaz": 0, "sin_contrasena": 0, "metodo_predeterminado": None, "metodos": None,
             "sin_datos_registro": 0, "en_alcance": 0, "cumple": 0, "motivo": "x", "alcance_ad": "solo_nube",
-            "con_licencia": 0, "creado_en": None}
+            "con_licencia": 0, "creado_en": None, "mfa_ok": 0}
     return {**base, **kw}
 
 
@@ -108,8 +108,39 @@ def test_resumen_trae_los_conteos_de_solo_nube():
     kpi = [{"snapshot_date": FECHA, "tenant": "catador", "tenant_nombre": "El Catador", "total_usuarios": 10,
             "invitados": 1, "deshabilitados": 1, "en_alcance": 5, "cumplen": 4, "sin_mfa": 1, "registrados": 4,
             "admins": 0, "admins_sin_mfa": 0, "sin_contrasena": 0, "compliance_pct": 80.0,
-            "solo_nube": 104, "solo_nube_con_licencia": 5}]
+            "solo_nube": 104, "solo_nube_con_licencia": 5,
+            "solo_nube_con_mfa": 40, "solo_nube_sin_mfa": 64, "solo_nube_mfa_pct": 38.46}]
     db = DbFalsa(kpi, [])
     t = cliente(db).get("/api/mfa/resumen").json()["tenants"][0]
     assert (t["solo_nube"], t["solo_nube_con_licencia"]) == (104, 5)
+    assert (t["solo_nube_con_mfa"], t["solo_nube_sin_mfa"], t["solo_nube_mfa_pct"]) == (40, 64, 38.46)
     assert any("solo_nube_con_licencia" in s for s in db.sqls)
+    assert any("solo_nube_mfa_pct" in s and "solo_nube_sin_mfa" in s for s in db.sqls)
+
+
+def test_resumen_sin_usuarios_solo_nube_no_inventa_porcentaje():
+    kpi = [{"snapshot_date": FECHA, "tenant": "catador", "tenant_nombre": "El Catador", "total_usuarios": 1,
+            "invitados": 0, "deshabilitados": 0, "en_alcance": 1, "cumplen": 1, "sin_mfa": 0, "registrados": 1,
+            "admins": 0, "admins_sin_mfa": 0, "sin_contrasena": 0, "compliance_pct": 100.0,
+            "solo_nube": 0, "solo_nube_con_licencia": 0,
+            "solo_nube_con_mfa": 0, "solo_nube_sin_mfa": 0, "solo_nube_mfa_pct": None}]
+    t = cliente(DbFalsa(kpi, [])).get("/api/mfa/resumen").json()["tenants"][0]
+    assert t["solo_nube_mfa_pct"] is None
+
+
+def test_filtro_solo_nube_sin_mfa_devuelve_los_que_no_cumplen_mfa():
+    det = [detalle("con@x", mfa_ok=1), detalle("sin@x", mfa_ok=0),
+           detalle("invitado@x", tipo_usuario="Guest", mfa_ok=0), detalle("ad@x", alcance_ad="en_alcance")]
+    r = cliente(DbFalsa([], det)).get("/api/mfa/usuarios", params={"tenant": "catador", "filtro": "solo_nube_sin_mfa"})
+    assert [u["upn"] for u in r.json()] == ["sin@x"]
+    todos = cliente(DbFalsa([], det)).get("/api/mfa/usuarios", params={"tenant": "catador", "filtro": "solo_nube"}).json()
+    por_upn = {u["upn"]: u["mfa_ok"] for u in todos}
+    assert por_upn["con@x"] is True and por_upn["sin@x"] is False
+
+
+def test_toda_columna_que_pide_la_api_existe_en_el_sql():
+    from pathlib import Path
+    from app import mfa_routes
+    sql = (Path(__file__).resolve().parent.parent / "sql" / "08_mfa.sql").read_text(encoding="utf-8")
+    for col in (mfa_routes.KPI_COLS + "," + mfa_routes.DET_COLS).replace("\n", " ").split(","):
+        assert col.strip() in sql, f"{col.strip()} no esta en sql/08_mfa.sql"
