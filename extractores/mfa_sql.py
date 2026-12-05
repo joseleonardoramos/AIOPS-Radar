@@ -6,8 +6,9 @@ import os
 
 COLS = ("snapshot_date", "tenant", "tenant_nombre", "user_id", "upn", "nombre", "tipo_usuario", "habilitado",
         "sincronizado_ad", "es_admin", "mfa_registrado", "mfa_capaz", "sin_contrasena", "metodo_predeterminado",
-        "metodos", "sin_datos_registro", "registro_actualizado", "alcance_ad", "estado_mfa", "con_licencia", "creado_en")
-ANCHO = {"upn": 256, "nombre": 256, "metodo_predeterminado": 60, "metodos": 400, "tenant_nombre": 80}
+        "metodos", "sin_datos_registro", "registro_actualizado", "alcance_ad", "estado_mfa", "con_licencia", "creado_en",
+        "cargo", "departamento")
+ANCHO = {"upn": 256, "nombre": 256, "cargo": 256, "departamento": 256, "metodo_predeterminado": 60, "metodos": 400, "tenant_nombre": 80}
 
 
 def conectar():
