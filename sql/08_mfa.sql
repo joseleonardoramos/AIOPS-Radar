@@ -33,19 +33,28 @@ GO
 IF COL_LENGTH('dbo.mfa_usuarios', 'alcance_ad') IS NULL
     ALTER TABLE dbo.mfa_usuarios ADD alcance_ad VARCHAR(20) NULL;
 GO
+/* estado_mfa: perUserMfaState de Graph (disabled | enabled | enforced) o 'desconocido' si no se pudo leer. NULL = snapshot anterior.
+   Cumple = metodo fuerte registrado Y estado enabled/enforced (CLAUDE §9.3.1 punto 2). */
+IF COL_LENGTH('dbo.mfa_usuarios', 'estado_mfa') IS NULL
+    ALTER TABLE dbo.mfa_usuarios ADD estado_mfa VARCHAR(20) NULL;
+GO
 CREATE OR ALTER VIEW dbo.vw_mfa_detalle AS
 SELECT  snapshot_date, tenant, tenant_nombre, user_id, upn, nombre, tipo_usuario, habilitado, sincronizado_ad, es_admin,
         mfa_registrado, mfa_capaz, sin_contrasena, metodo_predeterminado, metodos, sin_datos_registro, registro_actualizado, cargado_en,
-        alcance_ad,
+        alcance_ad, estado_mfa,
         CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance') THEN 1 ELSE 0 END AS BIT) AS en_alcance,
-        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance') AND mfa_capaz = 1 THEN 1 ELSE 0 END AS BIT) AS cumple,
+        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance') AND mfa_capaz = 1
+                       AND (estado_mfa IS NULL OR estado_mfa IN ('enabled', 'enforced')) THEN 1 ELSE 0 END AS BIT) AS cumple,
         CASE WHEN tipo_usuario = 'Guest'          THEN 'Excluido: invitado'
              WHEN alcance_ad = 'solo_nube'        THEN 'Excluido: solo en la nube (revisar)'
              WHEN alcance_ad IN ('ad_fuera_de_ou', 'ad_deshabilitado') THEN 'Excluido: fuera de la OU o deshabilitado en AD'
              WHEN habilitado = 0                  THEN 'Excluido: deshabilitado'
-             WHEN mfa_capaz = 1                   THEN 'Cumple'
+             WHEN mfa_capaz = 1 AND (estado_mfa IS NULL OR estado_mfa IN ('enabled', 'enforced')) THEN 'Cumple'
+             WHEN mfa_capaz = 1 AND estado_mfa = 'disabled'   THEN 'Metodo registrado, pero MFA por usuario desactivado'
+             WHEN mfa_capaz = 1                   THEN 'Metodo registrado, estado MFA por usuario sin leer'
              WHEN sin_datos_registro = 1          THEN 'Sin datos en el informe de registro'
              WHEN mfa_registrado = 1              THEN 'Registrado, pero sin metodo fuerte permitido'
+             WHEN estado_mfa IN ('enabled', 'enforced') THEN 'MFA habilitado, registro sin completar'
              ELSE                                      'Sin MFA registrado' END AS motivo
 FROM    dbo.mfa_usuarios;
 GO

@@ -8,6 +8,7 @@ Dos formas de obtener el estado MFA (MFA_FUENTE en el .env):
 Permisos de APLICACION (no Delegated) con consentimiento de administrador en CADA tenant:
   metodos : User.Read.All, UserAuthenticationMethod.Read.All  (+ opcional RoleManagement.Read.Directory para admins)
   informe : User.Read.All, AuditLog.Read.All
+  ambos   : Policy.Read.All para el estado MFA por usuario (perUserMfaState, beta); sin el, la guardia no publica
 """
 from __future__ import annotations
 
@@ -112,14 +113,19 @@ class Graph:
         return self._usuarios
 
     def registro_mfa(self) -> list[dict]:
-        """Registros con la forma de userRegistrationDetails, salga de donde salga."""
-        if os.environ.get("MFA_FUENTE", "metodos").strip().lower() == "informe":
-            return list(self.paginar(f"{self.base}/v1.0/reports/authenticationMethods/userRegistrationDetails"))
-        from fuente_metodos_mfa import registro_por_metodos
+        """Registros con la forma de userRegistrationDetails, salga de donde salga, mas perUserMfaState."""
+        from fuente_metodos_mfa import estados_mfa, registro_por_metodos
         usuarios = getattr(self, "_usuarios", None)
         if usuarios is None:
             usuarios = self.usuarios()
-        return registro_por_metodos(self, usuarios)
+        if os.environ.get("MFA_FUENTE", "metodos").strip().lower() == "informe":
+            registros = list(self.paginar(f"{self.base}/v1.0/reports/authenticationMethods/userRegistrationDetails"))
+        else:
+            registros = registro_por_metodos(self, usuarios)
+        estados = estados_mfa(self, usuarios)
+        for r in registros:
+            r["perUserMfaState"] = estados.get(r.get("id"))
+        return registros
 
 
 def consolidar(usuarios: list[dict], registros: list[dict]) -> tuple[list[dict], dict]:
@@ -142,6 +148,7 @@ def consolidar(usuarios: list[dict], registros: list[dict]) -> tuple[list[dict],
             "mfa_registrado": bool((r or {}).get("isMfaRegistered")),
             "mfa_capaz": bool((r or {}).get("isMfaCapable")),
             "sin_contrasena": bool((r or {}).get("isPasswordlessCapable")),
+            "estado_mfa": str((r or {}).get("perUserMfaState") or "desconocido").lower(),
             "metodo_predeterminado": (r or {}).get("defaultMfaMethod") or None,
             "metodos": ",".join(sorted(m for m in metodos if m))[:400] or None,
             "sin_datos_registro": r is None,

@@ -28,6 +28,9 @@ from fuente_entra_mfa import Graph, GraphError, consolidar  # noqa: E402
 
 log = logging.getLogger("mfa")
 
+# perUserMfaState que cuenta como MFA activado en el tenant (CLAUDE §9.3.1 punto 2); disabled y desconocido no cuentan
+MFA_ACTIVO = ("enabled", "enforced")
+
 
 def _env(nombre: str, obligatorio: bool = True, defecto: str = "") -> str:
     ruta = os.environ.get(f"{nombre}_FILE")
@@ -58,8 +61,10 @@ def aplicar_alcance(filas: list[dict], ad_users: list[dict]) -> dict:
     def cuenta(categoria: str) -> int:
         return sum(1 for f in filas if f["alcance_ad"] == categoria)
 
-    return {"en_alcance": len(en), "cumplen": sum(1 for f in en if f["mfa_capaz"]),
+    return {"en_alcance": len(en),
+            "cumplen": sum(1 for f in en if f["mfa_capaz"] and f["estado_mfa"] in MFA_ACTIVO),
             "sin_datos_registro": sum(1 for f in en if f["sin_datos_registro"]),
+            "sin_estado": sum(1 for f in en if f["estado_mfa"] == "desconocido"),
             "solo_nube": cuenta("solo_nube"), "fuera_de_ou": cuenta("ad_fuera_de_ou"),
             "deshabilitados_ad": cuenta("ad_deshabilitado")}
 
@@ -84,6 +89,10 @@ def guardia(m: dict, previo: int | None, umbral_pct: float, max_sin_registro_pct
     pct_sin = 100.0 * m["sin_datos_registro"] / m["en_alcance"]
     if pct_sin > max_sin_registro_pct:
         return f"{pct_sin:.0f}% de los usuarios en alcance no aparece en el informe de registro (limite {max_sin_registro_pct:.0f}%)"
+    pct_estado = 100.0 * m.get("sin_estado", 0) / m["en_alcance"]
+    if pct_estado > max_sin_registro_pct:
+        return (f"{pct_estado:.0f}% de los usuarios en alcance sin estado MFA por usuario "
+                f"(falta el permiso Policy.Read.All o Graph no respondio; limite {max_sin_registro_pct:.0f}%)")
     if previo and m["en_alcance"] < previo * (1 - umbral_pct / 100):
         return f"Usuarios en alcance cayeron de {previo} a {m['en_alcance']} (mas de {umbral_pct:.0f}%)"
     return None

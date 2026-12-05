@@ -6,7 +6,7 @@ import os
 
 COLS = ("snapshot_date", "tenant", "tenant_nombre", "user_id", "upn", "nombre", "tipo_usuario", "habilitado",
         "sincronizado_ad", "es_admin", "mfa_registrado", "mfa_capaz", "sin_contrasena", "metodo_predeterminado",
-        "metodos", "sin_datos_registro", "registro_actualizado", "alcance_ad")
+        "metodos", "sin_datos_registro", "registro_actualizado", "alcance_ad", "estado_mfa")
 ANCHO = {"upn": 256, "nombre": 256, "metodo_predeterminado": 60, "metodos": 400, "tenant_nombre": 80}
 
 

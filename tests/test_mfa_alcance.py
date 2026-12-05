@@ -6,9 +6,9 @@ EC = "CN=Ana,OU=ElCatador,DC=elcatador,DC=local"
 SERVERS = "CN=Srv,OU=Servers,DC=elcatador,DC=local"
 
 
-def fila(upn, habilitado=True, tipo="Member", capaz=False, sin_datos=False):
+def fila(upn, habilitado=True, tipo="Member", capaz=False, sin_datos=False, estado="enforced"):
     return {"upn": upn, "correo": upn, "habilitado": habilitado, "tipo_usuario": tipo,
-            "mfa_capaz": capaz, "sin_datos_registro": sin_datos}
+            "mfa_capaz": capaz, "sin_datos_registro": sin_datos, "estado_mfa": estado}
 
 
 def ad(upn, dn, uac="66048"):
@@ -31,7 +31,7 @@ def test_aplicar_alcance_cuenta_solo_activos_en_ou_y_marca_cada_fila():
         ad("off@elcatador.com", EC, uac="514"),
     ]
     m = mm.aplicar_alcance(filas, ad_users)
-    assert m == {"en_alcance": 2, "cumplen": 1, "sin_datos_registro": 1,
+    assert m == {"en_alcance": 2, "cumplen": 1, "sin_datos_registro": 1, "sin_estado": 0,
                  "solo_nube": 1, "fuera_de_ou": 1, "deshabilitados_ad": 1}
     assert [f["alcance_ad"] for f in filas] == ["en_alcance", "en_alcance", "solo_nube",
                                                 "ad_fuera_de_ou", "ad_deshabilitado"]
@@ -41,6 +41,27 @@ def test_invitado_no_cuenta_aunque_este_en_ad():
     filas = [fila("g@elcatador.com", tipo="Guest", capaz=True)]
     m = mm.aplicar_alcance(filas, [ad("g@elcatador.com", EC)])
     assert m["en_alcance"] == 0 and m["cumplen"] == 0
+
+
+def test_cumple_exige_metodo_fuerte_y_mfa_por_usuario_enabled_o_enforced():
+    estados = ["enabled", "enforced", "disabled", "desconocido"]
+    filas = [fila(f"u{i}@elcatador.com", capaz=True, estado=e) for i, e in enumerate(estados)]
+    filas.append(fila("sin@elcatador.com", capaz=False, estado="enabled"))     # Enabled sin registro: no cumple
+    m = mm.aplicar_alcance(filas, [ad(f["upn"], EC) for f in filas])
+    assert m["en_alcance"] == 5
+    assert m["cumplen"] == 2
+    assert m["sin_estado"] == 1
+
+
+def _m(**kw):
+    base = {"usuarios": 10, "en_alcance": 10, "registros": 10, "sin_datos_registro": 0, "sin_estado": 0}
+    return {**base, **kw}
+
+
+def test_guardia_bloquea_si_no_se_pudo_leer_el_estado_mfa_por_usuario():
+    assert mm.guardia(_m(), None, 30, 20) is None
+    motivo = mm.guardia(_m(sin_estado=3), None, 30, 20)
+    assert motivo and "Policy.Read.All" in motivo
 
 
 def test_quitar_comillas_a_las_variables_de_mfa(monkeypatch):
