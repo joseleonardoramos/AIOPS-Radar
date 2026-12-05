@@ -56,10 +56,11 @@ def aplicar_alcance(filas: list[dict], ad_users: list[dict]) -> dict:
     """Marca alcance_ad en cada fila y recalcula el indicador: solo cuenta lo que queda en_alcance (CLAUDE §9.3.1)."""
     for f, c in zip(filas, cu.cruzar(filas, ad_users)):
         f["alcance_ad"] = c["categoria"]
-    en = [f for f in filas if f["habilitado"] and f["tipo_usuario"] == "Member" and f["alcance_ad"] == "en_alcance"]
+    activos = [f for f in filas if f["habilitado"] and f["tipo_usuario"] == "Member"]   # invitados y apagadas no se revisan
+    en = [f for f in activos if f["alcance_ad"] == "en_alcance"]
 
     def cuenta(categoria: str) -> int:
-        return sum(1 for f in filas if f["alcance_ad"] == categoria)
+        return sum(1 for f in activos if f["alcance_ad"] == categoria)
 
     return {"en_alcance": len(en),
             "cumplen": sum(1 for f in en if f["mfa_capaz"] and f["estado_mfa"] in MFA_ACTIVO),

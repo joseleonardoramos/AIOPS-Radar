@@ -37,6 +37,20 @@ def test_aplicar_alcance_cuenta_solo_activos_en_ou_y_marca_cada_fila():
                                                 "ad_fuera_de_ou", "ad_deshabilitado"]
 
 
+def test_solo_nube_y_fuera_de_ou_cuentan_solo_miembros_habilitados():
+    filas = [
+        fila("nube@otro.com"),                                   # miembro activo solo en la nube: se revisa
+        fila("invitado@otro.com", tipo="Guest"),                 # invitado: no es para revisar
+        fila("apagada@otro.com", habilitado=False),              # deshabilitada en Entra: no es para revisar
+        fila("srv@elcatador.com"),                               # miembro activo fuera de OU
+        fila("srv2@elcatador.com", habilitado=False),            # deshabilitada fuera de OU
+    ]
+    ad_users = [ad("srv@elcatador.com", SERVERS), ad("srv2@elcatador.com", SERVERS)]
+    m = mm.aplicar_alcance(filas, ad_users)
+    assert (m["solo_nube"], m["fuera_de_ou"]) == (1, 1)
+    assert [f["alcance_ad"] for f in filas][:3] == ["solo_nube"] * 3     # la marca por fila no cambia
+
+
 def test_invitado_no_cuenta_aunque_este_en_ad():
     filas = [fila("g@elcatador.com", tipo="Guest", capaz=True)]
     m = mm.aplicar_alcance(filas, [ad("g@elcatador.com", EC)])
