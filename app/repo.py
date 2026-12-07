@@ -34,12 +34,18 @@ PARCHES_POR_KB_COLS = ("snapshot_date", "kb", "titulo", "gravedad", "equipos_afe
 EXCEPCION_COLS = ("id", "tipo_objeto", "clave", "tenant", "afecta", "clasificacion", "motivo", "vigente_desde", "vigente_hasta",
                   "permanente", "creado_por", "creado_en", "revocado_por", "revocado_en", "hasta_efectiva", "estado")
 
+# Lo que lee app/excepciones_routes.py de las vistas de cada indicador (fase E0)
+EXCEPCION_DET_COLS = ("excepcion_id", "excepcion_clasificacion")
+EXCEPCION_KPI_COLS = ("excluidos_por_excepcion",)
+
 #: vista -> columnas que la app necesita (lo usan /api/diagnostico, tools/verificar_bd.py y sql/07_verificar_contrato.sql)
 CONTRATO: dict[str, tuple[str, ...]] = {
-    "vw_estado_pipeline": ESTADO_COLS, "vw_compliance_detalle": DETALLE_COLS, "vw_compliance_kpi": KPI_COLS,
+    "vw_estado_pipeline": ESTADO_COLS, "vw_compliance_detalle": DETALLE_COLS + EXCEPCION_DET_COLS,
+    "vw_compliance_kpi": KPI_COLS + EXCEPCION_KPI_COLS,
     "vw_compliance_por_tipo": TIPO_COLS, "vw_compliance_por_ou": OU_COLS, "vw_compliance_motivos": MOTIVOS_COLS,
     "vw_diferencias_inventario": DIF_COLS,
-    "vw_parches_estado": PARCHES_ESTADO_COLS, "vw_parches_detalle": PARCHES_DETALLE_COLS, "vw_parches_kpi": PARCHES_KPI_COLS,
+    "vw_parches_estado": PARCHES_ESTADO_COLS, "vw_parches_detalle": PARCHES_DETALLE_COLS + EXCEPCION_DET_COLS,
+    "vw_parches_kpi": PARCHES_KPI_COLS + EXCEPCION_KPI_COLS,
     "vw_parches_pendientes": PARCHES_PENDIENTES_COLS, "vw_parches_legacy": PARCHES_LEGACY_COLS,
     "vw_parches_por_kb": PARCHES_POR_KB_COLS, "vw_excepcion": EXCEPCION_COLS,
 }
