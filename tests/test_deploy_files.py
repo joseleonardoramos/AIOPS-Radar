@@ -151,3 +151,10 @@ def test_ningun_servicio_apunta_el_servidor_sql_a_localhost_por_defecto():
         assert "127.0.0.1" not in h, h
     hosts = yaml.safe_load((RAIZ / "docker-compose.hosts.yml").read_text(encoding="utf-8"))["services"]
     assert set(hosts) == {"conciliacion", "programador", "dashboard"}
+
+
+def test_el_dashboard_recibe_la_gestion_de_excepciones_apagada_por_defecto():
+    env = compose()["services"]["dashboard"]["environment"]
+    for k in ("GESTION_SQL_USUARIO", "GESTION_SQL_CLAVE", "GESTION_ADMINS"):
+        assert env[k] == "${%s:-}" % k, k
+    assert env["CONFIAR_CABECERAS_PROXY"] == "${CONFIAR_CABECERAS_PROXY:-false}"

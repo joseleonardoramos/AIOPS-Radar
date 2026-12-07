@@ -49,6 +49,11 @@ class Settings:
     hsts: bool = False
     log_level: str = "INFO"
     cola_limite_max: int = 20000
+    # Gestion de excepciones (E2): apagada mientras gestion_sql_usuario este vacio
+    gestion_sql_usuario: str = ""
+    gestion_sql_clave: str = ""
+    gestion_admins: tuple[str, ...] = ()
+    confiar_cabeceras_proxy: bool = False
 
     @property
     def servidor_publico(self) -> str:
@@ -80,4 +85,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         auth_user=_get(e, "AUTH_BASIC_USER", ""), auth_password=_get(e, "AUTH_BASIC_PASSWORD", ""),
         hsts=_bool(_get(e, "HSTS", "false")), log_level=_get(e, "LOG_LEVEL", d.log_level).upper(),
         cola_limite_max=num("COLA_LIMITE_MAX", d.cola_limite_max),
+        gestion_sql_usuario=_get(e, "GESTION_SQL_USUARIO", ""), gestion_sql_clave=_get(e, "GESTION_SQL_CLAVE", ""),
+        gestion_admins=tuple(a.strip().lower() for a in _get(e, "GESTION_ADMINS", "").split(",") if a.strip()),
+        confiar_cabeceras_proxy=_bool(_get(e, "CONFIAR_CABECERAS_PROXY", "false")),
     )
