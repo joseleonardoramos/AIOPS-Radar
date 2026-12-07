@@ -174,11 +174,19 @@ def test_la_version_cambia_al_crear_una_excepcion():
     assert svc.version(force=True).tag != antes
 
 
-def test_sin_vw_excepcion_la_version_sigue_funcionando():
+def test_sin_vw_excepcion_la_version_sigue_funcionando_y_avisa_una_vez(caplog):
+    """Sin ultimo_cambio (10_excepciones.sql de E2 sin aplicar) el KPI no se refresca tras escribir: tiene que verse en el log."""
     from conftest import make_stack
     from app.db import DbError
     _, _, db, svc = make_stack()
     real = db.query
-    db.query = lambda sql, params=(): (_ for _ in ()).throw(DbError("falta")) if "vw_excepcion" in sql else real(sql, params)
-    v = svc.version(force=True)
+    falla = {"si": True}
+    db.query = lambda sql, params=(): (_ for _ in ()).throw(DbError("falta")) if "vw_excepcion" in sql and falla["si"] else real(sql, params)
+    with caplog.at_level(logging.WARNING, logger="compliance.repo"):
+        v = svc.version(force=True)
+        svc.version(force=True)
     assert v.excepciones is None and v.ultimo
+    avisos = [r for r in caplog.records if "vw_excepcion" in r.getMessage()]
+    assert len(avisos) == 1 and "10_excepciones.sql" in avisos[0].getMessage()
+    falla["si"] = False                                  # se arregla la vista: deja de avisar y la huella vuelve
+    assert svc.version(force=True).excepciones is not None

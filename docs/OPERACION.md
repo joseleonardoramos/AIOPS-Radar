@@ -41,7 +41,18 @@ con el proxy, `FORWARDED_ALLOW_IPS=<ip del proxy>` hace que el log de exportacio
 
 ## Gestion de excepciones (E2)
 Apagada por defecto: sin `GESTION_SQL_USUARIO` los `POST /api/gestion/*` responden 404 y no se ve ningun boton. Para activarla:
-1. En `catsrvdev01`, `sql/03_usuarios.sql` (crea el login `svc_aiops_gestion`) y despues `sql/10_excepciones.sql` (permisos: `SELECT/INSERT/UPDATE` sobre `excepcion` y solo `INSERT` sobre `excepcion_evento`; sin `DELETE`. Agrega tambien la columna `modificado_en`). Vuelve a correr `07_verificar_contrato.sql`.
+1. En `catsrvdev01`, **en este orden** y con los archivos de la misma rama que la imagen del dashboard:
+   1. `sql/03_usuarios.sql` (o solo su bloque de `svc_aiops_gestion`): crea el login y el usuario.
+   2. `sql/10_excepciones.sql`: columna `modificado_en`, `vw_excepcion.ultimo_cambio` y los permisos (`SELECT/INSERT/UPDATE` sobre `excepcion` y solo `INSERT` sobre `excepcion_evento`; sin `DELETE`). Concede los permisos solo si el usuario ya existe: si corre antes que 03 no da error, pero los omite, y el alta falla con 229 (`SELECT permission was denied on the object 'excepcion'`).
+   3. `sql/07_verificar_contrato.sql`: no debe faltar ninguna columna (en particular `vw_excepcion.ultimo_cambio`).
+   4. Comprueba los permisos:
+      ```sql
+      EXECUTE AS USER = 'svc_aiops_gestion';
+      SELECT 'excepcion' AS tabla, permission_name FROM fn_my_permissions('dbo.excepcion', 'OBJECT')
+      UNION ALL SELECT 'excepcion_evento', permission_name FROM fn_my_permissions('dbo.excepcion_evento', 'OBJECT');
+      REVERT;
+      ```
+   Sintomas si falta un paso: 229 al crear (falta 10 tras 03); "Falta una columna esperada" al extender o revocar y el KPI que no cambia tras crear (falta el 10 de E2). En este ultimo caso el log del dashboard avisa una vez por worker: `Sin huella de vw_excepcion`.
 2. En el `.env`: `GESTION_SQL_USUARIO=svc_aiops_gestion`, `GESTION_SQL_CLAVE` (el compose no pasa `GESTION_SQL_CLAVE_FILE` al contenedor), `GESTION_ADMINS=correo1,correo2` (minusculas), `CONFIAR_CABECERAS_PROXY=true` y `VERSION_TTL=5`: cada worker (2 por defecto) revisa la huella de las excepciones cada `VERSION_TTL` segundos, y solo el que atendio el alta la ve al instante; con 30 s la vista recargada puede seguir mostrando el KPI anterior medio minuto.
 3. Requisito: el dashboard detras de oauth2-proxy con `--set-xauthrequest`, que envia `X-Auth-Request-Email`, y sin acceso directo al puerto del contenedor. Con `CONFIAR_CABECERAS_PROXY=true` y el puerto expuesto, cualquiera podria hacerse pasar por un Admin.
 4. `docker compose up -d dashboard` y comprueba `GET /api/gestion/yo` (`habilitada` y `admin` verdaderos para un Admin).
