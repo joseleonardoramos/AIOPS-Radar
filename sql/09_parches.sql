@@ -77,15 +77,22 @@ CREATE OR ALTER VIEW dbo.vw_parches_estado AS
 SELECT  MAX(snapshot_date) AS ultimo_snapshot, COUNT(DISTINCT snapshot_date) AS dias_historico, MAX(cargado_en) AS ultima_carga
 FROM    dbo.parches_equipo;
 GO
+/* en_indicador excluye ademas los equipos con excepcion de parches vigente en esa fecha (10_excepciones.sql) */
 CREATE OR ALTER VIEW dbo.vw_parches_detalle AS
-SELECT  snapshot_date, host, resource_id, tipo_equipo, en_ad, ad_vigente, es_legacy, legacy_motivo, sistema_operativo,
-        ultimo_escaneo, dias_sin_escaneo, escaneo_estado, salud_pmp, estado_parches, dias_atraso,
-        estado_parches_con_net, dias_atraso_con_net, kb_pendiente_mas_antiguo, fecha_pendiente_mas_antiguo,
-        pend_cuentan, pend_net, pend_terceros, pend_otros, pend_reinicio, errores_instalacion, ultima_vez_parchado, cargado_en,
-        CAST(CASE WHEN ad_vigente = 1 AND es_legacy = 0 AND estado_parches IS NOT NULL THEN 1 ELSE 0 END AS BIT) AS en_indicador,
-        CAST(CASE WHEN ad_vigente = 1 AND es_legacy = 0 AND estado_parches = 'AL_DIA' THEN 1 ELSE 0 END AS BIT) AS cumple,
-        CAST(CASE WHEN ad_vigente = 1 AND es_legacy = 0 AND estado_parches_con_net = 'AL_DIA' THEN 1 ELSE 0 END AS BIT) AS cumple_con_net
-FROM    dbo.parches_equipo;
+SELECT  p.snapshot_date, p.host, p.resource_id, p.tipo_equipo, p.en_ad, p.ad_vigente, p.es_legacy, p.legacy_motivo, p.sistema_operativo,
+        p.ultimo_escaneo, p.dias_sin_escaneo, p.escaneo_estado, p.salud_pmp, p.estado_parches, p.dias_atraso,
+        p.estado_parches_con_net, p.dias_atraso_con_net, p.kb_pendiente_mas_antiguo, p.fecha_pendiente_mas_antiguo,
+        p.pend_cuentan, p.pend_net, p.pend_terceros, p.pend_otros, p.pend_reinicio, p.errores_instalacion, p.ultima_vez_parchado, p.cargado_en,
+        CAST(CASE WHEN p.ad_vigente = 1 AND p.es_legacy = 0 AND p.estado_parches IS NOT NULL AND x.id IS NULL THEN 1 ELSE 0 END AS BIT) AS en_indicador,
+        CAST(CASE WHEN p.ad_vigente = 1 AND p.es_legacy = 0 AND p.estado_parches = 'AL_DIA' AND x.id IS NULL THEN 1 ELSE 0 END AS BIT) AS cumple,
+        CAST(CASE WHEN p.ad_vigente = 1 AND p.es_legacy = 0 AND p.estado_parches_con_net = 'AL_DIA' AND x.id IS NULL THEN 1 ELSE 0 END AS BIT) AS cumple_con_net,
+        x.id AS excepcion_id, x.clasificacion AS excepcion_clasificacion
+FROM    dbo.parches_equipo p
+OUTER APPLY (SELECT TOP (1) e.id, e.clasificacion
+             FROM dbo.vw_excepcion e
+             WHERE e.tipo_objeto = 'EQUIPO' AND e.afecta = 'parches' AND e.clave = p.host
+               AND p.snapshot_date BETWEEN e.vigente_desde AND COALESCE(e.hasta_efectiva, '9999-12-31')
+             ORDER BY e.id DESC) x;
 GO
 CREATE OR ALTER VIEW dbo.vw_parches_kpi AS
 SELECT  snapshot_date, tipo_equipo,
@@ -99,7 +106,9 @@ SELECT  snapshot_date, tipo_equipo,
         SUM(CASE WHEN en_indicador = 1 AND estado_parches = 'MUY_ATRASADO' THEN 1 ELSE 0 END) AS muy_atrasados,
         SUM(CASE WHEN en_indicador = 1 AND estado_parches = 'DESCONOCIDO' THEN 1 ELSE 0 END)  AS desconocidos,
         SUM(CASE WHEN ad_vigente = 1 AND es_legacy = 1 THEN 1 ELSE 0 END)                    AS legacy,
-        MAX(cargado_en)                                                                      AS cargado_en
+        MAX(cargado_en)                                                                      AS cargado_en,
+        SUM(CASE WHEN excepcion_id IS NOT NULL AND ad_vigente = 1 AND es_legacy = 0 AND estado_parches IS NOT NULL
+                 THEN 1 ELSE 0 END)                                                          AS excluidos_por_excepcion
 FROM    dbo.vw_parches_detalle
 GROUP BY snapshot_date, tipo_equipo;
 GO

@@ -29,7 +29,7 @@ def columnas_tabla():
 def columnas_de_vistas():
     """{vista: [columnas]} que producen las vistas T-SQL REALES de 05, 06 y 09, leidas con un parser de T-SQL."""
     out = {}
-    for archivo in ("05_compliance.sql", "06_estado_pipeline.sql", "09_parches.sql"):
+    for archivo in ("05_compliance.sql", "06_estado_pipeline.sql", "09_parches.sql", "10_excepciones.sql"):
         for lote in lotes(archivo):
             m = re.search(r"CREATE OR ALTER VIEW dbo\.(\w+)\s+AS(.*)", lote, re.S | re.I)
             if m:
@@ -38,7 +38,7 @@ def columnas_de_vistas():
 
 
 def test_todo_el_t_sql_entregado_se_parsea_sin_errores():
-    for f in sorted(SQL.glob("0*.sql")) + [SQL / "90_OPCIONAL_rendimiento.sql"]:
+    for f in sorted(SQL.glob("0*.sql")) + sorted(SQL.glob("1*.sql")) + [SQL / "90_OPCIONAL_rendimiento.sql"]:
         for lote in lotes(f.name):
             sqlglot.parse(lote, read="tsql")                      # lanza ParseError si hay sintaxis invalida
 
@@ -81,7 +81,7 @@ def test_las_vistas_de_sqlite_producen_las_mismas_columnas_que_las_vistas_reales
 def test_el_contrato_del_dashboard_esta_cubierto_por_las_vistas_reales():
     reales = columnas_de_vistas()
     for vista, cols in CONTRATO.items():
-        assert vista in reales, f"{vista} no la crea ningun script (05 / 06)"
+        assert vista in reales, f"{vista} no la crea ningun script (05 / 06 / 09 / 10)"
         faltan = set(cols) - set(reales[vista])
         assert not faltan, f"{vista}: la app pide {faltan} y la vista real no lo produce"
 
@@ -110,7 +110,7 @@ def test_06_crea_la_vista_que_usa_el_dashboard_y_da_permiso_al_usuario_de_lectur
 
 
 def test_05_concede_a_lectura_todas_las_vistas_que_usa_el_dashboard():
-    sql = (SQL / "05_compliance.sql").read_text(encoding="utf-8") + (SQL / "09_parches.sql").read_text(encoding="utf-8")
+    sql = "".join((SQL / f).read_text(encoding="utf-8") for f in ("05_compliance.sql", "09_parches.sql", "10_excepciones.sql"))
     for vista in CONTRATO:
         if vista != "vw_estado_pipeline":
             assert f"GRANT SELECT ON dbo.{vista}" in sql, vista

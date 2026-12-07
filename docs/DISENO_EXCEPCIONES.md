@@ -1,7 +1,10 @@
 # Diseño · Excepciones gestionadas
 
 Estado: **aprobado** (2026-12-07), con las cuatro recomendaciones de §9. Parte de `CLAUDE.md` §9.2 y §9.3 y de lo verificado en el código.
-No hay código escrito: la implementación empieza por la fase E0 (§8).
+E0 implementada (rama `fase-e0-excepciones`, `tests/test_excepciones.py`) y validada en `catsrvdev01` el 2026-12-07: contrato `07` OK; alta de CATSRVPR05 dentro del alcance → KPI de hoy 306 en alcance y `excluidos_por_excepcion = 1`, días anteriores sin cambio; revocada el mismo día → vuelve a 307 y queda `REVOCADA` con `hasta_efectiva` = día anterior. CATCLDB01 queda con excepción permanente (ya estaba fuera por AD no vigente). No probado aún: cruce en parches y MFA (sin excepciones de esos tipos). E1 y E2 sin empezar.
+Decisiones de implementación de E0: `OUTER APPLY … TOP (1) ORDER BY id DESC` (dos excepciones solapadas no duplican filas);
+columnas nuevas al final de cada vista; la fecha local de la revocación es UTC − 4 (Santo Domingo no tiene horario de verano);
+la matriz tipo ↔ indicador también va en la base (EQUIPO: compliance o parches, sin tenant; USUARIO: mfa, con tenant).
 
 ## 1. Qué resuelve
 
@@ -81,6 +84,7 @@ Validaciones del servidor, no del navegador: el objeto existe en el último snap
 Seguridad de escritura:
 - **CSRF**: se exige `Content-Type: application/json`, una cabecera propia (`X-AIOPS-Gestion`) y que `Origin` coincida con el host. Sin CORS abierto, un formulario de otro sitio no puede producirla. Importa porque el navegador reenvía solas las credenciales Basic.
 - **Registro**: cada escritura loguea actor, acción, id y `request_id` por el logger de acceso existente, además del evento en SQL.
+- **Atomicidad**: crear, extender o revocar y su fila en `excepcion_evento` van en **una sola transacción**; si falla una, no queda ninguna. El id se toma con `OUTPUT INSERTED.id`, nunca con `SCOPE_IDENTITY()`/`@@IDENTITY`: en la validación de E0 (2026-12-07) un alta rechazada por `UX_excepcion_activa` dejó un evento `crear` huérfano sobre la excepción 1, porque `SCOPE_IDENTITY()` devolvió el id de una ejecución anterior. Ese evento se conserva (la bitácora es de solo inserción).
 - Conexión de gestión en un pool aparte y solo si `GESTION_SQL_USUARIO` está definido; sin él los endpoints responden 404 y el dashboard sigue siendo de solo lectura. Credencial con soporte `*_FILE`, como el resto.
 - Contenedor sin cambios de endurecimiento (UID 10001, `read_only`, `cap_drop`).
 

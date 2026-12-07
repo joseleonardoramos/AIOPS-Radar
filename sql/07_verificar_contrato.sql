@@ -161,7 +161,23 @@ INSERT INTO @esperadas (vista, columna) VALUES
     ('vw_parches_por_kb', 'titulo'),
     ('vw_parches_por_kb', 'gravedad'),
     ('vw_parches_por_kb', 'equipos_afectados'),
-    ('vw_parches_por_kb', 'publicado');
+    ('vw_parches_por_kb', 'publicado'),
+    ('vw_excepcion', 'id'),
+    ('vw_excepcion', 'tipo_objeto'),
+    ('vw_excepcion', 'clave'),
+    ('vw_excepcion', 'tenant'),
+    ('vw_excepcion', 'afecta'),
+    ('vw_excepcion', 'clasificacion'),
+    ('vw_excepcion', 'motivo'),
+    ('vw_excepcion', 'vigente_desde'),
+    ('vw_excepcion', 'vigente_hasta'),
+    ('vw_excepcion', 'permanente'),
+    ('vw_excepcion', 'creado_por'),
+    ('vw_excepcion', 'creado_en'),
+    ('vw_excepcion', 'revocado_por'),
+    ('vw_excepcion', 'revocado_en'),
+    ('vw_excepcion', 'hasta_efectiva'),
+    ('vw_excepcion', 'estado');
 
 DECLARE @res TABLE (vista sysname, estado varchar(16), detalle nvarchar(400));
 DECLARE @vista sysname, @estado varchar(16), @detalle nvarchar(400), @sql nvarchar(400);
