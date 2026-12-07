@@ -65,6 +65,10 @@
   const tone = (pct, meta) => { const v = Number(pct || 0); return v >= (meta ?? CFG.META_DEFAULT) ? 'ok' : v >= CFG.WARN_FROM ? 'warn' : 'bad'; };
   const TONE_VAR = { ok: 'var(--verde)', warn: 'var(--ambar)', bad: 'var(--rojo)' };
   const toneVar = (pct, meta) => TONE_VAR[tone(pct, meta)];
+  /* Iconos de linea (estilo lucide, 24x24, trazo 1.5 desde CSS .ico): un solo set, autoalojado en el JS */
+  const ICONOS = { 'chevron-left': '<path d="m15 18-6-6 6-6"/>', 'chevron-right': '<path d="m9 18 6-6-6-6"/>', check: '<path d="M20 6 9 17l-5-5"/>',
+    refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>' };
+  const ico = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[n]}</svg>`;
 
   function debounce(fn, ms) { let t = 0; const d = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; d.cancel = () => clearTimeout(t); return d; }
   const isAbort = e => e && e.name === 'AbortError';
@@ -137,7 +141,7 @@
   })();
 
   Object.assign(A, { CFG, MOTIVOS, RANGOS, controles, sinEPDR, sinParches, raw, html, frag, esc, setHTML, setText, $, $$, fmtN, fmtPct, isoLocal,
-    parseISO, daysAgoISO, fmtFecha, collator, tone, toneVar, TONE_VAR, debounce, isAbort, idle, toCSV, download, createStore, store, ApiError, Api });
+    parseISO, daysAgoISO, fmtFecha, collator, tone, toneVar, TONE_VAR, ico, debounce, isAbort, idle, toCSV, download, createStore, store, ApiError, Api });
 })(window.App = window.App || {});
 
 /* 01-ui.js · VTable (tabla virtualizada) · DataGrid (buscar+filtrar+exportar) · LineChart (SVG accesible) · Modal (accesible) */
@@ -251,25 +255,31 @@
       });
     }
     const st = el.__chart;
+    st.last = [serie, o];
+    if (!st.ro && window.ResizeObserver) {        /* el SVG se dibuja al ancho real de su caja: los textos se ven a su tamano y no escalados */
+      st.ro = new ResizeObserver(debounce(() => { if (st.last && Math.abs(st.host.clientWidth - st.w) > 24) LineChart(el, ...st.last); }, 150));
+      st.ro.observe(st.host);
+    }
     if (!serie || !serie.length) { st.m = null; setHTML(st.host, '<div class="vacio">Sin datos en este rango</div>'); setText(st.note, ''); return; }
     const meta = o.meta ?? CFG.META_DEFAULT, compacto = !!o.compacto, gran = o.granularidad || 'dia';
-    const W = compacto ? 660 : 1100, H = o.alto || (compacto ? 200 : 280), ML = compacto ? 42 : 46, MR = 16, MT = 18, MB = compacto ? 28 : 34;
+    st.w = st.host.clientWidth;
+    const W = Math.max(320, st.w || (compacto ? 660 : 1100)), H = o.alto || (compacto ? 200 : 280), ML = compacto ? 42 : 46, MR = 16, MT = 18, MB = compacto ? 28 : 34;
     const ancho = W - ML - MR, alto = H - MT - MB;
     const pts = serie.map(s => ({ fecha: String(s.periodo || s.snapshot_date || '').slice(0, 10), valor: Number(s.compliance_pct || 0),
       min: s.compliance_min != null ? Number(s.compliance_min) : null, max: s.compliance_max != null ? Number(s.compliance_max) : null }));
     const vals = pts.map(p => p.valor), lo = Math.max(0, Math.floor((Math.min(...vals, meta) - 5) / 5) * 5), hi = Math.min(100, Math.ceil((Math.max(...vals, meta) + 3) / 5) * 5);
     const x = i => ML + (pts.length === 1 ? ancho / 2 : i * ancho / (pts.length - 1)), y = v => MT + alto - ((v - lo) / ((hi - lo) || 1)) * alto;
-    const ult = pts[pts.length - 1], col = o.color || toneVar(ult.valor, meta), n = compacto ? 4 : 5, clickable = !!o.onPick && gran === 'dia';
+    const ult = pts[pts.length - 1], col = o.color || '#262727', n = compacto ? 4 : 5, clickable = !!o.onPick && gran === 'dia';
     let grid = '';
-    for (let i = 0; i <= n; i++) { const v = lo + (hi - lo) / n * i; grid += `<line x1="${ML}" y1="${y(v)}" x2="${W - MR}" y2="${y(v)}" stroke="rgba(74,79,79,.15)"/><text x="${ML - 7}" y="${y(v) + 3.5}" font-size="10" fill="#4a4f4f" text-anchor="end">${v.toFixed(0)}%</text>`; }
+    for (let i = 0; i <= n; i++) { const v = lo + (hi - lo) / n * i; grid += `<line x1="${ML}" y1="${y(v)}" x2="${W - MR}" y2="${y(v)}" stroke="rgba(38,39,39,.08)"/><text x="${ML - 8}" y="${y(v) + 4}" font-size="12" fill="#4a4f4f" text-anchor="end">${v.toFixed(0)}%</text>`; }
     let banda = '';
     if (gran !== 'dia' && pts[0].min !== null) banda = `<polygon points="${pts.map((p, i) => `${x(i)},${y(p.max)}`).join(' ')} ${pts.map((p, i) => `${x(i)},${y(p.min)}`).reverse().join(' ')}" fill="var(--azul)" opacity=".12"/>`;
     const line = pts.map((p, i) => `${x(i)},${y(p.valor)}`).join(' '), area = `${ML},${MT + alto} ${line} ${x(pts.length - 1)},${MT + alto}`, paso = Math.max(1, Math.ceil(pts.length / (compacto ? 3 : 10)));
-    let ejeX = ''; for (let i = 0; i < pts.length; i += paso) ejeX += `<text x="${x(i)}" y="${H - 8}" font-size="9.5" fill="#4a4f4f" text-anchor="middle">${esc(fmtFecha(pts[i].fecha, gran === 'mes' ? 'mes' : 'corta'))}</text>`;
+    let ejeX = ''; for (let i = 0; i < pts.length; i += paso) ejeX += `<text x="${x(i)}" y="${H - 8}" font-size="12" fill="#4a4f4f" text-anchor="middle">${esc(fmtFecha(pts[i].fecha, gran === 'mes' ? 'mes' : 'corta'))}</text>`;
     const svg = `<svg viewBox="0 0 ${W} ${H}" style="height:${H}px;cursor:${clickable ? 'pointer' : 'default'}" aria-hidden="true">${grid}
-      <line x1="${ML}" y1="${y(meta)}" x2="${W - MR}" y2="${y(meta)}" stroke="#4a4f4f" stroke-dasharray="5,4" opacity=".65"/><text x="${W - MR}" y="${y(meta) - 5}" font-size="9.5" fill="#4a4f4f" text-anchor="end">meta ${meta}%</text>
-      ${banda}${gran === 'dia' ? `<polygon points="${area}" fill="${o.area || col}" fill-opacity="${o.area ? .6 : .15}"/>` : ''}<polyline points="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>
-      <circle cx="${x(pts.length - 1)}" cy="${y(ult.valor)}" r="4.5" fill="${col}"/><text x="${x(pts.length - 1) - 8}" y="${y(ult.valor) - 9}" font-size="11.5" font-weight="600" fill="${col}" text-anchor="end">${fmtPct(ult.valor)}%</text>${ejeX}
+      <line x1="${ML}" y1="${y(meta)}" x2="${W - MR}" y2="${y(meta)}" stroke="#4a4f4f" stroke-dasharray="5,4" opacity=".65"/><text x="${W - MR}" y="${y(meta) - 8}" font-size="12" fill="#4a4f4f" text-anchor="end">meta ${meta}%</text>
+      ${banda}${gran === 'dia' ? `<polygon points="${area}" fill="${o.area || '#d6cda5'}" fill-opacity=".55"/>` : ''}<polyline points="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="${x(pts.length - 1)}" cy="${y(ult.valor)}" r="4.5" fill="${col}"/><text x="${x(pts.length - 1) - 8}" y="${y(ult.valor) - 9}" font-size="14" font-weight="500" fill="${col}" text-anchor="end">${fmtPct(ult.valor)}%</text>${ejeX}
       <line class="xhair" y1="${MT}" y2="${MT + alto}" stroke="#4a4f4f" stroke-dasharray="3,3" style="display:none"/><circle class="xdot" r="5" fill="#f6f4ee" stroke="${col}" stroke-width="2.5" style="display:none"/></svg>`;
     st.m = { pts, x, y, W, H, ML, ancho, onPick: clickable ? o.onPick : null };
     st.host.setAttribute('aria-label', o.label || `Evolución del compliance, ${pts.length} puntos. Use las flechas para recorrerlos.`);
@@ -416,7 +426,7 @@
 /* 03-views.js · una vista por modulo. Cada vista carga solo si cambio su clave (snapshot/fecha) y descarta respuestas obsoletas (token). */
 (function (A) {
   'use strict';
-  const { CFG, RANGOS, store, Data, Drill, DataGrid, VTable, LineChart, html, raw, esc, setHTML, setText, $, $$, fmtN, fmtPct, toneVar, isAbort, debounce, idle,
+  const { CFG, RANGOS, store, Data, Drill, DataGrid, VTable, LineChart, html, raw, esc, setHTML, setText, $, $$, fmtN, fmtPct, tone, toneVar, ico, isAbort, debounce, idle,
           hostBtn, tagPrio, ctl, diasColor } = A;
 
   const numBtn = (n, kind, arg, extra = '') => html`<button type="button" class="num-btn" data-action="drill" data-drill="${kind}" data-arg="${arg ?? ''}" ${raw(extra)} ${n ? '' : 'disabled'}>${fmtN(n)}</button>`;
@@ -458,26 +468,32 @@
         ['parches', k.parches_pct, k.delta_parches, `${fmtN(k.con_parches)} de ${fmtN(alcance)} con agente activo`]];
       for (const [id, pct, d, detalle] of defs) {
         const v = Number(pct || 0), el = $(`#kpi-${id}`);
-        setHTML(el, `${esc(fmtPct(v))}<small>%</small>`); el.style.color = toneVar(v, meta); setText($(`#kpi-${id}-detalle`), detalle);
-        const b = $(`#kpi-${id}-barra`); b.style.width = Math.min(100, v) + '%'; b.style.background = toneVar(v, meta); this.delta(d, $(`#kpi-${id}-delta`));
+        setHTML(el, `${esc(fmtPct(v))}<small>%</small>`); setText($(`#kpi-${id}-detalle`), detalle);
+        const b = $(`#kpi-${id}-barra`); b.style.width = Math.min(100, v) + '%'; b.style.background = toneVar(v, meta); b.parentElement.style.setProperty('--meta', meta);
+        const t = tone(v, meta), est = $(`#kpi-${id}-estado`);        /* el estado va en texto, no solo en color */
+        est.className = 'etiqueta ' + { ok: 'e-ok', warn: 'e-alto', bad: 'e-critico' }[t]; setText(est, { ok: 'En meta', warn: 'Bajo la meta', bad: 'Lejos de la meta' }[t]);
+        this.delta(d, $(`#kpi-${id}-delta`));
       }
-      this.chip('#chip-incumplen', k.incumplen, 'equipos incumpliendo', 'rojo'); this.chip('#chip-epdr', k.sin_epdr, 'sin EPDR operativo', 'rojo'); this.chip('#chip-parches', k.sin_parches, 'sin agente de parches', 'ambar');
+      this.chip('#chip-epdr', k.sin_epdr, 'sin EPDR operativo', 'rojo'); this.chip('#chip-parches', k.sin_parches, 'sin agente de parches', 'ambar');
       setText($('#kpi-incumplen'), fmtN(k.incumplen ?? 0));
       setHTML($('#kpi-brecha'), html`Faltan <b>${fmtN(k.brecha_a_meta ?? 0)}</b> equipos para llegar a la meta de ${meta}%`);
     },
     delta(v, el) {
       if (v == null) { setText(el, ''); return; }
-      const n = Number(v); el.className = 'kpi-delta ' + (n > 0.01 ? 'sube' : n < -0.01 ? 'baja' : 'igual');
-      setText(el, n > 0.01 ? `▲ +${fmtPct(n)} pts` : n < -0.01 ? `▼ ${fmtPct(n)} pts` : '= sin cambio');
+      const n = Number(v); el.className = n > 0.01 ? 'sube' : n < -0.01 ? 'baja' : 'igual';
+      setText(el, n > 0.01 ? `+${fmtPct(n)} pts vs snapshot anterior` : n < -0.01 ? `${fmtPct(n)} pts vs snapshot anterior` : 'Sin cambio vs snapshot anterior');
     },
     chip(sel, n, texto, tono) {
       const b = $(sel); if (n == null) { b.hidden = true; return; }
       b.hidden = false; b.disabled = n === 0; b.className = 'chip ' + tono;
-      setHTML(b, n === 0 ? '✓ Ninguno pendiente' : `<b>${fmtN(n)}</b> ${esc(texto)} <span aria-hidden="true">›</span>`);
+      setHTML(b, n === 0 ? `${ico('check')} Ninguno pendiente` : `<b>${fmtN(n)}</b> ${esc(texto)} ${ico('chevron-right')}`);
     },
+    /* Una barra apilada (cuanto pesa cada antiguedad) y debajo las filas con el numero; ambas abren la lista */
     antiguedad(filas) {
-      const col = { 'Nunca ha cumplido': 'var(--rojo)', 'Mas de 30 dias': 'var(--rojo)', '8 a 30 dias': 'var(--ambar)', 'Menos de 7 dias': 'var(--gris)' };
-      return html`${(filas || []).map(f => html`<button type="button" class="mini-fila" data-action="drill" data-drill="antiguedad" data-arg="${f.rango_antiguedad}"><span>${RANGOS[f.rango_antiguedad] || f.rango_antiguedad}</span><b style="color:${col[f.rango_antiguedad]}">${f.equipos}</b></button>`)}`;
+      const col = { 'Nunca ha cumplido': 'var(--texto)', 'Mas de 30 dias': 'var(--gris)', '8 a 30 dias': 'var(--c-acento)', 'Menos de 7 dias': 'rgba(38,39,39,.12)' };
+      const nombre = f => RANGOS[f.rango_antiguedad] || f.rango_antiguedad;
+      return html`<div class="pila" role="group" aria-label="Equipos incumpliendo por antigüedad">${(filas || []).filter(f => f.equipos > 0).map(f => html`<button type="button" style="flex:${f.equipos} 1 0;background:${col[f.rango_antiguedad]}" data-action="drill" data-drill="antiguedad" data-arg="${f.rango_antiguedad}" aria-label="${nombre(f)}: ${f.equipos} equipos" title="${nombre(f)}: ${f.equipos}"></button>`)}</div>
+        ${(filas || []).map(f => html`<button type="button" class="mini-fila" data-action="drill" data-drill="antiguedad" data-arg="${f.rango_antiguedad}"><span><i class="cuadro" style="background:${col[f.rango_antiguedad]}"></i>${nombre(f)}</span><b>${f.equipos}</b></button>`)}`;
     },
     tabla(filas, campo, etiqueta, kind) {
       if (!filas.length) return vacio('Sin datos');
@@ -485,17 +501,18 @@
       return html`<table><thead><tr><th>${etiqueta}</th><th class="num">Alcance</th><th class="num">Cumplen</th><th class="num">Incumplen</th><th class="num">%</th></tr></thead><tbody>${filas.map(f => {
         const p = Number(f.compliance_pct || 0), a = f[campo];
         return html`<tr><td>${a}</td><td class="num">${numBtn(f.en_alcance, kind, a, 'data-modo="alcance"')}</td><td class="num">${numBtn(f.cumplen, kind, a, 'data-modo="cumplen"')}</td>
-          <td class="num">${numBtn(f.incumplen, kind, a, 'data-modo="incumplen"')}</td><td class="num"><b style="color:${toneVar(p, meta)}">${fmtPct(p, 1)}</b></td></tr>`; })}</tbody></table>`;
+          <td class="num">${numBtn(f.incumplen, kind, a, 'data-modo="incumplen"')}</td><td class="num"><b style="color:${tone(p, meta) === 'ok' ? 'var(--texto)' : toneVar(p, meta)}">${fmtPct(p, 1)}</b></td></tr>`; })}</tbody></table>`;
     },
     pareto(ms) {
       if (!ms.length) return vacio('Sin incumplimientos');
-      const max = Math.max(...ms.map(x => x.equipos), 1), col = s => s <= 1 ? 'var(--rojo)' : s <= 2 ? 'var(--ambar)' : 'var(--azul)';
+      const max = Math.max(...ms.map(x => x.equipos), 1), top = Math.max(...ms.map(x => x.equipos));   /* el motivo que mas pesa lidera, el resto en gris */
+      const col = n => n === top ? 'var(--texto)' : 'rgba(74,79,79,.45)';
       return html`${ms.map(x => html`<button type="button" class="pareto" data-action="drill" data-drill="motivo" data-arg="${x.motivo_incumplimiento}" title="Ver los ${x.equipos} equipos">
-        <div class="pareto-top"><span>${x.motivo_incumplimiento}</span><b>${x.equipos}</b></div><div class="pareto-bar"><span style="width:${x.equipos / max * 100}%;background:${col(x.severidad)}"></span></div></button>`)}`;
+        <div class="pareto-top"><span>${x.motivo_incumplimiento}</span><b>${x.equipos}</b></div><div class="pareto-bar"><span style="width:${x.equipos / max * 100}%;background:${col(x.equipos)}"></span></div></button>`)}`;
     },
     async tendencia() {
       const t = this.token, dias = Number($('#dias-tendencia').value);
-      try { const serie = await Data.tendenciaCorta(dias); if (t === this.token) LineChart($('#grafico-tendencia'), serie, { compacto: true, meta: store.get().meta, onPick: f => A.Dates.go(f, true) }); }
+      try { const serie = await Data.tendenciaCorta(dias); if (t === this.token) LineChart($('#grafico-tendencia'), serie, { alto: 260, meta: store.get().meta, onPick: f => A.Dates.go(f, true) }); }
       catch (e) { if (!isAbort(e)) setHTML($('#grafico-tendencia'), errorPanel(e, 'panorama')); }
     },
   };
@@ -570,12 +587,12 @@
           return html`<h4 class="seccion-cambio" style="color:${col}">${titulo} (${filas.length}) ${filas.length > 25 ? html`<button type="button" class="boton" data-action="drill" data-drill="cambios" data-arg="${clave}">Ver los ${filas.length}</button>` : ''}</h4>
             <table><thead><tr><th>Equipo</th><th>Tipo</th><th>Asignado a</th><th>Estado inicial</th><th>Estado final</th></tr></thead><tbody>${filas.slice(0, 25).map(c => html`<tr><td>${hostBtn(c.host)}</td><td>${c.tipo_equipo || '—'}</td><td>${c.asignado_a || '—'}</td>
               <td style="color:var(--gris)">${c.estado_inicio || '—'}</td><td><b>${c.estado_fin || '—'}</b></td></tr>`)}</tbody></table>`; });
-        const card = (t, n, col, sub, tipo) => html`<div class="tarjeta"><h3>${t}</h3><button type="button" class="kpi" style="font-size:34px;color:${col}" data-action="drill" data-drill="cambios" data-arg="${tipo}" ${n ? '' : 'disabled'}>${n || 0}</button><div class="kpi-detalle">${sub}</div></div>`;
-        setHTML(out, html`<div class="grid g4" style="margin-bottom:16px"><div class="tarjeta"><h3>Variación de compliance</h3><div class="kpi ${cls}" style="font-size:34px">${v > 0 ? '+' : ''}${v ?? '—'}<small> pts</small></div>
+        const card = (t, n, col, sub, tipo) => html`<div class="tarjeta"><h3>${t}</h3><button type="button" class="kpi" style="font-size:32px;color:${col}" data-action="drill" data-drill="cambios" data-arg="${tipo}" ${n ? '' : 'disabled'}>${n || 0}</button><div class="kpi-detalle">${sub}</div></div>`;
+        setHTML(out, html`<div class="grid g4" style="margin-bottom:16px"><div class="tarjeta"><h3>Variación de compliance</h3><div class="kpi ${cls}" style="font-size:32px">${v > 0 ? '+' : ''}${v ?? '—'}<small> pts</small></div>
           <div class="kpi-detalle">${fmtPct(r.kpi_inicio?.compliance_pct)}% → <b>${fmtPct(r.kpi_fin?.compliance_pct)}%</b></div></div>
           ${card('Degradados', res.degradados, 'var(--rojo)', 'Cumplían y dejaron de cumplir', 'DEGRADADO')}${card('Remediados', res.remediados, 'var(--verde)', 'Incumplían y se resolvieron', 'REMEDIADO')}
-          <div class="tarjeta"><h3>Altas y bajas</h3><div class="kpi" style="font-size:34px"><button type="button" class="num-btn" style="font-size:34px" data-action="drill" data-drill="cambios" data-arg="NUEVO" ${res.nuevos ? '' : 'disabled'}>${res.nuevos || 0}</button><small> / </small>
-          <button type="button" class="num-btn" style="font-size:34px" data-action="drill" data-drill="cambios" data-arg="DESAPARECIDO" ${res.desaparecidos ? '' : 'disabled'}>${res.desaparecidos || 0}</button></div><div class="kpi-detalle">Equipos nuevos / desaparecidos</div></div></div>
+          <div class="tarjeta"><h3>Altas y bajas</h3><div class="kpi" style="font-size:32px"><button type="button" class="num-btn" style="font-size:32px" data-action="drill" data-drill="cambios" data-arg="NUEVO" ${res.nuevos ? '' : 'disabled'}>${res.nuevos || 0}</button><small> / </small>
+          <button type="button" class="num-btn" style="font-size:32px" data-action="drill" data-drill="cambios" data-arg="DESAPARECIDO" ${res.desaparecidos ? '' : 'disabled'}>${res.desaparecidos || 0}</button></div><div class="kpi-detalle">Equipos nuevos / desaparecidos</div></div></div>
           <div class="tarjeta"><h3>Detalle de cambios entre ${a} y ${b}</h3>${secciones.some(Boolean) ? secciones : vacio('Sin cambios de estado entre estas fechas')}</div>`);
       } catch (e) { if (!isAbort(e)) setHTML(out, html`<div class="aviso alerta"><span>${e.message}</span></div>`); }
     },
@@ -601,10 +618,10 @@
         const celdas = filas.map((x, i) => [x, i]).reverse().map(([x, i]) => {
           const c = x.cumple ? 'var(--verde)' : x.estado === 'AGENTE_MUDO' ? 'var(--ambar)' : 'var(--rojo)', d = String(x.snapshot_date).slice(0, 10);
           return html`<button type="button" class="celda-tiempo" style="background:${c}" data-action="dia" data-i="${i}" title="${d}: ${x.estado}" aria-label="${d}: ${x.estado}"></button>`; });
-        setHTML(out, html`<div class="grid g4" style="margin-bottom:16px"><div class="tarjeta"><h3>Equipo</h3><div class="mono" style="font-size:19px;font-weight:600">${host}</div><div class="kpi-detalle">${info.tipo_equipo || ''} · ${info.asignado_a || 'sin asignar'}</div><div class="kpi-detalle">${info.ad_ou || ''}</div></div>
-          <div class="tarjeta"><h3>Cumplimiento histórico</h3><div class="kpi" style="font-size:34px;color:${toneVar(pct, meta)}">${fmtPct(pct, 1)}<small>%</small></div><div class="kpi-detalle">${cumplidos} de ${filas.length} días registrados</div></div>
-          <div class="tarjeta"><h3>Estado actual</h3><div style="font-size:19px;font-weight:600;margin-top:6px;color:${info.cumple ? 'var(--verde)' : 'var(--rojo)'}">${info.estado}</div><div class="kpi-detalle">${info.motivo_incumplimiento || ''}</div></div>
-          <div class="tarjeta"><h3>Cambios de estado</h3><div class="kpi" style="font-size:34px">${cambios}</div><div class="kpi-detalle">En el histórico consultado</div></div></div>
+        setHTML(out, html`<div class="grid g4" style="margin-bottom:16px"><div class="tarjeta"><h3>Equipo</h3><div class="mono" style="font-size:20px;font-weight:600">${host}</div><div class="kpi-detalle">${info.tipo_equipo || ''} · ${info.asignado_a || 'sin asignar'}</div><div class="kpi-detalle">${info.ad_ou || ''}</div></div>
+          <div class="tarjeta"><h3>Cumplimiento histórico</h3><div class="kpi" style="font-size:32px;color:${toneVar(pct, meta)}">${fmtPct(pct, 1)}<small>%</small></div><div class="kpi-detalle">${cumplidos} de ${filas.length} días registrados</div></div>
+          <div class="tarjeta"><h3>Estado actual</h3><div style="font-size:20px;font-weight:600;margin-top:6px;color:${info.cumple ? 'var(--verde)' : 'var(--rojo)'}">${info.estado}</div><div class="kpi-detalle">${info.motivo_incumplimiento || ''}</div></div>
+          <div class="tarjeta"><h3>Cambios de estado</h3><div class="kpi" style="font-size:32px">${cambios}</div><div class="kpi-detalle">En el histórico consultado</div></div></div>
           <div class="tarjeta"><h3>Línea de tiempo</h3><div class="linea-tiempo">${celdas}</div><div class="leyenda"><span><span class="punto-leyenda" style="background:var(--verde)"></span> Cumple</span>
             <span><span class="punto-leyenda" style="background:var(--ambar)"></span> Agente mudo</span><span><span class="punto-leyenda" style="background:var(--rojo)"></span> Incumple</span><span>· haz clic en un día para ver el detalle</span></div></div>
           <div class="tarjeta"><h3>Detalle por día</h3><div id="grid-dias"></div></div>`);
@@ -855,7 +872,7 @@
       const detalle = p ? html`<b>Última corrida del pipeline: ${p.estado}.</b> ${p.mensaje || ''}` : '';
       if (s.modo_demo) {
         punto.className = 'punto demo'; setHTML($('#texto-estado'), '<b>MODO DEMO</b> — datos de ejemplo');
-        setHTML(aviso, html`<div class="aviso info"><span>Estás viendo <b>datos de ejemplo</b> generados por el servidor. Para ver cifras reales pon <span class="mono">MODO_DEMO=false</span> en el <span class="mono">.env</span> y reinicia el contenedor.</span></div>`);
+        setHTML(aviso, html`<div class="aviso info"><span>Datos de ejemplo. Para ver cifras reales pon <span class="mono">MODO_DEMO=false</span> en el <span class="mono">.env</span> y reinicia el contenedor</span></div>`);
       } else if (s.fresco && !pipelineMal) {
         punto.className = 'punto ok'; setText($('#texto-estado'), `Snapshot ${s.ultimo_snapshot} · ${s.dias_historico || 0} días de histórico`); setHTML(aviso, '');
       } else if (s.fresco) {        /* datos de ayer pero la ultima corrida fallo: hay que enterarse hoy, no mañana */

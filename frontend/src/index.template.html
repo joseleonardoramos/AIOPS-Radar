@@ -10,10 +10,13 @@
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
 <header class="barra-superior">
-  <div class="titulo"><h1>AIOPS-Radar · Tablero de Riesgo TI</h1><p>Active Directory · Patch Manager Plus · WatchGuard EPDR</p></div>
+  <div class="titulo">
+    <svg class="logo-mark" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12"/><circle cx="14" cy="14" r="6"/><path d="M14 14 23 5"/><circle cx="20" cy="8" r="1.5" fill="#262727" stroke="none"/></svg>
+    <div><h1>AIOPS-Radar · Tablero de Riesgo TI</h1><p>Active Directory · Patch Manager Plus · WatchGuard EPDR</p></div>
+  </div>
   <div class="estado-pipeline" role="status" aria-live="polite">
-    <span class="punto" id="punto-estado"></span><span id="texto-estado">Conectando…</span><span id="hora-actualizado" style="color:var(--gris-claro)"></span>
-    <button class="boton" id="btn-refrescar" type="button" data-action="refresh" title="Recargar datos" aria-label="Recargar datos"><span>↻</span></button>
+    <span class="punto" id="punto-estado"></span><span id="texto-estado">Conectando…</span><span id="hora-actualizado"></span>
+    <button class="boton" id="btn-refrescar" type="button" data-action="refresh" title="Recargar datos" aria-label="Recargar datos"><span class="icono-refrescar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></span></button>
   </div>
 </header>
 <nav role="tablist" aria-label="Vistas del dashboard">
@@ -33,9 +36,9 @@
 <div id="aviso-panorama"></div>   <!-- estado del pipeline / demo / sin conexion: visible en TODAS las vistas -->
 <div id="zona-fecha">
   <div class="barra-fecha" id="barra-fecha" hidden>
-    <button class="boton" type="button" data-action="fecha-step" data-step="1" title="Snapshot anterior">‹ Anterior</button>
+    <button class="boton" type="button" data-action="fecha-step" data-step="1" title="Snapshot anterior"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Anterior</button>
     <select id="selector-fecha" aria-label="Fecha del snapshot"></select>
-    <button class="boton" type="button" data-action="fecha-step" data-step="-1" title="Snapshot siguiente">Siguiente ›</button>
+    <button class="boton" type="button" data-action="fecha-step" data-step="-1" title="Snapshot siguiente">Siguiente<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
     <button class="boton primario" id="btn-hoy" type="button" data-action="fecha-hoy" hidden>Ir al último</button>
     <span class="contador" id="info-historico"></span>
   </div>
@@ -44,17 +47,21 @@
 
 <section class="vista activa" id="vista-panorama" role="tabpanel">
   <div id="aviso-calidad"></div><div id="aviso-panorama-kpi"></div>
-  <div class="grid g4">
-    <div class="tarjeta"><h3>Compliance general</h3><div class="kpi" id="kpi-compliance">—</div><div class="kpi-detalle" id="kpi-compliance-detalle"></div><div class="barra-progreso"><span id="kpi-compliance-barra"></span></div><div class="kpi-delta" id="kpi-compliance-delta"></div>
-      <button type="button" class="chip rojo" id="chip-incumplen" data-action="drill" data-drill="incumplen" hidden></button></div>
-    <div class="tarjeta"><h3>Protección EPDR</h3><div class="kpi" id="kpi-proteccion">—</div><div class="kpi-detalle" id="kpi-proteccion-detalle"></div><div class="barra-progreso"><span id="kpi-proteccion-barra"></span></div><div class="kpi-delta" id="kpi-proteccion-delta"></div>
-      <button type="button" class="chip rojo" id="chip-epdr" data-action="drill" data-drill="sin-epdr" hidden></button></div>
-    <div class="tarjeta"><h3>Gestión de parches</h3><div class="kpi" id="kpi-parches">—</div><div class="kpi-detalle" id="kpi-parches-detalle"></div><div class="barra-progreso"><span id="kpi-parches-barra"></span></div><div class="kpi-delta" id="kpi-parches-delta"></div>
-      <button type="button" class="chip ambar" id="chip-parches" data-action="drill" data-drill="sin-parches" hidden></button></div>
-    <div class="tarjeta"><h3>Equipos incumpliendo</h3><button type="button" class="kpi" id="kpi-incumplen" style="color:var(--rojo)" data-action="drill" data-drill="incumplen" title="Ver los equipos">—</button><div class="kpi-detalle" id="kpi-brecha"></div><div id="antiguedad-resumen" style="margin-top:11px"></div></div>
+  <div class="grid g-cabeza">
+    <div class="tarjeta kpi-principal"><h3>Compliance general</h3><div class="kpi" id="kpi-compliance">—</div><div class="kpi-detalle" id="kpi-compliance-detalle"></div><div class="barra-progreso"><span id="kpi-compliance-barra"></span></div>
+      <div class="kpi-delta"><span id="kpi-compliance-estado"></span><span id="kpi-compliance-delta"></span></div></div>
+    <div class="tarjeta"><div class="tarjeta-cabecera"><h3>Tendencia de compliance</h3><select id="dias-tendencia" aria-label="Rango de la tendencia"><option value="14">14 días</option><option value="30" selected>30 días</option><option value="90">90 días</option></select></div><div id="grafico-tendencia"><div class="skeleton" style="height:260px"></div></div></div>
   </div>
-  <div class="grid g3">
-    <div class="tarjeta"><div class="tarjeta-cabecera"><h3>Tendencia de compliance</h3><select id="dias-tendencia" aria-label="Rango de la tendencia"><option value="14">14 días</option><option value="30" selected>30 días</option><option value="90">90 días</option></select></div><div id="grafico-tendencia"><div class="skeleton" style="height:200px"></div></div></div>
+  <div class="grid g-stats">
+    <div class="tarjeta"><h3>Protección EPDR</h3><div class="kpi" id="kpi-proteccion">—</div><div class="kpi-detalle" id="kpi-proteccion-detalle"></div><div class="barra-progreso"><span id="kpi-proteccion-barra"></span></div>
+      <div class="kpi-delta"><span id="kpi-proteccion-estado"></span><span id="kpi-proteccion-delta"></span></div>
+      <button type="button" class="chip rojo" id="chip-epdr" data-action="drill" data-drill="sin-epdr" hidden></button></div>
+    <div class="tarjeta"><h3>Gestión de parches</h3><div class="kpi" id="kpi-parches">—</div><div class="kpi-detalle" id="kpi-parches-detalle"></div><div class="barra-progreso"><span id="kpi-parches-barra"></span></div>
+      <div class="kpi-delta"><span id="kpi-parches-estado"></span><span id="kpi-parches-delta"></span></div>
+      <button type="button" class="chip ambar" id="chip-parches" data-action="drill" data-drill="sin-parches" hidden></button></div>
+    <div class="tarjeta"><h3>Equipos incumpliendo</h3><button type="button" class="kpi" id="kpi-incumplen" style="color:var(--rojo)" data-action="drill" data-drill="incumplen" title="Ver los equipos">—</button><div class="kpi-detalle" id="kpi-brecha"></div><div id="antiguedad-resumen"></div></div>
+  </div>
+  <div class="grid g-tipo">
     <div class="tarjeta"><h3>Por tipo de equipo</h3><div id="tabla-tipo"><div class="skeleton" style="height:140px"></div></div></div>
     <div class="tarjeta"><h3>Motivos de incumplimiento</h3><div id="pareto-motivos"><div class="skeleton" style="height:140px"></div></div></div>
   </div>

@@ -40,11 +40,12 @@ Reglas:
 
 ## 4. Tipografía
 
-- Por defecto: pila del sistema (`"Segoe UI", system-ui, sans-serif`); cifras con
-  `font-variant-numeric: tabular-nums`.
-- Si El Catador tiene tipografía de marca, se usa **autoalojada** en `frontend/src/`:
-  la CSP del dashboard no permite fuentes ni recursos de CDN externos.
-- Preguntar al usuario si hay tipografía de marca antes de cambiarla.
+- **IBM Plex Sans** (400 y 500) e **IBM Plex Mono** (400), aprobadas por el usuario (2026-12-05), autoalojadas en
+  `frontend/src/fonts/` (licencia OFL en esa carpeta; subconjunto latino de `@fontsource` 5.3.0). `frontend/build.py` las
+  copia a `static/assets/fonts/`; la CSP no permite CDN. Respaldo: `"Segoe UI", system-ui, sans-serif`.
+- Escala de tamaños 12 / 14 / 16 / 20 / 32 / 40, pesos 400 y 500, cifras con `font-variant-numeric: tabular-nums`.
+- Espaciado en múltiplos de 4 px; radios 6 / 8 / 12; bordes finos al 12 % de `#262727`.
+- Firma del producto: la **marca de meta**, una línea fina al `--meta` % en cada barra de progreso.
 
 ## 5. Gráficos
 

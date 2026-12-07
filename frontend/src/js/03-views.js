@@ -1,7 +1,7 @@
 /* 03-views.js · una vista por modulo. Cada vista carga solo si cambio su clave (snapshot/fecha) y descarta respuestas obsoletas (token). */
 (function (A) {
   'use strict';
-  const { CFG, RANGOS, store, Data, Drill, DataGrid, VTable, LineChart, html, raw, esc, setHTML, setText, $, $$, fmtN, fmtPct, toneVar, isAbort, debounce, idle,
+  const { CFG, RANGOS, store, Data, Drill, DataGrid, VTable, LineChart, html, raw, esc, setHTML, setText, $, $$, fmtN, fmtPct, tone, toneVar, ico, isAbort, debounce, idle,
           hostBtn, tagPrio, ctl, diasColor } = A;
 
   const numBtn = (n, kind, arg, extra = '') => html`<button type="button" class="num-btn" data-action="drill" data-drill="${kind}" data-arg="${arg ?? ''}" ${raw(extra)} ${n ? '' : 'disabled'}>${fmtN(n)}</button>`;
@@ -43,26 +43,32 @@
         ['parches', k.parches_pct, k.delta_parches, `${fmtN(k.con_parches)} de ${fmtN(alcance)} con agente activo`]];
       for (const [id, pct, d, detalle] of defs) {
         const v = Number(pct || 0), el = $(`#kpi-${id}`);
-        setHTML(el, `${esc(fmtPct(v))}<small>%</small>`); el.style.color = toneVar(v, meta); setText($(`#kpi-${id}-detalle`), detalle);
-        const b = $(`#kpi-${id}-barra`); b.style.width = Math.min(100, v) + '%'; b.style.background = toneVar(v, meta); this.delta(d, $(`#kpi-${id}-delta`));
+        setHTML(el, `${esc(fmtPct(v))}<small>%</small>`); setText($(`#kpi-${id}-detalle`), detalle);
+        const b = $(`#kpi-${id}-barra`); b.style.width = Math.min(100, v) + '%'; b.style.background = toneVar(v, meta); b.parentElement.style.setProperty('--meta', meta);
+        const t = tone(v, meta), est = $(`#kpi-${id}-estado`);        /* el estado va en texto, no solo en color */
+        est.className = 'etiqueta ' + { ok: 'e-ok', warn: 'e-alto', bad: 'e-critico' }[t]; setText(est, { ok: 'En meta', warn: 'Bajo la meta', bad: 'Lejos de la meta' }[t]);
+        this.delta(d, $(`#kpi-${id}-delta`));
       }
-      this.chip('#chip-incumplen', k.incumplen, 'equipos incumpliendo', 'rojo'); this.chip('#chip-epdr', k.sin_epdr, 'sin EPDR operativo', 'rojo'); this.chip('#chip-parches', k.sin_parches, 'sin agente de parches', 'ambar');
+      this.chip('#chip-epdr', k.sin_epdr, 'sin EPDR operativo', 'rojo'); this.chip('#chip-parches', k.sin_parches, 'sin agente de parches', 'ambar');
       setText($('#kpi-incumplen'), fmtN(k.incumplen ?? 0));
       setHTML($('#kpi-brecha'), html`Faltan <b>${fmtN(k.brecha_a_meta ?? 0)}</b> equipos para llegar a la meta de ${meta}%`);
     },
     delta(v, el) {
       if (v == null) { setText(el, ''); return; }
-      const n = Number(v); el.className = 'kpi-delta ' + (n > 0.01 ? 'sube' : n < -0.01 ? 'baja' : 'igual');
-      setText(el, n > 0.01 ? `▲ +${fmtPct(n)} pts` : n < -0.01 ? `▼ ${fmtPct(n)} pts` : '= sin cambio');
+      const n = Number(v); el.className = n > 0.01 ? 'sube' : n < -0.01 ? 'baja' : 'igual';
+      setText(el, n > 0.01 ? `+${fmtPct(n)} pts vs snapshot anterior` : n < -0.01 ? `${fmtPct(n)} pts vs snapshot anterior` : 'Sin cambio vs snapshot anterior');
     },
     chip(sel, n, texto, tono) {
       const b = $(sel); if (n == null) { b.hidden = true; return; }
       b.hidden = false; b.disabled = n === 0; b.className = 'chip ' + tono;
-      setHTML(b, n === 0 ? '✓ Ninguno pendiente' : `<b>${fmtN(n)}</b> ${esc(texto)} <span aria-hidden="true">›</span>`);
+      setHTML(b, n === 0 ? `${ico('check')} Ninguno pendiente` : `<b>${fmtN(n)}</b> ${esc(texto)} ${ico('chevron-right')}`);
     },
+    /* Una barra apilada (cuanto pesa cada antiguedad) y debajo las filas con el numero; ambas abren la lista */
     antiguedad(filas) {
-      const col = { 'Nunca ha cumplido': 'var(--rojo)', 'Mas de 30 dias': 'var(--rojo)', '8 a 30 dias': 'var(--ambar)', 'Menos de 7 dias': 'var(--gris)' };
-      return html`${(filas || []).map(f => html`<button type="button" class="mini-fila" data-action="drill" data-drill="antiguedad" data-arg="${f.rango_antiguedad}"><span>${RANGOS[f.rango_antiguedad] || f.rango_antiguedad}</span><b style="color:${col[f.rango_antiguedad]}">${f.equipos}</b></button>`)}`;
+      const col = { 'Nunca ha cumplido': 'var(--texto)', 'Mas de 30 dias': 'var(--gris)', '8 a 30 dias': 'var(--c-acento)', 'Menos de 7 dias': 'rgba(38,39,39,.12)' };
+      const nombre = f => RANGOS[f.rango_antiguedad] || f.rango_antiguedad;
+      return html`<div class="pila" role="group" aria-label="Equipos incumpliendo por antigüedad">${(filas || []).filter(f => f.equipos > 0).map(f => html`<button type="button" style="flex:${f.equipos} 1 0;background:${col[f.rango_antiguedad]}" data-action="drill" data-drill="antiguedad" data-arg="${f.rango_antiguedad}" aria-label="${nombre(f)}: ${f.equipos} equipos" title="${nombre(f)}: ${f.equipos}"></button>`)}</div>
+        ${(filas || []).map(f => html`<button type="button" class="mini-fila" data-action="drill" data-drill="antiguedad" data-arg="${f.rango_antiguedad}"><span><i class="cuadro" style="background:${col[f.rango_antiguedad]}"></i>${nombre(f)}</span><b>${f.equipos}</b></button>`)}`;
     },
     tabla(filas, campo, etiqueta, kind) {
       if (!filas.length) return vacio('Sin datos');
@@ -70,17 +76,18 @@
       return html`<table><thead><tr><th>${etiqueta}</th><th class="num">Alcance</th><th class="num">Cumplen</th><th class="num">Incumplen</th><th class="num">%</th></tr></thead><tbody>${filas.map(f => {
         const p = Number(f.compliance_pct || 0), a = f[campo];
         return html`<tr><td>${a}</td><td class="num">${numBtn(f.en_alcance, kind, a, 'data-modo="alcance"')}</td><td class="num">${numBtn(f.cumplen, kind, a, 'data-modo="cumplen"')}</td>
-          <td class="num">${numBtn(f.incumplen, kind, a, 'data-modo="incumplen"')}</td><td class="num"><b style="color:${toneVar(p, meta)}">${fmtPct(p, 1)}</b></td></tr>`; })}</tbody></table>`;
+          <td class="num">${numBtn(f.incumplen, kind, a, 'data-modo="incumplen"')}</td><td class="num"><b style="color:${tone(p, meta) === 'ok' ? 'var(--texto)' : toneVar(p, meta)}">${fmtPct(p, 1)}</b></td></tr>`; })}</tbody></table>`;
     },
     pareto(ms) {
       if (!ms.length) return vacio('Sin incumplimientos');
-      const max = Math.max(...ms.map(x => x.equipos), 1), col = s => s <= 1 ? 'var(--rojo)' : s <= 2 ? 'var(--ambar)' : 'var(--azul)';
+      const max = Math.max(...ms.map(x => x.equipos), 1), top = Math.max(...ms.map(x => x.equipos));   /* el motivo que mas pesa lidera, el resto en gris */
+      const col = n => n === top ? 'var(--texto)' : 'rgba(74,79,79,.45)';
       return html`${ms.map(x => html`<button type="button" class="pareto" data-action="drill" data-drill="motivo" data-arg="${x.motivo_incumplimiento}" title="Ver los ${x.equipos} equipos">
-        <div class="pareto-top"><span>${x.motivo_incumplimiento}</span><b>${x.equipos}</b></div><div class="pareto-bar"><span style="width:${x.equipos / max * 100}%;background:${col(x.severidad)}"></span></div></button>`)}`;
+        <div class="pareto-top"><span>${x.motivo_incumplimiento}</span><b>${x.equipos}</b></div><div class="pareto-bar"><span style="width:${x.equipos / max * 100}%;background:${col(x.equipos)}"></span></div></button>`)}`;
     },
     async tendencia() {
       const t = this.token, dias = Number($('#dias-tendencia').value);
-      try { const serie = await Data.tendenciaCorta(dias); if (t === this.token) LineChart($('#grafico-tendencia'), serie, { compacto: true, meta: store.get().meta, onPick: f => A.Dates.go(f, true) }); }
+      try { const serie = await Data.tendenciaCorta(dias); if (t === this.token) LineChart($('#grafico-tendencia'), serie, { alto: 260, meta: store.get().meta, onPick: f => A.Dates.go(f, true) }); }
       catch (e) { if (!isAbort(e)) setHTML($('#grafico-tendencia'), errorPanel(e, 'panorama')); }
     },
   };
@@ -155,12 +162,12 @@
           return html`<h4 class="seccion-cambio" style="color:${col}">${titulo} (${filas.length}) ${filas.length > 25 ? html`<button type="button" class="boton" data-action="drill" data-drill="cambios" data-arg="${clave}">Ver los ${filas.length}</button>` : ''}</h4>
             <table><thead><tr><th>Equipo</th><th>Tipo</th><th>Asignado a</th><th>Estado inicial</th><th>Estado final</th></tr></thead><tbody>${filas.slice(0, 25).map(c => html`<tr><td>${hostBtn(c.host)}</td><td>${c.tipo_equipo || '—'}</td><td>${c.asignado_a || '—'}</td>
               <td style="color:var(--gris)">${c.estado_inicio || '—'}</td><td><b>${c.estado_fin || '—'}</b></td></tr>`)}</tbody></table>`; });
-        const card = (t, n, col, sub, tipo) => html`<div class="tarjeta"><h3>${t}</h3><button type="button" class="kpi" style="font-size:34px;color:${col}" data-action="drill" data-drill="cambios" data-arg="${tipo}" ${n ? '' : 'disabled'}>${n || 0}</button><div class="kpi-detalle">${sub}</div></div>`;
-        setHTML(out, html`<div class="grid g4" style="margin-bottom:16px"><div class="tarjeta"><h3>Variación de compliance</h3><div class="kpi ${cls}" style="font-size:34px">${v > 0 ? '+' : ''}${v ?? '—'}<small> pts</small></div>
+        const card = (t, n, col, sub, tipo) => html`<div class="tarjeta"><h3>${t}</h3><button type="button" class="kpi" style="font-size:32px;color:${col}" data-action="drill" data-drill="cambios" data-arg="${tipo}" ${n ? '' : 'disabled'}>${n || 0}</button><div class="kpi-detalle">${sub}</div></div>`;
+        setHTML(out, html`<div class="grid g4" style="margin-bottom:16px"><div class="tarjeta"><h3>Variación de compliance</h3><div class="kpi ${cls}" style="font-size:32px">${v > 0 ? '+' : ''}${v ?? '—'}<small> pts</small></div>
           <div class="kpi-detalle">${fmtPct(r.kpi_inicio?.compliance_pct)}% → <b>${fmtPct(r.kpi_fin?.compliance_pct)}%</b></div></div>
           ${card('Degradados', res.degradados, 'var(--rojo)', 'Cumplían y dejaron de cumplir', 'DEGRADADO')}${card('Remediados', res.remediados, 'var(--verde)', 'Incumplían y se resolvieron', 'REMEDIADO')}
-          <div class="tarjeta"><h3>Altas y bajas</h3><div class="kpi" style="font-size:34px"><button type="button" class="num-btn" style="font-size:34px" data-action="drill" data-drill="cambios" data-arg="NUEVO" ${res.nuevos ? '' : 'disabled'}>${res.nuevos || 0}</button><small> / </small>
-          <button type="button" class="num-btn" style="font-size:34px" data-action="drill" data-drill="cambios" data-arg="DESAPARECIDO" ${res.desaparecidos ? '' : 'disabled'}>${res.desaparecidos || 0}</button></div><div class="kpi-detalle">Equipos nuevos / desaparecidos</div></div></div>
+          <div class="tarjeta"><h3>Altas y bajas</h3><div class="kpi" style="font-size:32px"><button type="button" class="num-btn" style="font-size:32px" data-action="drill" data-drill="cambios" data-arg="NUEVO" ${res.nuevos ? '' : 'disabled'}>${res.nuevos || 0}</button><small> / </small>
+          <button type="button" class="num-btn" style="font-size:32px" data-action="drill" data-drill="cambios" data-arg="DESAPARECIDO" ${res.desaparecidos ? '' : 'disabled'}>${res.desaparecidos || 0}</button></div><div class="kpi-detalle">Equipos nuevos / desaparecidos</div></div></div>
           <div class="tarjeta"><h3>Detalle de cambios entre ${a} y ${b}</h3>${secciones.some(Boolean) ? secciones : vacio('Sin cambios de estado entre estas fechas')}</div>`);
       } catch (e) { if (!isAbort(e)) setHTML(out, html`<div class="aviso alerta"><span>${e.message}</span></div>`); }
     },
@@ -186,10 +193,10 @@
         const celdas = filas.map((x, i) => [x, i]).reverse().map(([x, i]) => {
           const c = x.cumple ? 'var(--verde)' : x.estado === 'AGENTE_MUDO' ? 'var(--ambar)' : 'var(--rojo)', d = String(x.snapshot_date).slice(0, 10);
           return html`<button type="button" class="celda-tiempo" style="background:${c}" data-action="dia" data-i="${i}" title="${d}: ${x.estado}" aria-label="${d}: ${x.estado}"></button>`; });
-        setHTML(out, html`<div class="grid g4" style="margin-bottom:16px"><div class="tarjeta"><h3>Equipo</h3><div class="mono" style="font-size:19px;font-weight:600">${host}</div><div class="kpi-detalle">${info.tipo_equipo || ''} · ${info.asignado_a || 'sin asignar'}</div><div class="kpi-detalle">${info.ad_ou || ''}</div></div>
-          <div class="tarjeta"><h3>Cumplimiento histórico</h3><div class="kpi" style="font-size:34px;color:${toneVar(pct, meta)}">${fmtPct(pct, 1)}<small>%</small></div><div class="kpi-detalle">${cumplidos} de ${filas.length} días registrados</div></div>
-          <div class="tarjeta"><h3>Estado actual</h3><div style="font-size:19px;font-weight:600;margin-top:6px;color:${info.cumple ? 'var(--verde)' : 'var(--rojo)'}">${info.estado}</div><div class="kpi-detalle">${info.motivo_incumplimiento || ''}</div></div>
-          <div class="tarjeta"><h3>Cambios de estado</h3><div class="kpi" style="font-size:34px">${cambios}</div><div class="kpi-detalle">En el histórico consultado</div></div></div>
+        setHTML(out, html`<div class="grid g4" style="margin-bottom:16px"><div class="tarjeta"><h3>Equipo</h3><div class="mono" style="font-size:20px;font-weight:600">${host}</div><div class="kpi-detalle">${info.tipo_equipo || ''} · ${info.asignado_a || 'sin asignar'}</div><div class="kpi-detalle">${info.ad_ou || ''}</div></div>
+          <div class="tarjeta"><h3>Cumplimiento histórico</h3><div class="kpi" style="font-size:32px;color:${toneVar(pct, meta)}">${fmtPct(pct, 1)}<small>%</small></div><div class="kpi-detalle">${cumplidos} de ${filas.length} días registrados</div></div>
+          <div class="tarjeta"><h3>Estado actual</h3><div style="font-size:20px;font-weight:600;margin-top:6px;color:${info.cumple ? 'var(--verde)' : 'var(--rojo)'}">${info.estado}</div><div class="kpi-detalle">${info.motivo_incumplimiento || ''}</div></div>
+          <div class="tarjeta"><h3>Cambios de estado</h3><div class="kpi" style="font-size:32px">${cambios}</div><div class="kpi-detalle">En el histórico consultado</div></div></div>
           <div class="tarjeta"><h3>Línea de tiempo</h3><div class="linea-tiempo">${celdas}</div><div class="leyenda"><span><span class="punto-leyenda" style="background:var(--verde)"></span> Cumple</span>
             <span><span class="punto-leyenda" style="background:var(--ambar)"></span> Agente mudo</span><span><span class="punto-leyenda" style="background:var(--rojo)"></span> Incumple</span><span>· haz clic en un día para ver el detalle</span></div></div>
           <div class="tarjeta"><h3>Detalle por día</h3><div id="grid-dias"></div></div>`);

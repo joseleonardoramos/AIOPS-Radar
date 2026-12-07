@@ -65,6 +65,10 @@
   const tone = (pct, meta) => { const v = Number(pct || 0); return v >= (meta ?? CFG.META_DEFAULT) ? 'ok' : v >= CFG.WARN_FROM ? 'warn' : 'bad'; };
   const TONE_VAR = { ok: 'var(--verde)', warn: 'var(--ambar)', bad: 'var(--rojo)' };
   const toneVar = (pct, meta) => TONE_VAR[tone(pct, meta)];
+  /* Iconos de linea (estilo lucide, 24x24, trazo 1.5 desde CSS .ico): un solo set, autoalojado en el JS */
+  const ICONOS = { 'chevron-left': '<path d="m15 18-6-6 6-6"/>', 'chevron-right': '<path d="m9 18 6-6-6-6"/>', check: '<path d="M20 6 9 17l-5-5"/>',
+    refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>' };
+  const ico = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[n]}</svg>`;
 
   function debounce(fn, ms) { let t = 0; const d = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; d.cancel = () => clearTimeout(t); return d; }
   const isAbort = e => e && e.name === 'AbortError';
@@ -137,5 +141,5 @@
   })();
 
   Object.assign(A, { CFG, MOTIVOS, RANGOS, controles, sinEPDR, sinParches, raw, html, frag, esc, setHTML, setText, $, $$, fmtN, fmtPct, isoLocal,
-    parseISO, daysAgoISO, fmtFecha, collator, tone, toneVar, TONE_VAR, debounce, isAbort, idle, toCSV, download, createStore, store, ApiError, Api });
+    parseISO, daysAgoISO, fmtFecha, collator, tone, toneVar, TONE_VAR, ico, debounce, isAbort, idle, toCSV, download, createStore, store, ApiError, Api });
 })(window.App = window.App || {});
