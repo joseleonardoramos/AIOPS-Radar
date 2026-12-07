@@ -587,12 +587,13 @@
           return html`<h4 class="seccion-cambio" style="color:${col}">${titulo} (${filas.length}) ${filas.length > 25 ? html`<button type="button" class="boton" data-action="drill" data-drill="cambios" data-arg="${clave}">Ver los ${filas.length}</button>` : ''}</h4>
             <table><thead><tr><th>Equipo</th><th>Tipo</th><th>Asignado a</th><th>Estado inicial</th><th>Estado final</th></tr></thead><tbody>${filas.slice(0, 25).map(c => html`<tr><td>${hostBtn(c.host)}</td><td>${c.tipo_equipo || '—'}</td><td>${c.asignado_a || '—'}</td>
               <td style="color:var(--gris)">${c.estado_inicio || '—'}</td><td><b>${c.estado_fin || '—'}</b></td></tr>`)}</tbody></table>`; });
-        const card = (t, n, col, sub, tipo) => html`<div class="tarjeta"><h3>${t}</h3><button type="button" class="kpi" style="font-size:32px;color:${col}" data-action="drill" data-drill="cambios" data-arg="${tipo}" ${n ? '' : 'disabled'}>${n || 0}</button><div class="kpi-detalle">${sub}</div></div>`;
-        setHTML(out, html`<div class="grid g4" style="margin-bottom:16px"><div class="tarjeta"><h3>Variación de compliance</h3><div class="kpi ${cls}" style="font-size:32px">${v > 0 ? '+' : ''}${v ?? '—'}<small> pts</small></div>
-          <div class="kpi-detalle">${fmtPct(r.kpi_inicio?.compliance_pct)}% → <b>${fmtPct(r.kpi_fin?.compliance_pct)}%</b></div></div>
-          ${card('Degradados', res.degradados, 'var(--rojo)', 'Cumplían y dejaron de cumplir', 'DEGRADADO')}${card('Remediados', res.remediados, 'var(--verde)', 'Incumplían y se resolvieron', 'REMEDIADO')}
-          <div class="tarjeta"><h3>Altas y bajas</h3><div class="kpi" style="font-size:32px"><button type="button" class="num-btn" style="font-size:32px" data-action="drill" data-drill="cambios" data-arg="NUEVO" ${res.nuevos ? '' : 'disabled'}>${res.nuevos || 0}</button><small> / </small>
-          <button type="button" class="num-btn" style="font-size:32px" data-action="drill" data-drill="cambios" data-arg="DESAPARECIDO" ${res.desaparecidos ? '' : 'disabled'}>${res.desaparecidos || 0}</button></div><div class="kpi-detalle">Equipos nuevos / desaparecidos</div></div></div>
+        const btn = (n, tipo) => html`<button type="button" class="kpi" style="font-size:32px" data-action="drill" data-drill="cambios" data-arg="${tipo}" ${n ? '' : 'disabled'}>${n || 0}</button>`;
+        const card = (t, n, sub, tipo) => html`<div class="tarjeta"><h3>${t}</h3>${btn(n, tipo)}<div class="kpi-detalle">${sub}</div></div>`;
+        const dir = { sube: ['e-ok', 'Mejoró'], baja: ['e-critico', 'Empeoró'], igual: ['', 'Sin cambio'] }[cls];
+        setHTML(out, html`<div class="grid g4" style="margin-bottom:16px"><div class="tarjeta"><h3>Variación de compliance</h3><div class="kpi" style="font-size:32px">${v > 0 ? '+' : ''}${v ?? '—'}<small> pts</small></div>
+          <div class="kpi-delta"><span class="etiqueta ${dir[0]}">${dir[1]}</span><span>${fmtPct(r.kpi_inicio?.compliance_pct)}% → <b>${fmtPct(r.kpi_fin?.compliance_pct)}%</b></span></div></div>
+          ${card('Degradados', res.degradados, 'Cumplían y dejaron de cumplir', 'DEGRADADO')}${card('Remediados', res.remediados, 'Incumplían y se resolvieron', 'REMEDIADO')}
+          <div class="tarjeta"><h3>Altas y bajas</h3><div style="display:flex;align-items:baseline;gap:8px">${btn(res.nuevos, 'NUEVO')}<span class="kpi" style="font-size:20px;color:var(--gris)">/</span>${btn(res.desaparecidos, 'DESAPARECIDO')}</div><div class="kpi-detalle">Equipos nuevos / desaparecidos</div></div></div>
           <div class="tarjeta"><h3>Detalle de cambios entre ${a} y ${b}</h3>${secciones.some(Boolean) ? secciones : vacio('Sin cambios de estado entre estas fechas')}</div>`);
       } catch (e) { if (!isAbort(e)) setHTML(out, html`<div class="aviso alerta"><span>${e.message}</span></div>`); }
     },
@@ -619,8 +620,9 @@
           const c = x.cumple ? 'var(--verde)' : x.estado === 'AGENTE_MUDO' ? 'var(--ambar)' : 'var(--rojo)', d = String(x.snapshot_date).slice(0, 10);
           return html`<button type="button" class="celda-tiempo" style="background:${c}" data-action="dia" data-i="${i}" title="${d}: ${x.estado}" aria-label="${d}: ${x.estado}"></button>`; });
         setHTML(out, html`<div class="grid g4" style="margin-bottom:16px"><div class="tarjeta"><h3>Equipo</h3><div class="mono" style="font-size:20px;font-weight:600">${host}</div><div class="kpi-detalle">${info.tipo_equipo || ''} · ${info.asignado_a || 'sin asignar'}</div><div class="kpi-detalle">${info.ad_ou || ''}</div></div>
-          <div class="tarjeta"><h3>Cumplimiento histórico</h3><div class="kpi" style="font-size:32px;color:${toneVar(pct, meta)}">${fmtPct(pct, 1)}<small>%</small></div><div class="kpi-detalle">${cumplidos} de ${filas.length} días registrados</div></div>
-          <div class="tarjeta"><h3>Estado actual</h3><div style="font-size:20px;font-weight:600;margin-top:6px;color:${info.cumple ? 'var(--verde)' : 'var(--rojo)'}">${info.estado}</div><div class="kpi-detalle">${info.motivo_incumplimiento || ''}</div></div>
+          <div class="tarjeta"><h3>Cumplimiento histórico</h3><div class="kpi" style="font-size:32px">${fmtPct(pct, 1)}<small>%</small></div><div class="kpi-detalle">${cumplidos} de ${filas.length} días registrados</div>
+            <div class="barra-progreso" style="--meta:${meta}"><span style="width:${Math.min(100, pct)}%;background:${toneVar(pct, meta)}"></span></div></div>
+          <div class="tarjeta"><h3>Estado actual</h3><div style="margin-top:8px"><span class="etiqueta ${info.cumple ? 'e-ok' : 'e-critico'}">${info.cumple ? 'Cumple' : 'Incumple'}</span></div><div class="mono" style="font-size:var(--t16);margin-top:8px">${info.estado}</div><div class="kpi-detalle">${info.motivo_incumplimiento || ''}</div></div>
           <div class="tarjeta"><h3>Cambios de estado</h3><div class="kpi" style="font-size:32px">${cambios}</div><div class="kpi-detalle">En el histórico consultado</div></div></div>
           <div class="tarjeta"><h3>Línea de tiempo</h3><div class="linea-tiempo">${celdas}</div><div class="leyenda"><span><span class="punto-leyenda" style="background:var(--verde)"></span> Cumple</span>
             <span><span class="punto-leyenda" style="background:var(--ambar)"></span> Agente mudo</span><span><span class="punto-leyenda" style="background:var(--rojo)"></span> Incumple</span><span>· haz clic en un día para ver el detalle</span></div></div>
@@ -655,7 +657,7 @@
         ['Con agente, sin AD', r.fuera_de_gobierno ?? 0, 'Fuera de gobierno', 'fuera_gobierno'], ['En Patch Manager sin agente real', r.patch_sin_agente_real, 'Despliegue fallido', 'patch_sin_agente'], ['Presentes en las tres fuentes', r.en_las_tres, 'Cobertura completa', 'tres_fuentes']];
       setHTML($('#tabla-brechas'), html`<table><thead><tr><th>Brecha</th><th class="num">Equipos</th><th>Significa</th></tr></thead><tbody>${brechas.map(([n, v, s, g]) => html`<tr><td>${n}</td><td class="num">${numBtn(v || 0, 'grupo', g, `data-titulo="${esc(n)}"`)}</td><td style="font-size:12px;color:var(--gris)">${s}</td></tr>`)}</tbody></table>`);
       const combos = d.combinaciones || [], max = Math.max(...combos.map(c => c.equipos), 1);
-      setHTML($('#tabla-combinaciones'), combos.length ? html`${combos.map(c => html`<button type="button" class="pareto" data-action="drill" data-drill="combo" data-arg="${c.combinacion}"><div class="pareto-top"><span>${c.combinacion}</span><b>${c.equipos}</b></div><div class="pareto-bar"><span style="width:${c.equipos / max * 100}%;background:${c.combinacion === 'AD + Patch + EPDR' ? 'var(--verde)' : 'var(--ambar)'}"></span></div></button>`)}` : vacio('Sin datos'));
+      setHTML($('#tabla-combinaciones'), combos.length ? html`${combos.map(c => html`<button type="button" class="pareto" data-action="drill" data-drill="combo" data-arg="${c.combinacion}"><div class="pareto-top"><span>${c.combinacion}</span><b>${c.equipos}</b></div><div class="pareto-bar"><span style="width:${c.equipos / max * 100}%;background:${c.combinacion === 'AD + Patch + EPDR' ? 'var(--texto)' : 'var(--ambar)'}"></span></div></button>`)}` : vacio('Sin datos'));
     },
   };
 
