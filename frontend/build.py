@@ -32,7 +32,7 @@ def main() -> int:
         print("static/ esta al dia" if ok else "static/ NO corresponde al codigo fuente: ejecuta  python frontend/build.py")
         return 0 if ok else 1
     shutil.rmtree(out, ignore_errors=True)
-    (out / "assets" / "fonts").mkdir(parents=True)
+    (out / "assets" / "fonts").mkdir(parents=True, exist_ok=True)   # en Windows un servidor abierto puede impedir borrar las fuentes
     for name, content in files.items():
         (out / name).write_text(content, encoding="utf-8", newline="\n")
     for name, content in bins.items():

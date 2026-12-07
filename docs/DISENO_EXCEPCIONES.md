@@ -1,7 +1,7 @@
 # Diseño · Excepciones gestionadas
 
-Estado: **propuesta para aprobación** (2026-12-05). Parte de `CLAUDE.md` §9.2 y §9.3 (ya aprobados) y de lo verificado en el código.
-No hay código escrito. Lo marcado **Decisión** necesita tu respuesta antes de implementar.
+Estado: **aprobado** (2026-12-07), con las cuatro recomendaciones de §9. Parte de `CLAUDE.md` §9.2 y §9.3 y de lo verificado en el código.
+No hay código escrito: la implementación empieza por la fase E0 (§8).
 
 ## 1. Qué resuelve
 
@@ -111,7 +111,7 @@ Opciones:
 
 Cada fase en su rama, con prueba primero. `DESCRIPCION_EXCLUIDAS` (config, prueba y mención en `docs/REVISION_DEL_CODIGO.md`) se retira cuando E0 esté validada, en un cambio aparte.
 
-## 9. Decisiones que necesito
+## 9. Decisiones (aprobadas 2026-12-07)
 
 1. **Sin efecto retroactivo** (§4): las excepciones cubren desde su fecha de alta y no cambian el pasado. Recomendado. La alternativa, un permiso explícito de retroactividad, reescribe cifras ya reportadas.
 2. **Identidad** (§6): opción 2 con proxy primero.

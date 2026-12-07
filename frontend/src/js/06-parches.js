@@ -2,11 +2,11 @@
    06-parches.js  ·  Pestaña "Parches": postura de parches por tipo de equipo.
    Alcance: equipos vigentes en AD con indicador (laptops, desktops, servidores). Cada número abre los equipos.
    Depende de App (00-core, 01-ui). Se carga después de 05-main.js (orden alfabético del build) y antes de DOMContentLoaded.
-   El estado nunca va solo por color: cada estado lleva símbolo y texto. Sin colores de estado hasta aprobar §3 de la identidad.
+   El estado nunca va solo por color: cada estado lleva símbolo y texto; la barra usa los colores de estado aprobados (§3).
    ===================================================================== */
 (function (A) {
   'use strict';
-  const { Api, html, setHTML, $, fmtN, fmtPct, fmtFecha, isAbort, Modal, LineChart } = A;
+  const { Api, html, raw, setHTML, $, fmtN, fmtPct, fmtFecha, tone, toneVar, ico, isAbort, Modal, LineChart } = A;
 
   const ESTADOS = { AL_DIA: 'Al día', ATRASADO: 'Atrasado', MUY_ATRASADO: 'Muy atrasado', DESCONOCIDO: 'Sin datos', LEGACY: 'Legacy' };
   const SIMBOLO = { MUY_ATRASADO: '▲', ATRASADO: '△', DESCONOCIDO: '?' };
@@ -59,15 +59,16 @@
     },
     chip(t, est, n, texto) {
       if (!n) return '';
-      return html`<button type="button" class="parches-chip" data-action="parches-drill" data-tipo="${t.tipo_equipo}" data-estado="${est}">${SIMBOLO[est]} <b>${fmtN(n)}</b> ${texto} ›</button>`;
+      return html`<button type="button" class="parches-chip" data-action="parches-drill" data-tipo="${t.tipo_equipo}" data-estado="${est}">${SIMBOLO[est]} <b>${fmtN(n)}</b> ${texto} ${raw(ico('chevron-right'))}</button>`;
     },
     tarjeta(t) {
-      const p = t.compliance_pct ?? 0, e = t.estados || {};
+      const p = t.compliance_pct ?? 0, e = t.estados || {}, est = tone(p, t.meta_pct);
       return html`<section class="tarjeta" aria-label="${nombreTipo(t.tipo_equipo)}">
         <div class="tarjeta-cabecera"><h3>${nombreTipo(t.tipo_equipo)}</h3><span class="contador">Meta ${t.meta_pct}%</span></div>
-        <button type="button" class="kpi" style="color:var(--texto)" data-action="parches-drill" data-tipo="${t.tipo_equipo}" data-estado="">${fmtPct(p)}<small>%</small></button>
+        <button type="button" class="kpi" data-action="parches-drill" data-tipo="${t.tipo_equipo}" data-estado="">${fmtPct(p)}<small>%</small></button>
         <div class="kpi-detalle">${fmtN(t.cumplen)} de ${fmtN(t.en_indicador)} al día</div>
-        <div class="barra-progreso"><span style="width:${Math.min(100, p)}%;background:${COLOR_SERIE}"></span></div>
+        <div class="barra-progreso" style="--meta:${t.meta_pct}"><span style="width:${Math.min(100, p)}%;background:${toneVar(p, t.meta_pct)}"></span></div>
+        <div class="kpi-delta"><span class="etiqueta ${{ ok: 'e-ok', warn: 'e-alto', bad: 'e-critico' }[est]}">${{ ok: 'En meta', warn: 'Bajo la meta', bad: 'Lejos de la meta' }[est]}</span></div>
         <div class="parches-chips">
           ${this.chip(t, 'MUY_ATRASADO', e.MUY_ATRASADO, 'muy atrasados')}
           ${this.chip(t, 'ATRASADO', e.ATRASADO, 'atrasados')}
