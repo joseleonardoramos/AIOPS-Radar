@@ -42,6 +42,8 @@ def create_app(settings: Settings | None = None, service: Compliance | None = No
     app.include_router(router)
     from .mfa_routes import router as mfa_router
     app.include_router(mfa_router)
+    from .parches_routes import router as parches_router
+    app.include_router(parches_router)
 
     for exc, code in ((DbError, 503), (NotFound, 404), (BadRequest, 422)):
         app.add_exception_handler(exc, lambda _r, e, c=code: JSONResponse({"detail": str(e)}, status_code=c))

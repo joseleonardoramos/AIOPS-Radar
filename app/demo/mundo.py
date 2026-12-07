@@ -70,10 +70,17 @@ def extractores():
         sys.path.insert(0, str(_EXTRACTORES))
     import cargar_sql
     import conciliar
+    import config
     import fuente_admanager
     import fuente_epdr
+    import fuente_parches
     import fuente_patchmanager
-    return SimpleNamespace(cargar_sql=cargar_sql, conciliar=conciliar, ad=fuente_admanager, pmp=fuente_patchmanager, epdr=fuente_epdr)
+    import parches_main
+    import parches_reglas
+    import parches_sql
+    return SimpleNamespace(cargar_sql=cargar_sql, conciliar=conciliar, ad=fuente_admanager, pmp=fuente_patchmanager, epdr=fuente_epdr,
+                           config=config, fuente_parches=fuente_parches, parches_main=parches_main, parches_sql=parches_sql,
+                           reglas=parches_reglas)
 
 
 def _hosts(rnd: random.Random):

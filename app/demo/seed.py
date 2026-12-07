@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import mundo
+from . import mundo, parches
 
 SQL = Path(__file__).with_name("views_sqlite.sql")
 
@@ -29,7 +29,9 @@ def insertar(conn: sqlite3.Connection, filas: list[dict]) -> int:
 
 def build(conn: sqlite3.Connection, hoy: dt.date, dias: int = mundo.DIAS) -> int:
     crear_esquema(conn)
-    return insertar(conn, mundo.filas_historicas(hoy, dias))
+    n = insertar(conn, mundo.filas_historicas(hoy, dias))
+    parches.build(conn, hoy, min(dias, parches.DIAS_PARCHES))             # necesita el inventario de esos dias
+    return n
 
 
 def demo_factory(tz: str = "America/Santo_Domingo", dias: int = mundo.DIAS):

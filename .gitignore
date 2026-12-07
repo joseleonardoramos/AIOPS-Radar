@@ -6,3 +6,6 @@ __pycache__/
 .venv/
 *.zip
 .env.ejemplo
+
+# Carpeta creada por error al expandir %SystemDrive% en una ruta
+%SystemDrive%/

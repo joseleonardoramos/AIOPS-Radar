@@ -15,12 +15,31 @@ MOTIVOS_COLS = ("snapshot_date", "motivo_incumplimiento", "severidad", "equipos"
 DIF_COLS = ("snapshot_date", "total_hosts_unicos", "en_ad", "en_patch_manager", "en_epdr", "en_las_tres", "ad_sin_patch",
             "ad_sin_epdr", "patch_sin_ad", "epdr_sin_ad", "patch_sin_agente_real")
 ESTADO_COLS = ("ultimo", "dias_historico", "filas_totales")
+PARCHES_ESTADO_COLS = ("ultimo_snapshot", "dias_historico", "ultima_carga")
+PARCHES_DETALLE_COLS = ("snapshot_date", "host", "resource_id", "tipo_equipo", "en_ad", "ad_vigente", "es_legacy", "legacy_motivo",
+                        "sistema_operativo", "ultimo_escaneo", "dias_sin_escaneo", "escaneo_estado", "salud_pmp", "estado_parches",
+                        "dias_atraso", "estado_parches_con_net", "dias_atraso_con_net", "kb_pendiente_mas_antiguo",
+                        "fecha_pendiente_mas_antiguo", "pend_cuentan", "pend_net", "pend_terceros", "pend_otros", "pend_reinicio",
+                        "errores_instalacion", "ultima_vez_parchado", "cargado_en", "en_indicador", "cumple", "cumple_con_net")
+PARCHES_KPI_COLS = ("snapshot_date", "tipo_equipo", "en_indicador", "cumplen", "incumplen", "compliance_pct", "cumplen_con_net",
+                    "compliance_pct_con_net", "atrasados", "muy_atrasados", "desconocidos", "legacy", "cargado_en")
+PARCHES_PENDIENTES_COLS = ("snapshot_date", "host", "resource_id", "patch_id", "kb", "titulo", "fabricante", "tipo_actualizacion",
+                           "gravedad", "boletin", "publicado", "dias_desde_publicacion", "cuenta_indicador",
+                           "cuenta_indicador_con_net", "es_net", "es_acumulativo", "aprobado", "reinicio", "codigo_error", "cve",
+                           "cargado_en")
+PARCHES_LEGACY_COLS = ("snapshot_date", "host", "tipo_equipo", "sistema_operativo", "legacy_motivo", "ultimo_escaneo",
+                       "dias_sin_escaneo", "dias_atraso", "dias_atraso_con_net", "pend_cuentan", "kb_pendiente_mas_antiguo",
+                       "fecha_pendiente_mas_antiguo")
+PARCHES_POR_KB_COLS = ("snapshot_date", "kb", "titulo", "gravedad", "equipos_afectados", "publicado")
 
 #: vista -> columnas que la app necesita (lo usan /api/diagnostico, tools/verificar_bd.py y sql/07_verificar_contrato.sql)
 CONTRATO: dict[str, tuple[str, ...]] = {
     "vw_estado_pipeline": ESTADO_COLS, "vw_compliance_detalle": DETALLE_COLS, "vw_compliance_kpi": KPI_COLS,
     "vw_compliance_por_tipo": TIPO_COLS, "vw_compliance_por_ou": OU_COLS, "vw_compliance_motivos": MOTIVOS_COLS,
     "vw_diferencias_inventario": DIF_COLS,
+    "vw_parches_estado": PARCHES_ESTADO_COLS, "vw_parches_detalle": PARCHES_DETALLE_COLS, "vw_parches_kpi": PARCHES_KPI_COLS,
+    "vw_parches_pendientes": PARCHES_PENDIENTES_COLS, "vw_parches_legacy": PARCHES_LEGACY_COLS,
+    "vw_parches_por_kb": PARCHES_POR_KB_COLS,
 }
 
 

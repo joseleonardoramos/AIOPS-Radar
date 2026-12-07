@@ -109,12 +109,13 @@ TAP no cuentan; una transacción por tenant, salida 0/2/3; guardia propia
 (`MFA_MAX_SIN_REGISTRO_PCT`, `UMBRAL_CAIDA_PCT`); corre tras la conciliación en la primera hora del
 programador; acepta `MFA_<CLAVE>_CLIENT_SECRET_FILE`.
 
-### 3.3 Postura de parches (por construir)
+### 3.3 Postura de parches (implementada en `parches-fase-1`, falta validación real)
 
 Especificación cerrada en `docs/PARCHES_ESPECIFICACION.md`, plan en
 `docs/PARCHES_PLAN_IMPLEMENTACION.md`, decisiones en `docs/DECISIONES_PARCHES.md`. Resumen:
 acumulativos de Windows, estado por lo pendiente, 30 días endpoints / 50 días servidores, legacy
-aparte, interruptor de .NET.
+aparte, interruptor de .NET. Pendiente: `PMP_PATCH_AUTHTOKEN`, distribución real y la guardia de
+DESCONOCIDO (ver `DECISIONES_PARCHES.md`).
 
 ---
 
@@ -222,6 +223,7 @@ Salud HTTP: `/healthz`, `/readyz`. Caché del dashboard: verifica versión cada 
 | SQL Server | `catsrvdev01.elcatador.local` → 192.168.67.11 · base `AIOPS` |
 | Host Docker | `catsrvdkrdvm01` |
 | Tenants Entra ID | El Catador, Bona |
+| Dominios AD (ADManager `domains`) | El Catador: `elcatador.local` (sufijo UPN `elcatador.com`) · Bona: `bona.com.do` |
 | Zona horaria | `America/Santo_Domingo` |
 | Programador | `PROGRAMADOR_HORA=02:00,6:00,8:00,10:00,` (válido: 4 corridas/día; MFA solo 02:00) |
 
@@ -235,6 +237,13 @@ Filtro de OU: `OU_INCLUIDAS="Desktop Computers,Servers,Laptop Computers"`,
 - **ADManager v2:** `Authorization: <token>` sin Bearer + `X-Module: External API`; `limit` ≤ 100;
   `domains` DNS; fechas con corchetes `[.273][-04:00]`; `"0"` = nunca logon; `COMPUTER_STATUS`;
   usar el más reciente de `LAST_LOGON_TIME`/`LAST_LOGON_TIMESTAMP`; SCIM no acepta espacios.
+- **ADManager usuarios (`GET /api/v2/users`):** `domains` obligatorio. Las columnas hay que activarlas en la
+  consola (Rest API > columnas de respuesta); `fields` con una columna no activa da 400 `00000100`. Activas
+  (2026-12-04): `LOGON_NAME`, `SAM_ACCOUNT_NAME`, `EMAIL_ADDRESS`, `DOMAIN_NAME`, `USER_ACCOUNT_CONTROL`,
+  `USER_ACCOUNT_CONTROL_FLAG`, `DAYS_SINCE_LAST_LOGON`, `DISTINGUISHED_NAME`, `OU_NAME`, `DISPLAY_NAME`,
+  `WHEN_CHANGED`, `LOGON_COUNT`. `ACCOUNT_STATUS` y `LAST_LOGON_TIME` siguen sin activar. Habilitado = bit
+  `0x2` de `USER_ACCOUNT_CONTROL` (texto: `514` deshabilitada, `66048` habilitada). `DAYS_SINCE_LAST_LOGON`
+  llega como texto. `LOGON_NAME` puede ser `-`, y hay UPN `elcatador.local` además de `elcatador.com`.
 - **Patch Manager SoM:** `page`+`pagelimit` (≤1000), `message_response.computers`;
   `agent_last_contact_time`, `computer_live_status`, `resource_name`; solo `installation_status=22`
   es agente instalado; fechas en ms, vacío `-1`.
@@ -280,6 +289,13 @@ Clases: humano, administrador, servicio, técnica, compartida, break-glass, otra
 El indicador MFA mide solo humanos y administradores; las demás clases tienen sección propia.
 Administrador sin MFA = riesgo crítico siempre visible.
 
+### 9.3.1 Regla de cálculo MFA (aprobada 2026-12-04)
+1. Solo cuentan usuarios **activos en Active Directory**, es decir, habilitados. Los deshabilitados no aparecen en el indicador ni en los listados MFA. La exclusión de invitados de §3.2 sigue vigente.
+   **Alcance por OU (aprobado 2026-12-04):** solo usuarios cuyo `DISTINGUISHED_NAME` está dentro de `OU=ElCatador,DC=elcatador,DC=local` (El Catador) y `OU=Bona SA,DC=bona,DC=com,DC=do` (Bona). Los demás objetos de AD quedan fuera del indicador.
+2. Un usuario cumple cuando tiene MFA **Enabled** en el tenant **y** completó el registro: **Registrado** (método fuerte inscrito) o **Aplicación registrada** (Microsoft Authenticator push). Un usuario Enabled sin registro no cumple. Antes el código solo exigía un método de `MFA_METODOS_VALIDOS` (`isMfaCapable`); ahora exige además el estado Enabled. Decidido (2026-12-04): cuenta **cualquier método fuerte** registrado, como hoy (`MFA_METODOS_VALIDOS`). Confirmado en Graph (2026-12-04): el estado Enabled es `perUserMfaState` (`disabled`/`enabled`/`enforced`); "Enabled" cuenta `enabled` y `enforced` (ver §10 pendiente 20).
+3. Los usuarios **solo en la nube** (sin cuenta sincronizada desde AD local) van en una sección aparte para revisión, sin mezclarse con el indicador.
+4. **Cruce con Entra (confirmado 2026-12-04):** primero por correo (`EMAIL_ADDRESS` de ADManager contra `mail` de Entra); si no hay coincidencia, por UPN (`LOGON_NAME` contra `userPrincipalName`). Se cruza contra todos los usuarios de los dominios y el filtro de OU se aplica después.
+
 ### 9.4 Hacia el tablero de riesgo
 Primero hechos explicables (qué falta, desde cuándo, de quién es, qué se hace); después registro de
 riesgos con tratamiento; riesgo aceptado ≠ eliminado; puntuación ponderada al final, sin pesos
@@ -316,7 +332,7 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 9. `SIN_LOGON_ESPERADO` incluye `.*OS01\d*` sin documentar.
 
 ### P2 — Parches y MFA como módulos de primera clase
-10. Módulo de parches (`docs/PARCHES_*`).
+10. Módulo de parches (`docs/PARCHES_*`): implementado en fases 1–8 (rama `parches-fase-1`); falta validación real en `catsrvdev01`.
 11. MFA en `desplegar.sh/.ps1`, contrato, `/api/diagnostico`, `tools/verificar_bd.py`.
 12. `META_MFA` y `SQL_SCHEMA` al servicio dashboard del compose.
 13. Estado MFA por tenant en el dashboard (`ultima_corrida_mfa.json`).
@@ -325,6 +341,13 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 16. Frontend MFA: `NO_CUMPLEN_SOLOS` con TAP; texto neutral de "Cumple"; fecha y versión de datos.
 17. PIM elegibles probablemente no aparecen en `admins()` (*inferencia*).
 18. `docs/MFA.md` y MFA en `ARQUITECTURA`, `DESPLIEGUE`, `OPERACION`.
+19. Regla MFA de §9.3.1: filtrar por activos en AD (ADManager, `ADM_DOMINIOS_USUARIOS`, OU de cada tenant), contar Enabled y registrado con cualquier método fuerte, sección aparte para solo nube. Hecho en la carga y en SQL (rama `fase-mfa-alcance`, columna `alcance_ad`); falta la sección "solo nube" en el dashboard.
+20. Hecho y validado en el servidor (2026-12-04: carga real OK en ambos tenants, `sin_estado` 0; El Catador 309/427 = 72,37 %, Bona 97/165 = 58,79 %): `perUserMfaState` (`disabled` · `enabled` · `enforced`) de `beta /users/{id}/authentication/requirements`, por `$batch`, columna `estado_mfa`. Cumple = método fuerte registrado **y** estado `enabled` o `enforced`; `disabled` o `desconocido` no cumplen. Requiere el permiso de aplicación `Policy.Read.All` en cada tenant (sonda en El Catador: 5 enabled, 3 enforced, 6 disabled de 14; con solo `UserAuthenticationMethod.Read.All` da 403). Si falta, la guardia no publica. Riesgo conocido: un usuario protegido por Acceso Condicional o Security Defaults sale `disabled` y no cuenta.
+21. Sección "solo nube" (hecha en código, falta validar en el servidor): cada tarjeta MFA muestra los usuarios activos solo en la nube, con drill-down (`/api/mfa/usuarios?filtro=solo_nube`), con licencia, fecha de creación y `onPremisesSyncEnabled` ("Según Entra") para detectar cruces fallidos. **Entra sin P1:** `signInActivity` da 403 `Authentication_RequestFromNonPremiumTenantOrB2CTenant` en ambos tenants (sonda 2026-12-04), así que no hay último inicio de sesión; licencia y antigüedad son los indicios. Requiere volver a ejecutar `sql/08_mfa.sql` (columnas `con_licencia`, `creado_en`, `cargo`, `departamento`, `causa_sin_mfa`, `mfa_ok`) antes de desplegar el dashboard. Los listados traen `cargo` y `departamento` de Entra (`jobTitle`/`department`, vacíos si Entra no los tiene) y se ordenan por departamento con el encabezado; cada tarjeta desglosa los sin MFA por causa (sin método fuerte · Enabled sin registrar · método con MFA por usuario desactivado) con drill-down (`sin_mfa_causa`, `solo_nube_causa`). Security Defaults está desactivado en ambos tenants (sonda 2026-12-05); Acceso Condicional no se ha sondeado. Cada tarjeta muestra además el **% de MFA de los solo nube** (`solo_nube_mfa_pct`, mismo criterio que `cumple`: método fuerte + `enabled`/`enforced`), aparte del indicador, con drill-down a los que no tienen MFA (`filtro=solo_nube_sin_mfa`). Sonda del cruce (2026-12-04): sin cruce 105 de 539 en El Catador (15 sincronizados según Entra) y 65 de 234 en Bona (6); cambiar la llave del cruce recuperaría como mucho 5 y 1 usuarios, así que no se cambia. Hay 7 y 1 cuentas `onmicrosoft.com` (admin/break-glass/servicio probables): revisarlas primero. `deshabilitados_ad = 0` se explica, por inferencia, porque Entra Connect propaga la cuenta deshabilitada de AD a Entra.
+22. Listado de cuentas desactivadas con licencia asignada (licencia pagada sin uso), como alerta de costo.
+23. Exclusiones de MFA en `dbo.excepcion` con `afecta=mfa` (§9.2), no en un CSV como el script de referencia.
+24. Histórico del avance de MFA por tenant, para la tendencia del dashboard.
+25. Conflicto a resolver: el script de referencia cuenta TAP como MFA; §3.2 dice que TAP no cuenta. Mantener la regla de §3.2 salvo decisión contraria.
 
 ### P3 — Mantenibilidad
 19. Puerto: `Makefile`/`tools` leen solo `PUERTO` del `.env`.

@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
 <title>AIOPS-Radar · Tablero de Riesgo TI</title>
-<link rel="stylesheet" href="/assets/app.9a7da21678.css">
+<link rel="stylesheet" href="/assets/app.bb9195164a.css">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -25,6 +26,7 @@
   <button role="tab" data-action="vista" data-vista="higiene" aria-selected="false">Higiene de AD</button>
   <!-- 1) En <nav>, después de "Higiene de AD": -->
   <button role="tab" data-action="vista" data-vista="mfa" aria-selected="false">MFA</button>
+  <button role="tab" data-action="vista" data-vista="parches" aria-selected="false">Parches</button>
 
 </nav>
 <main id="main">
@@ -95,14 +97,28 @@
 <section class="vista" id="vista-mfa" role="tabpanel">
   <div class="tarjeta" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
     <div><h3 style="margin:0 0 4px">Cumplimiento MFA por tenant</h3>
-      <div class="nota-vista" style="margin:0">Alcance: usuarios <b>habilitados</b> que <b>no son invitados</b>.
-        Cumple = tiene un método MFA fuerte registrado y permitido por la política (Entra ID «MFA capable»).</div></div>
+      <div class="nota-vista" style="margin:0">Alcance: usuarios <b>habilitados</b>, <b>no invitados</b>, activos en AD y dentro de la OU de su tenant.
+        Cumple = método MFA fuerte registrado y MFA por usuario activado (Enabled o Enforced).
+        Los usuarios solo en la nube quedan fuera del indicador y se listan aparte; Entra ID sin P1 no informa su último inicio de sesión,
+        así que la licencia y la fecha de creación son los indicios disponibles.</div></div>
     <div class="contador" id="mfa-fecha"></div>
   </div>
   <div id="mfa-contenido"></div>
 </section>
+
+<section class="vista" id="vista-parches" role="tabpanel">
+  <div class="tarjeta" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <div><h3 style="margin:0 0 4px">Postura de parches por tipo de equipo</h3>
+      <div class="nota-vista" style="margin:0">Alcance: equipos <b>vigentes en Active Directory</b> con indicador (laptops, desktops, servidores).
+        Al día = último pendiente que cuenta con menos de 30 días (endpoints) o 50 días (servidores).</div></div>
+    <div class="contador" id="parches-fecha"></div>
+  </div>
+  <div class="tarjeta parches-tendencia"><h3>Tendencia del porcentaje al día</h3><div id="parches-tend"><div class="skeleton" style="height:160px"></div></div></div>
+  <div id="parches-contenido"></div>
+  <footer class="pie-vista">Fuente: vw_parches_kpi y vw_parches_detalle (Patch Manager Plus) · Denominador: equipos vigentes en AD con indicador.</footer>
+</section>
 </main>
 <footer>AIOPS-Radar · Tablero de Riesgo TI · Fuente: <span class="mono">AIOPS.dbo.vw_compliance_*</span> · Denominador: equipos vigentes en Active Directory · Un equipo cumple cuando tiene EPDR y agente de parches instalados y comunicando en los últimos 30 días.</footer>
-<script src="/assets/app.afaa586ad3.js" defer></script>
+<script src="/assets/app.e197e62282.js" defer></script>
 </body>
 </html>

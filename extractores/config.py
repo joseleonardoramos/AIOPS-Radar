@@ -39,6 +39,7 @@ class ConfigADManager:
     authtoken: str          # header Authorization, sin prefijo Bearer
     dominios: str           # OBLIGATORIO: "elcatador.local,bona.com.do"
     verificar_ssl: bool
+    dominios_usuarios: str = ""   # ADM_DOMINIOS_USUARIOS: dominios para usuarios (MFA); no cambia el alcance de equipos
 
 
 @dataclass
@@ -93,13 +94,73 @@ class ConfigUmbrales:
 
 
 
+@dataclass
+class ConfigParches:
+    """Postura de parches (PARCHES_ESPECIFICACION §4). Reusa PMP_BASE_URL y PMP_VERIFICAR_SSL de Patch Manager."""
+    base_url: str
+    token: str              # PMP_PATCH_AUTHTOKEN: API Key de solo lectura, modulo de parches (no la de SoM)
+    verificar_ssl: bool
+    page_limit: int
+    so_legacy: list         # textos de SO legacy; coincidencia por subcadena
+    equipos_legacy: list    # lista provisional de hostnames legacy
+    gravedades: list
+    incluir_net: bool
+    escaneo_dias_max: int
+    retencion_dias: int = 90            # pendientes de snapshots mas viejos se borran; parches_equipo no
+    max_desconocido_pct: float = 20.0   # guardia: % DESCONOCIDO maximo si el dia anterior no lo superaba
+
+
+def _quitar_comillas(valor: str) -> str:
+    """Mismo criterio que _env: Docker conserva las comillas del .env."""
+    valor = valor.strip()
+    if len(valor) >= 2 and valor[0] == valor[-1] and valor[0] in ("'", '"'):
+        valor = valor[1:-1]
+    return valor.strip()
+
+
+def _lista_env(env, nombre: str, defecto: str = "") -> list:
+    return [x.strip() for x in _quitar_comillas(env.get(nombre, defecto)).split(",") if x.strip()]
+
+
+def parches_desde_entorno(env=None) -> ConfigParches:
+    e = os.environ if env is None else env
+
+    def texto(nombre, defecto=""):
+        return _quitar_comillas(e.get(nombre, defecto))
+
+    def booleano(nombre, defecto):
+        return texto(nombre, defecto).lower() in ("true", "1", "yes", "si")
+
+    def entero(nombre, defecto):
+        try:
+            return int(texto(nombre, str(defecto)))
+        except ValueError:
+            return defecto
+
+    return ConfigParches(
+        base_url=texto("PMP_BASE_URL"),
+        token=texto("PMP_PATCH_AUTHTOKEN"),
+        verificar_ssl=booleano("PMP_VERIFICAR_SSL", "false"),
+        page_limit=entero("PARCHES_PAGE_LIMIT", 300),
+        so_legacy=_lista_env(e, "PARCHES_SO_LEGACY"),
+        equipos_legacy=_lista_env(e, "PARCHES_EQUIPOS_LEGACY"),
+        gravedades=_lista_env(e, "PARCHES_GRAVEDADES", "Critical,Important,Unrated"),
+        incluir_net=booleano("PARCHES_INCLUIR_NET", "false"),
+        escaneo_dias_max=entero("PARCHES_ESCANEO_DIAS_MAX", 7),
+        retencion_dias=entero("PARCHES_RETENCION_DIAS", 90),
+        max_desconocido_pct=float(entero("PARCHES_MAX_DESCONOCIDO_PCT", 20)),
+    )
+
+
 def cargar():
     return {
+        "parches": parches_desde_entorno(),
         "admanager": ConfigADManager(
             base_url=_env("ADM_BASE_URL"),
             authtoken=_env("ADM_AUTHTOKEN"),
             dominios=_env("ADM_DOMINIOS"),
             verificar_ssl=_bool("ADM_VERIFICAR_SSL"),
+            dominios_usuarios=_env("ADM_DOMINIOS_USUARIOS", False, ""),
         ),
         "patchmanager": ConfigPatchManager(
             base_url=_env("PMP_BASE_URL"),

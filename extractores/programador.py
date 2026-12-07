@@ -20,12 +20,14 @@ Variables de entorno
     PROGRAMADOR_MFA_HORA        hora(s) HH:MM en que tambien corre MFA   (la primera de PROGRAMADOR_HORA)
                                 "todas" = despues de cada corrida
     PROGRAMADOR_MFA_TIMEOUT_MIN la carga MFA se corta a los N min        (30)
+    PROGRAMADOR_PARCHES         auto | true | false                      (auto = si PMP_PATCH_AUTHTOKEN esta definido)
+    PROGRAMADOR_PARCHES_TIMEOUT_MIN la carga de parches se corta a los N min (30)
     SALIDA                      carpeta de CSV / estado                  (./salida)
     TZ                          zona horaria                             (America/Santo_Domingo)
 
-MFA corre DESPUES de la conciliacion, haya salido bien o mal, y nunca cambia su resultado:
-un fallo de MFA no reintenta la conciliacion ni la marca como fallida. Su estado queda en
-salida/ultima_corrida_mfa.json (lo escribe mfa_main.py).
+Parches y MFA corren DESPUES de la conciliacion, haya salido bien o mal, y nunca cambian su resultado:
+un fallo de parches o MFA no reintenta la conciliacion ni la marca como fallida. Sus estados quedan en
+salida/ultima_corrida_parches.json y salida/ultima_corrida_mfa.json.
 Una corrida fallida de conciliacion deja el motivo en salida/ultima_corrida.json (lo muestra el dashboard).
 El archivo salida/.programador_latido se actualiza cada minuto, tambien mientras corre un proceso: sirve de healthcheck.
 """
@@ -51,6 +53,9 @@ log = logging.getLogger("programador")
 LATIDO = ".programador_latido"
 MFA_CODIGOS = {0: "todos los tenants cargados", 2: "carga parcial (algun tenant fallo o fue abortado)",
                3: "ningun tenant cargado"}
+PARCHES_CODIGOS = {1: "fallo la extraccion de Patch Manager", 3: "guardia: no se publico",
+                   4: "fallo la carga (la base quedo como estaba)",
+                   5: "no hay snapshot de compliance del dia (la conciliacion no cargo)"}
 
 
 @dataclass
@@ -68,6 +73,8 @@ class ConfigProgramador:
     argumentos: list = field(default_factory=list)
     mfa: bool = False
     mfa_timeout_min: int = 30
+    parches: bool = False
+    parches_timeout_min: int = 30
 
     @classmethod
     def desde_entorno(cls, env=None):
@@ -85,7 +92,12 @@ class ConfigProgramador:
             mfa = False
         else:                                                    # auto: solo si MFA esta configurado
             mfa = bool(str(e.get("MFA_TENANTS", "")).strip())
+        modo_parches = str(e.get("PROGRAMADOR_PARCHES", "auto")).strip().lower()
+        parches = modo_parches in ("1", "true", "yes", "si") or (
+            modo_parches == "auto" and bool(str(e.get("PMP_PATCH_AUTHTOKEN", "")).strip()))
         cfg = cls(
+            parches=parches,
+            parches_timeout_min=entero("PROGRAMADOR_PARCHES_TIMEOUT_MIN", 30),
             hora=(e.get("PROGRAMADOR_HORA") or "02:00").strip(),
             dias=tuple(int(x) for x in (e.get("PROGRAMADOR_DIAS") or "1,2,3,4,5,6,7").split(",") if x.strip()),
             reintentos=entero("PROGRAMADOR_REINTENTOS", 2),
@@ -206,6 +218,13 @@ def ejecutar_mfa(cfg):
     return _correr_proceso(orden, cfg, cfg.mfa_timeout_min, env)
 
 
+def ejecutar_parches(cfg):
+    """parches_main.py escribe ultima_corrida_parches.json en la MISMA carpeta de salida que la conciliacion."""
+    orden = [sys.executable, os.path.join(AQUI, "parches_main.py")]
+    env = {**os.environ, "PARCHES_SALIDA": os.path.abspath(cfg.salida)}
+    return _correr_proceso(orden, cfg, cfg.parches_timeout_min, env)
+
+
 def _registrar_fallo_si_falta(cfg, inicio, codigo, cola):
     """Si main.py murio antes de escribir su estado (config rota, excepcion), lo deja el programador."""
     previo = leer_estado(cfg.salida)
@@ -269,9 +288,29 @@ def ciclo_mfa(cfg, ejecutar_mfa_fn=None):
     return codigo
 
 
-def ciclo(cfg, ejecutar=None, dormir=None, reloj=None, ejecutar_mfa_fn=None, con_mfa=True):
-    """Conciliacion (con reintentos) y despues MFA si esta activo y toca. Devuelve el codigo de la CONCILIACION."""
+def ciclo_parches(cfg, ejecutar_parches_fn=None):
+    """Una corrida de parches tras la conciliacion. Nunca lanza excepciones hacia afuera. Devuelve el codigo de parches_main.py."""
+    ejecutar_parches_fn = ejecutar_parches_fn or ejecutar_parches
+    log.info("Carga de parches iniciada")
+    try:
+        codigo, cola = ejecutar_parches_fn(cfg)
+    except Exception as error:                                  # noqa: BLE001
+        codigo, cola = 1, [f"{type(error).__name__}: {error}"]
+    if codigo == 0:
+        log.info("Carga de parches terminada")
+    else:
+        detalle = PARCHES_CODIGOS.get(codigo) or ocultar_secretos(" | ".join(cola[-3:]))[:300]
+        log.error("Carga de parches con problemas (codigo %s): %s. Ver %s/ultima_corrida_parches.json",
+                  codigo, detalle, cfg.salida)
+    return codigo
+
+
+def ciclo(cfg, ejecutar=None, dormir=None, reloj=None, ejecutar_mfa_fn=None, con_mfa=True, ejecutar_parches_fn=None):
+    """Conciliacion (con reintentos), luego parches y MFA si estan activos. Devuelve el codigo de la CONCILIACION:
+    ni parches ni MFA lo cambian."""
     codigo = ciclo_conciliacion(cfg, ejecutar, dormir, reloj)
+    if cfg.parches:
+        ciclo_parches(cfg, ejecutar_parches_fn)
     if cfg.mfa and con_mfa:
         ciclo_mfa(cfg, ejecutar_mfa_fn)
     return codigo

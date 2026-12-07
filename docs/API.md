@@ -32,5 +32,12 @@ Todos los endpoints son **GET** y de solo lectura. Los que llevan `fecha` acepta
 | `/api/mfa/resumen` | Cumplimiento MFA por tenant (habilitados, sin invitados) | `fecha` |
 | `/api/mfa/usuarios` | Usuarios detras de cada numero (drill-down) | `tenant`*, `filtro`, `valor`, `fecha` |
 | `/api/mfa/tendencia` | Serie diaria del % de cumplimiento de un tenant | `tenant`*, `dias` |
+| `/api/parches/fechas` | Fechas con snapshot de parches | — |
+| `/api/parches/resumen` | KPI de parches por tipo de equipo, en la variante pedida | `fecha`, `net` |
+| `/api/parches/equipos` | Equipos con su estado de parches (drill-down) | `fecha`, `net`, `estado`, `tipo` |
+| `/api/parches/equipo/{host}` | Pendientes y trayectoria de atraso de un equipo | `host`*, `fecha`, `net` |
+| `/api/parches/por-kb` | KB pendientes que mas equipos afectan | `fecha` |
+| `/api/parches/legacy` | Sistemas legacy: riesgo aceptado, fuera del indicador | `fecha` |
+| `/api/parches/tendencia` | Serie diaria del % de parcheo por tipo de equipo | `desde`, `net` |
 
 `*` = obligatorio.

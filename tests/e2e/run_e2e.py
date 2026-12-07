@@ -9,6 +9,7 @@ Prueba de punta a punta CON NAVEGADOR: de las APIs falsas hasta lo que se ve en 
 """
 import datetime as dt
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -21,7 +22,8 @@ sys.path.insert(0, str(RAIZ))
 sys.path.insert(0, str(RAIZ / "tests"))
 
 from fakes.fuentes import Fuentes  # noqa: E402
-from helpers import correr_pipeline, crear_bd, mundo  # noqa: E402
+from helpers import correr_pipeline, crear_bd, hoy_local, mundo  # noqa: E402
+from app.demo import parches  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 PORT = int(os.environ.get("E2E_PORT", "8791"))
@@ -42,7 +44,10 @@ def main():
     print("PIPELINE (corrida real contra las APIs falsas)")
     codigo, out, err = correr_pipeline(fuentes.env(), salida, "--modo", "completo", db=db)
     check("el pipeline termina con codigo 0 y carga 355 equipos", codigo == 0 and '"filas": 355' in out, err[-200:] if codigo else "")
-    env = {**os.environ, "PYTHONPATH": f"{RAIZ}:{RAIZ / 'tests' / 'shims'}", "FAKE_PYODBC_DB": str(db), "MODO_DEMO": "false", "SQL_CLAVE": "x", "STATIC_DIR": str(RAIZ / "static"),
+    con = sqlite3.connect(db)                  # parches: el mismo mundo que la demo, sobre el inventario que acaba de cargar el pipeline
+    parches.build(con, hoy_local(), dias=parches.DIAS_PARCHES)
+    con.close()
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(RAIZ), str(RAIZ / "tests" / "shims")]),"FAKE_PYODBC_DB": str(db), "MODO_DEMO": "false", "SQL_CLAVE": "x", "STATIC_DIR": str(RAIZ / "static"),
            "LOG_LEVEL": "WARNING", "PIPELINE_SALIDA": str(salida), "VERSION_TTL": "0", "TZ": "America/Santo_Domingo"}
     srv = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app_factory", "--factory", "--port", str(PORT), "--log-level", "warning"], cwd=str(RAIZ), env=env)
     try:
@@ -88,6 +93,22 @@ def main():
             pg.click("nav [data-vista=higiene]")
             pg.wait_for_selector("#grid-higiene .vt-row")
             check("higiene: 9 objetos", pg.inner_text("#grid-higiene .contador").startswith("9 de 9"))
+
+            print("CASO 27 (pestana Parches)")
+            pg.click("nav [data-vista=parches]")
+            pg.wait_for_selector("#parches-contenido section.tarjeta .kpi")
+            pg.wait_for_selector("#parches-tend svg", timeout=8000)
+            check("parches: una tarjeta por tipo con indicador y meta", pg.locator("#parches-contenido section.tarjeta").count() == 3 and
+                  "Meta 95%" in pg.inner_text("#parches-contenido"), pg.inner_text("#parches-contenido")[:120])
+            check("parches: legacy = 1", pg.inner_text("#parches-contenido [data-action=parches-legacy]").strip() == "1")
+            pg.click("#parches-contenido section.tarjeta button.kpi[data-action=parches-drill]")
+            pg.wait_for_selector(".modal .vt-row")
+            check("parches: drill abre equipos con indicador", pg.locator(".modal .vt-row").count() > 0)
+            pg.keyboard.press("Escape")
+            pg.click("#parches-contenido [data-action=parches-legacy]")
+            pg.wait_for_selector(".modal .vt-row")
+            check("parches: lista legacy con 1 equipo", pg.locator(".modal .vt-row").count() == 1)
+            pg.keyboard.press("Escape")
 
             print("FALLO DEL PIPELINE (EPDR caido) -> la base NO cambia y la pantalla lo dice")
             fuentes.fallos["epdr"] = [503] * 40
