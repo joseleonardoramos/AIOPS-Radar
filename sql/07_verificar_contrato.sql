@@ -183,7 +183,8 @@ INSERT INTO @esperadas (vista, columna) VALUES
     ('vw_excepcion', 'revocado_por'),
     ('vw_excepcion', 'revocado_en'),
     ('vw_excepcion', 'hasta_efectiva'),
-    ('vw_excepcion', 'estado');
+    ('vw_excepcion', 'estado'),
+    ('vw_excepcion', 'ultimo_cambio');
 
 DECLARE @res TABLE (vista sysname, estado varchar(16), detalle nvarchar(400));
 DECLARE @vista sysname, @estado varchar(16), @detalle nvarchar(400), @sql nvarchar(400);

@@ -28,7 +28,7 @@
      SET XACT_ABORT ON;
      BEGIN TRAN;
      DECLARE @rev TABLE (id INT);
-     UPDATE dbo.excepcion SET revocado_por = N'...', revocado_en = SYSUTCDATETIME()
+     UPDATE dbo.excepcion SET revocado_por = N'...', revocado_en = SYSUTCDATETIME(), modificado_en = SYSUTCDATETIME()
      OUTPUT INSERTED.id INTO @rev
      WHERE id = <id> AND revocado_en IS NULL;
      INSERT INTO dbo.excepcion_evento (excepcion_id, accion, despues, actor)
@@ -72,6 +72,10 @@ CREATE TABLE dbo.excepcion (
     CONSTRAINT CK_excepcion_revocada CHECK ((revocado_en IS NULL AND revocado_por IS NULL) OR (revocado_en IS NOT NULL AND revocado_por IS NOT NULL))
 );
 GO
+/* modificado_en (UTC): lo fija cada extension o revocacion; vw_excepcion.ultimo_cambio alimenta la version de datos del dashboard */
+IF COL_LENGTH('dbo.excepcion', 'modificado_en') IS NULL
+    ALTER TABLE dbo.excepcion ADD modificado_en DATETIME2(0) NULL;
+GO
 /* Un objeto no puede tener dos excepciones activas para el mismo indicador (tenant NULL cuenta como igual en un indice unico) */
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_excepcion_activa')
     CREATE UNIQUE INDEX UX_excepcion_activa ON dbo.excepcion (tipo_objeto, clave, tenant, afecta)
@@ -106,7 +110,8 @@ SELECT  e.id, e.tipo_objeto, e.clave, e.tenant, e.afecta, e.clasificacion, e.mot
         CASE WHEN e.revocado_en IS NOT NULL                       THEN 'REVOCADA'
              WHEN e.vigente_hasta < h.hoy                         THEN 'VENCIDA'
              WHEN e.vigente_hasta <= DATEADD(DAY, 14, h.hoy)      THEN 'POR_VENCER'
-             ELSE                                                      'VIGENTE' END AS estado
+             ELSE                                                      'VIGENTE' END AS estado,
+        COALESCE(e.modificado_en, e.revocado_en, e.creado_en) AS ultimo_cambio
 FROM    dbo.excepcion e
 CROSS APPLY (SELECT CAST(DATEADD(HOUR, -4, SYSUTCDATETIME()) AS DATE) AS hoy) h
 CROSS APPLY (SELECT CASE WHEN e.revocado_en IS NULL THEN e.vigente_hasta

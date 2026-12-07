@@ -32,7 +32,7 @@ PARCHES_LEGACY_COLS = ("snapshot_date", "host", "tipo_equipo", "sistema_operativ
                        "fecha_pendiente_mas_antiguo")
 PARCHES_POR_KB_COLS = ("snapshot_date", "kb", "titulo", "gravedad", "equipos_afectados", "publicado")
 EXCEPCION_COLS = ("id", "tipo_objeto", "clave", "tenant", "afecta", "clasificacion", "motivo", "vigente_desde", "vigente_hasta",
-                  "permanente", "creado_por", "creado_en", "revocado_por", "revocado_en", "hasta_efectiva", "estado")
+                  "permanente", "creado_por", "creado_en", "revocado_por", "revocado_en", "hasta_efectiva", "estado", "ultimo_cambio")
 
 # Lo que lee app/excepciones_routes.py de las vistas de cada indicador (fase E0)
 EXCEPCION_DET_COLS = ("excepcion_id", "excepcion_clasificacion")
