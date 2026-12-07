@@ -103,7 +103,7 @@ Fuera del denominador: deshabilitados, sin logon prolongado, objetos excluidos y
 
 Verificado en el código: tenants en `MFA_TENANTS` (El Catador y Bona) con bloques `MFA_<CLAVE>_*`;
 `MFA_FUENTE=metodos` (predeterminado, sin P1/P2) o `informe` (P1/P2); permisos de aplicación
-`User.Read.All` y `UserAuthenticationMethod.Read.All` (+ `RoleManagement.Read.Directory` opcional);
+`User.Read.All`, `UserAuthenticationMethod.Read.All`, `Policy.Read.All` y `MailboxSettings.Read` (+ `RoleManagement.Read.Directory` opcional);
 alcance usuarios habilitados no invitados; cumple = un método fuerte (`MFA_METODOS_VALIDOS`), correo y
 TAP no cuentan; una transacción por tenant, salida 0/2/3; guardia propia
 (`MFA_MAX_SIN_REGISTRO_PCT`, `UMBRAL_CAIDA_PCT`); corre tras la conciliación en la primera hora del
@@ -298,6 +298,7 @@ Administrador sin MFA = riesgo crítico siempre visible.
 2. Un usuario cumple cuando tiene MFA **Enabled** en el tenant **y** completó el registro: **Registrado** (método fuerte inscrito) o **Aplicación registrada** (Microsoft Authenticator push). Un usuario Enabled sin registro no cumple. Antes el código solo exigía un método de `MFA_METODOS_VALIDOS` (`isMfaCapable`); ahora exige además el estado Enabled. Decidido (2026-12-04): cuenta **cualquier método fuerte** registrado, como hoy (`MFA_METODOS_VALIDOS`). Confirmado en Graph (2026-12-04): el estado Enabled es `perUserMfaState` (`disabled`/`enabled`/`enforced`); "Enabled" cuenta `enabled` y `enforced` (ver §10 pendiente 20).
 3. Los usuarios **solo en la nube** (sin cuenta sincronizada desde AD local) van en una sección aparte para revisión, sin mezclarse con el indicador.
 4. **Cruce con Entra (confirmado 2026-12-04):** primero por correo (`EMAIL_ADDRESS` de ADManager contra `mail` de Entra); si no hay coincidencia, por UPN (`LOGON_NAME` contra `userPrincipalName`). Se cruza contra todos los usuarios de los dominios y el filtro de OU se aplica después.
+5. **Buzones no personales (aprobado 2026-12-07):** Exchange crea los buzones compartidos, salas, equipos y calendarios de reservas como objetos usuario. Los de `userPurpose` `shared`, `room`, `equipment` y `others` (`GET /users/{id}/mailboxSettings`, por `$batch`, columna `tipo_buzon`) salen del indicador y de la sección "solo nube" y se listan aparte ("Buzones no personales", filtro `buzones_no_personales`): con inicio de sesión habilitado son un riesgo y la acción es bloquearlo en Entra. `user`, `linked` y `sin_buzon` (404, cuenta sin Exchange) siguen contando. Requiere el permiso de aplicación `MailboxSettings.Read` en cada tenant; si falta, la guardia no publica. Sonda 2026-12-07 en El Catador (531 habilitados no invitados): 35 `shared` (19 sincronizados, casi todos con nombre de persona: buzones de ex empleados con la cuenta de AD habilitada), 11 `room`, 14 `others` (reservas), 94 sin buzón, 377 `user`. Bona dio 403: falta conceder el permiso. Los grupos de Teams y las listas de distribución no entran: `/users` no devuelve grupos.
 
 ### 9.4 Hacia el tablero de riesgo
 Primero hechos explicables (qué falta, desde cuándo, de quién es, qué se hace); después registro de

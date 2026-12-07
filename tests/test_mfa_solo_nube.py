@@ -64,7 +64,7 @@ def detalle(upn, **kw):
             "tipo_usuario": "Member", "habilitado": 1, "sincronizado_ad": 0, "es_admin": 0, "mfa_registrado": 0,
             "mfa_capaz": 0, "sin_contrasena": 0, "metodo_predeterminado": None, "metodos": None,
             "sin_datos_registro": 0, "en_alcance": 0, "cumple": 0, "motivo": "x", "alcance_ad": "solo_nube",
-            "con_licencia": 0, "creado_en": None, "mfa_ok": 0}
+            "con_licencia": 0, "creado_en": None, "mfa_ok": 0, "tipo_buzon": None, "buzon_no_personal": 0}
     return {**base, **kw}
 
 

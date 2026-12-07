@@ -18,17 +18,18 @@ META = float(os.environ.get("META_MFA", "100"))
 KPI_COLS = ("snapshot_date, tenant, tenant_nombre, total_usuarios, invitados, deshabilitados, en_alcance, cumplen, sin_mfa, "
             "registrados, admins, admins_sin_mfa, sin_contrasena, solo_nube, solo_nube_con_licencia, "
             "solo_nube_con_mfa, solo_nube_sin_mfa, solo_nube_mfa_pct, sin_mfa_sin_metodo, sin_mfa_sin_registrar, "
-            "sin_mfa_estado_off, solo_nube_sin_metodo, solo_nube_sin_registrar, solo_nube_estado_off, compliance_pct")
+            "sin_mfa_estado_off, solo_nube_sin_metodo, solo_nube_sin_registrar, solo_nube_estado_off, buzones_no_personales, "
+            "compliance_pct")
 DET_COLS = ("tenant, tenant_nombre, upn, nombre, tipo_usuario, habilitado, sincronizado_ad, es_admin, mfa_registrado, "
             "mfa_capaz, sin_contrasena, metodo_predeterminado, metodos, sin_datos_registro, en_alcance, cumple, motivo, "
-            "alcance_ad, con_licencia, creado_en, mfa_ok, cargo, departamento, causa_sin_mfa")
+            "alcance_ad, con_licencia, creado_en, mfa_ok, cargo, departamento, causa_sin_mfa, tipo_buzon, buzon_no_personal")
 INT_K = ("total_usuarios", "invitados", "deshabilitados", "en_alcance", "cumplen", "sin_mfa", "registrados", "admins",
          "admins_sin_mfa", "sin_contrasena", "solo_nube", "solo_nube_con_licencia", "solo_nube_con_mfa", "solo_nube_sin_mfa",
          "sin_mfa_sin_metodo", "sin_mfa_sin_registrar", "sin_mfa_estado_off",
-         "solo_nube_sin_metodo", "solo_nube_sin_registrar", "solo_nube_estado_off")
+         "solo_nube_sin_metodo", "solo_nube_sin_registrar", "solo_nube_estado_off", "buzones_no_personales")
 CAUSAS = ("sin_metodo", "sin_registrar", "estado_off")
 BOOL_K = ("habilitado", "sincronizado_ad", "es_admin", "mfa_registrado", "mfa_capaz", "sin_contrasena", "sin_datos_registro",
-          "en_alcance", "cumple", "con_licencia", "mfa_ok")
+          "en_alcance", "cumple", "con_licencia", "mfa_ok", "buzon_no_personal")
 
 
 def _db(request: Request):
@@ -92,7 +93,8 @@ def resumen(request: Request, fecha: Optional[dt.date] = None):
 
 
 FILTROS = Literal["sin_mfa", "cumplen", "alcance", "admins_sin_mfa", "registrado_sin_fuerte", "sin_datos",
-                  "invitados", "deshabilitados", "solo_nube", "solo_nube_sin_mfa", "metodo", "sin_mfa_causa", "solo_nube_causa"]
+                  "invitados", "deshabilitados", "solo_nube", "solo_nube_sin_mfa", "metodo", "sin_mfa_causa", "solo_nube_causa",
+                  "buzones_no_personales"]
 
 
 @router.get("/usuarios", summary="Usuarios detras de cada numero (drill-down)")
@@ -106,6 +108,9 @@ def usuarios(request: Request, tenant: str = Query(..., max_length=40), filtro: 
     for r in rows:
         for k in BOOL_K:
             r[k] = bool(r[k])
+    def nube(r):                       # persona activa solo en la nube; mismo criterio que vw_mfa_detalle.solo_nube_revisar
+        return r["habilitado"] and r["tipo_usuario"] != "Guest" and r["alcance_ad"] == "solo_nube" and not r["buzon_no_personal"]
+
     pred = {
         "sin_mfa": lambda r: r["en_alcance"] and not r["cumple"],
         "cumplen": lambda r: r["cumple"],
@@ -115,13 +120,12 @@ def usuarios(request: Request, tenant: str = Query(..., max_length=40), filtro: 
         "sin_datos": lambda r: r["en_alcance"] and r["sin_datos_registro"],
         "invitados": lambda r: r["tipo_usuario"] == "Guest",
         "deshabilitados": lambda r: r["tipo_usuario"] != "Guest" and not r["habilitado"],
-        "solo_nube": lambda r: r["habilitado"] and r["tipo_usuario"] != "Guest" and r["alcance_ad"] == "solo_nube",
-        "solo_nube_sin_mfa": lambda r: r["habilitado"] and r["tipo_usuario"] != "Guest" and r["alcance_ad"] == "solo_nube"
-        and not r["mfa_ok"],
+        "solo_nube": nube,
+        "solo_nube_sin_mfa": lambda r: nube(r) and not r["mfa_ok"],
         "metodo": lambda r: r["en_alcance"] and valor in (r["metodos"] or "").split(","),
         "sin_mfa_causa": lambda r: r["en_alcance"] and r["causa_sin_mfa"] == valor,
-        "solo_nube_causa": lambda r: r["habilitado"] and r["tipo_usuario"] != "Guest" and r["alcance_ad"] == "solo_nube"
-        and r["causa_sin_mfa"] == valor,
+        "solo_nube_causa": lambda r: nube(r) and r["causa_sin_mfa"] == valor,
+        "buzones_no_personales": lambda r: r["habilitado"] and r["tipo_usuario"] != "Guest" and r["buzon_no_personal"],
     }[filtro]
     if filtro == "metodo" and not valor:
         raise HTTPException(422, "El filtro 'metodo' requiere 'valor'")

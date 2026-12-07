@@ -30,6 +30,9 @@ log = logging.getLogger("mfa")
 
 # perUserMfaState que cuenta como MFA activado en el tenant (CLAUDE §9.3.1 punto 2); disabled y desconocido no cuentan
 MFA_ACTIVO = ("enabled", "enforced")
+# userPurpose de Exchange que no es una persona (CLAUDE §9.3.1 punto 5): fuera del indicador y de "solo nube", se listan aparte.
+# 'linked' (buzon vinculado de otro bosque) si es una persona; 'sin_buzon' tambien (cuenta sin licencia de Exchange).
+NO_PERSONALES = ("shared", "room", "equipment", "others")
 
 
 def _env(nombre: str, obligatorio: bool = True, defecto: str = "") -> str:
@@ -56,7 +59,8 @@ def aplicar_alcance(filas: list[dict], ad_users: list[dict]) -> dict:
     """Marca alcance_ad en cada fila y recalcula el indicador: solo cuenta lo que queda en_alcance (CLAUDE §9.3.1)."""
     for f, c in zip(filas, cu.cruzar(filas, ad_users)):
         f["alcance_ad"] = c["categoria"]
-    activos = [f for f in filas if f["habilitado"] and f["tipo_usuario"] == "Member"]   # invitados y apagadas no se revisan
+    miembros = [f for f in filas if f["habilitado"] and f["tipo_usuario"] == "Member"]  # invitados y apagadas no se revisan
+    activos = [f for f in miembros if f["tipo_buzon"] not in NO_PERSONALES]
     en = [f for f in activos if f["alcance_ad"] == "en_alcance"]
 
     def cuenta(categoria: str) -> int:
@@ -67,7 +71,9 @@ def aplicar_alcance(filas: list[dict], ad_users: list[dict]) -> dict:
             "sin_datos_registro": sum(1 for f in en if f["sin_datos_registro"]),
             "sin_estado": sum(1 for f in en if f["estado_mfa"] == "desconocido"),
             "solo_nube": cuenta("solo_nube"), "fuera_de_ou": cuenta("ad_fuera_de_ou"),
-            "deshabilitados_ad": cuenta("ad_deshabilitado")}
+            "deshabilitados_ad": cuenta("ad_deshabilitado"),
+            "buzones_no_personales": len(miembros) - len(activos),
+            "sin_tipo_buzon": sum(1 for f in en if f["tipo_buzon"] == "desconocido")}
 
 
 def tenants_configurados() -> list[dict]:
@@ -94,6 +100,10 @@ def guardia(m: dict, previo: int | None, umbral_pct: float, max_sin_registro_pct
     if pct_estado > max_sin_registro_pct:
         return (f"{pct_estado:.0f}% de los usuarios en alcance sin estado MFA por usuario "
                 f"(falta el permiso Policy.Read.All o Graph no respondio; limite {max_sin_registro_pct:.0f}%)")
+    pct_buzon = 100.0 * m.get("sin_tipo_buzon", 0) / m["en_alcance"]
+    if pct_buzon > max_sin_registro_pct:
+        return (f"{pct_buzon:.0f}% de los usuarios en alcance sin tipo de buzon "
+                f"(falta el permiso MailboxSettings.Read o Graph no respondio; limite {max_sin_registro_pct:.0f}%)")
     if previo and m["en_alcance"] < previo * (1 - umbral_pct / 100):
         return f"Usuarios en alcance cayeron de {previo} a {m['en_alcance']} (mas de {umbral_pct:.0f}%)"
     return None

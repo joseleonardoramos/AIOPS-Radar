@@ -10,6 +10,7 @@ Permisos de APLICACION (no Delegated) + consentimiento de administrador, en cada
   UserAuthenticationMethod.Read.All   (metodos de cada usuario)
   RoleManagement.Read.Directory       (OPCIONAL: marcar administradores; sin el, nadie sale como admin)
   Policy.Read.All                     (estado MFA por usuario, perUserMfaState; sin el la guardia de mfa_main no publica)
+  MailboxSettings.Read                (tipo de buzon, userPurpose; sin el la guardia de mfa_main no publica)
 """
 from __future__ import annotations
 
@@ -132,6 +133,21 @@ def estados_mfa(g, usuarios: list[dict]) -> dict[str, str]:
         log.warning("No se pudo leer el estado MFA por usuario: %s", e)
         return {}
     return estados
+
+
+def tipos_buzon(g, usuarios: list[dict]) -> dict[str, str] | None:
+    """userPurpose de /mailboxSettings (user | shared | room | equipment | others | linked) por usuario, o 'sin_buzon'.
+    Exige el permiso de APLICACION MailboxSettings.Read. Sin el devuelve None y avisa: la guardia de mfa_main lo detecta."""
+    ids, tipos = _ids_en_alcance(usuarios), {}
+    try:
+        for i in range(0, len(ids), 20):
+            leidos = _batch(g, ids[i:i + 20], "mailboxSettings", "v1.0", None, "MailboxSettings.Read")
+            for uid, cuerpo in leidos.items():
+                tipos[uid] = str((cuerpo or {}).get("userPurpose") or "sin_buzon").lower()   # 404: sin buzon de Exchange
+    except GraphError as e:
+        log.warning("No se pudo leer el tipo de buzon: %s", e)
+        return None
+    return tipos
 
 
 def registro_por_metodos(g, usuarios: list[dict]) -> list[dict]:

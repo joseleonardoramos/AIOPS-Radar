@@ -6,9 +6,9 @@ EC = "CN=Ana,OU=ElCatador,DC=elcatador,DC=local"
 SERVERS = "CN=Srv,OU=Servers,DC=elcatador,DC=local"
 
 
-def fila(upn, habilitado=True, tipo="Member", capaz=False, sin_datos=False, estado="enforced"):
+def fila(upn, habilitado=True, tipo="Member", capaz=False, sin_datos=False, estado="enforced", tipo_buzon="user"):
     return {"upn": upn, "correo": upn, "habilitado": habilitado, "tipo_usuario": tipo,
-            "mfa_capaz": capaz, "sin_datos_registro": sin_datos, "estado_mfa": estado}
+            "mfa_capaz": capaz, "sin_datos_registro": sin_datos, "estado_mfa": estado, "tipo_buzon": tipo_buzon}
 
 
 def ad(upn, dn, uac="66048"):
@@ -32,7 +32,8 @@ def test_aplicar_alcance_cuenta_solo_activos_en_ou_y_marca_cada_fila():
     ]
     m = mm.aplicar_alcance(filas, ad_users)
     assert m == {"en_alcance": 2, "cumplen": 1, "sin_datos_registro": 1, "sin_estado": 0,
-                 "solo_nube": 1, "fuera_de_ou": 1, "deshabilitados_ad": 1}
+                 "solo_nube": 1, "fuera_de_ou": 1, "deshabilitados_ad": 1,
+                 "buzones_no_personales": 0, "sin_tipo_buzon": 0}
     assert [f["alcance_ad"] for f in filas] == ["en_alcance", "en_alcance", "solo_nube",
                                                 "ad_fuera_de_ou", "ad_deshabilitado"]
 

@@ -53,21 +53,33 @@ GO
 IF COL_LENGTH('dbo.mfa_usuarios', 'departamento') IS NULL
     ALTER TABLE dbo.mfa_usuarios ADD departamento NVARCHAR(256) NULL;
 GO
+/* tipo_buzon: userPurpose de Exchange (user | shared | room | equipment | others | linked), 'sin_buzon' o 'desconocido'.
+   shared, room, equipment y others no son personas: salen del indicador y de "solo nube" (CLAUDE §9.3.1 punto 5). NULL = snapshot anterior. */
+IF COL_LENGTH('dbo.mfa_usuarios', 'tipo_buzon') IS NULL
+    ALTER TABLE dbo.mfa_usuarios ADD tipo_buzon VARCHAR(20) NULL;
+GO
 CREATE OR ALTER VIEW dbo.vw_mfa_detalle AS
 SELECT  snapshot_date, tenant, tenant_nombre, user_id, upn, nombre, tipo_usuario, habilitado, sincronizado_ad, es_admin,
         mfa_registrado, mfa_capaz, sin_contrasena, metodo_predeterminado, metodos, sin_datos_registro, registro_actualizado, cargado_en,
-        alcance_ad, estado_mfa, con_licencia, creado_en, cargo, departamento,
+        alcance_ad, estado_mfa, con_licencia, creado_en, cargo, departamento, tipo_buzon,
+        CAST(CASE WHEN tipo_buzon IN ('shared', 'room', 'equipment', 'others') THEN 1 ELSE 0 END AS BIT) AS buzon_no_personal,
+        /* solo_nube_revisar: persona activa solo en la nube (seccion aparte del indicador, sin buzones no personales) */
+        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND alcance_ad = 'solo_nube'
+                       AND (tipo_buzon IS NULL OR tipo_buzon NOT IN ('shared', 'room', 'equipment', 'others')) THEN 1 ELSE 0 END AS BIT) AS solo_nube_revisar,
         /* causa_sin_mfa: por que no cumple MFA (NULL si cumple): sin_metodo | sin_registrar (Enabled sin completar registro) | estado_off (metodo registrado, MFA por usuario desactivado o sin leer) */
         CASE WHEN mfa_capaz = 1 AND (estado_mfa IS NULL OR estado_mfa IN ('enabled', 'enforced')) THEN NULL
              WHEN mfa_capaz = 1                                 THEN 'estado_off'
              WHEN estado_mfa IN ('enabled', 'enforced')         THEN 'sin_registrar'
              ELSE                                                    'sin_metodo' END AS causa_sin_mfa,
-        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance') THEN 1 ELSE 0 END AS BIT) AS en_alcance,
+        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance')
+                       AND (tipo_buzon IS NULL OR tipo_buzon NOT IN ('shared', 'room', 'equipment', 'others')) THEN 1 ELSE 0 END AS BIT) AS en_alcance,
         CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance') AND mfa_capaz = 1
+                       AND (tipo_buzon IS NULL OR tipo_buzon NOT IN ('shared', 'room', 'equipment', 'others'))
                        AND (estado_mfa IS NULL OR estado_mfa IN ('enabled', 'enforced')) THEN 1 ELSE 0 END AS BIT) AS cumple,
         /* mfa_ok: mismo criterio de MFA que cumple, sin exigir estar en alcance (se usa para los usuarios solo en la nube) */
         CAST(CASE WHEN mfa_capaz = 1 AND (estado_mfa IS NULL OR estado_mfa IN ('enabled', 'enforced')) THEN 1 ELSE 0 END AS BIT) AS mfa_ok,
         CASE WHEN tipo_usuario = 'Guest'          THEN 'Excluido: invitado'
+             WHEN tipo_buzon IN ('shared', 'room', 'equipment', 'others') THEN 'Excluido: buzon no personal (compartido, sala, recurso o reservas)'
              WHEN alcance_ad = 'solo_nube'        THEN 'Excluido: solo en la nube (revisar)'
              WHEN alcance_ad IN ('ad_fuera_de_ou', 'ad_deshabilitado') THEN 'Excluido: fuera de la OU o deshabilitado en AD'
              WHEN habilitado = 0                  THEN 'Excluido: deshabilitado'
@@ -92,18 +104,19 @@ SELECT  snapshot_date, tenant, MAX(tenant_nombre) AS tenant_nombre,
         SUM(CASE WHEN en_alcance = 1 AND es_admin = 1 THEN 1 ELSE 0 END)                 AS admins,
         SUM(CASE WHEN en_alcance = 1 AND es_admin = 1 AND cumple = 0 THEN 1 ELSE 0 END)  AS admins_sin_mfa,
         SUM(CASE WHEN en_alcance = 1 AND sin_contrasena = 1 THEN 1 ELSE 0 END)           AS sin_contrasena,
-        SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND alcance_ad = 'solo_nube' THEN 1 ELSE 0 END)                  AS solo_nube,
-        SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND alcance_ad = 'solo_nube' AND con_licencia = 1 THEN 1 ELSE 0 END) AS solo_nube_con_licencia,
-        SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND alcance_ad = 'solo_nube' AND mfa_ok = 1 THEN 1 ELSE 0 END)   AS solo_nube_con_mfa,
-        SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND alcance_ad = 'solo_nube' AND mfa_ok = 0 THEN 1 ELSE 0 END)   AS solo_nube_sin_mfa,
-        CAST(ROUND(100.0 * SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND alcance_ad = 'solo_nube' AND mfa_ok = 1 THEN 1 ELSE 0 END)
-                   / NULLIF(SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND alcance_ad = 'solo_nube' THEN 1 ELSE 0 END), 0), 2) AS DECIMAL(5,2)) AS solo_nube_mfa_pct,
+        SUM(CASE WHEN solo_nube_revisar = 1 THEN 1 ELSE 0 END)                  AS solo_nube,
+        SUM(CASE WHEN solo_nube_revisar = 1 AND con_licencia = 1 THEN 1 ELSE 0 END) AS solo_nube_con_licencia,
+        SUM(CASE WHEN solo_nube_revisar = 1 AND mfa_ok = 1 THEN 1 ELSE 0 END)   AS solo_nube_con_mfa,
+        SUM(CASE WHEN solo_nube_revisar = 1 AND mfa_ok = 0 THEN 1 ELSE 0 END)   AS solo_nube_sin_mfa,
+        CAST(ROUND(100.0 * SUM(CASE WHEN solo_nube_revisar = 1 AND mfa_ok = 1 THEN 1 ELSE 0 END)
+                   / NULLIF(SUM(CASE WHEN solo_nube_revisar = 1 THEN 1 ELSE 0 END), 0), 2) AS DECIMAL(5,2)) AS solo_nube_mfa_pct,
         SUM(CASE WHEN en_alcance = 1 AND causa_sin_mfa = 'sin_metodo'    THEN 1 ELSE 0 END)   AS sin_mfa_sin_metodo,
         SUM(CASE WHEN en_alcance = 1 AND causa_sin_mfa = 'sin_registrar' THEN 1 ELSE 0 END)   AS sin_mfa_sin_registrar,
         SUM(CASE WHEN en_alcance = 1 AND causa_sin_mfa = 'estado_off'    THEN 1 ELSE 0 END)   AS sin_mfa_estado_off,
-        SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND alcance_ad = 'solo_nube' AND causa_sin_mfa = 'sin_metodo'    THEN 1 ELSE 0 END) AS solo_nube_sin_metodo,
-        SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND alcance_ad = 'solo_nube' AND causa_sin_mfa = 'sin_registrar' THEN 1 ELSE 0 END) AS solo_nube_sin_registrar,
-        SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND alcance_ad = 'solo_nube' AND causa_sin_mfa = 'estado_off'    THEN 1 ELSE 0 END) AS solo_nube_estado_off,
+        SUM(CASE WHEN solo_nube_revisar = 1 AND causa_sin_mfa = 'sin_metodo'    THEN 1 ELSE 0 END) AS solo_nube_sin_metodo,
+        SUM(CASE WHEN solo_nube_revisar = 1 AND causa_sin_mfa = 'sin_registrar' THEN 1 ELSE 0 END) AS solo_nube_sin_registrar,
+        SUM(CASE WHEN solo_nube_revisar = 1 AND causa_sin_mfa = 'estado_off'    THEN 1 ELSE 0 END) AS solo_nube_estado_off,
+        SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND buzon_no_personal = 1 THEN 1 ELSE 0 END)     AS buzones_no_personales,
         CAST(ROUND(100.0 * SUM(CAST(cumple AS INT)) / NULLIF(SUM(CAST(en_alcance AS INT)), 0), 2) AS DECIMAL(5,2)) AS compliance_pct,
         MAX(cargado_en)                                                                  AS cargado_en
 FROM    dbo.vw_mfa_detalle
