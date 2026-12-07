@@ -225,9 +225,15 @@ def test_registro_viejo_duplicado_en_patch_manager_no_genera_un_falso_agente_fal
 
 def test_lista_blanca_de_ou_descarta_lo_que_no_corresponde(fuentes, bd, tmp_path):
     f = fuentes()
+    sin_ad = "SELECT host FROM inventario_conciliado WHERE estado = 'NO_GOBERNADO' AND en_ad = 0 AND snapshot_date = ?"
+    assert correr(f, tmp_path, bd)[0] == 0
+    no_gobernados = {h for (h,) in sqlite3.connect(bd).execute(sin_ad, (HOY(),)).fetchall()}
     codigo, out, _ = correr(f, tmp_path, bd, env={"OU_INCLUIDAS": "Desktop Computers,Servers,Laptop Computers"})
     r = json.loads(out)
     assert codigo == 0
-    # 9 equipos en 'Computers' + NAS en 'Servers Unix' (OU hermana con el mismo prefijo: NO debe colarse) + 2 sin OU conocida
-    assert r["descartados_por_filtro"]["fuera_de_ou"] == 12 and r["total_equipos"] == 343
+    # 9 equipos en 'Computers' + NAS en 'Servers Unix' (OU hermana con el mismo prefijo: NO debe colarse).
+    # Los 2 con agente y sin AD ya no se descartan: son NO_GOBERNADO (CLAUDE.md §10 P0-1).
+    assert r["descartados_por_filtro"]["fuera_de_ou"] == 10 and r["total_equipos"] == 345
+    assert contar(bd, "SELECT COUNT(*) FROM inventario_conciliado WHERE estado = 'NO_GOBERNADO' AND en_ad = 0 AND snapshot_date = ?", HOY()) >= 2
+    assert {h for (h,) in sqlite3.connect(bd).execute(sin_ad, (HOY(),)).fetchall()} == no_gobernados    # la lista blanca no los toca
     assert contar(bd, "SELECT COUNT(*) FROM inventario_conciliado WHERE host = 'CATNASQNAP01' AND snapshot_date = ?", HOY()) == 0

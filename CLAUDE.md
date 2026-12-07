@@ -316,10 +316,11 @@ codificados sin validar.
 Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 
 ### P0 — Integridad y seguridad
-1. **Equipos sin AD y sin OU se descartan en silencio** (`conciliar.py`). Decisión: la lista blanca
-   de OU solo filtra objetos de AD; todo equipo con agente sin AD es `NO_GOBERNADO`, `en_alcance=0`,
-   crítico, visible en "Fuera de gobierno", sin afectar el KPI. Ajustar `test_pipeline_e2e.py`
-   (hoy fija el descarte) y considerar que `app/demo/mundo.py` usa `ou_incluidas=[]`.
+1. ~~Equipos sin AD y sin OU se descartan en silencio~~ **Hecho en código** (rama `fase-p0-1-no-gobernados`,
+   `docs/DECISIONES.md` P0-1): en `conciliar.py` las listas de OU solo filtran objetos de AD; todo equipo con
+   agente sin AD es `NO_GOBERNADO`, `en_ad=0`, crítico, fuera del KPI y visible en "Fuera de gobierno" (la vista,
+   la API y la tarjeta ya existían). Falta verlo con datos reales: tras la primera corrida sube `no_gobernados`
+   y baja `descartados_por_filtro.fuera_de_ou`; el compliance no cambia.
 2. **Corridas del mismo día invisibles:** exponer `MAX(cargado_en) AS ultima_carga` en
    `vw_estado_pipeline` y usar `version_datos` en ETag y frontend (`05-main.js` compara solo la fecha).
    Cambiar juntos: `06_estado_pipeline.sql`, `repo.py`, `service.py`, `schemas.py`,

@@ -112,6 +112,25 @@ def test_el_orden_de_la_api_ya_no_cambia_el_estado_del_equipo():
     assert estados == {"COMPLETO"}
 
 
+# ------------------------------------------------------------------ equipos sin AD (CLAUDE.md §10 P0-1)
+@pytest.mark.parametrize("ou_epdr", ["", "Computers/Sin OU", "Servers Deshabilitados/X"])
+def test_equipo_con_agente_sin_ad_es_no_gobernado_aunque_su_ou_no_pase_los_filtros(ou_epdr):
+    """Las listas de OU solo filtran objetos de AD: un agente sin AD nunca se descarta en silencio."""
+    u = ConfigUmbrales(90, 30, False, True, ["SERVERS DESHABILITADOS"], ["DESKTOP COMPUTERS", "SERVERS", "LAPTOP COMPUTERS"])
+    e = {"host": "PCDESCONOCIDO", "dias_sin_ver": 1, "tipo_equipo": "Laptop", "ou_epdr": ou_epdr}
+    filas, desc = conciliar.conciliar([], [], [e], u, fecha="2026-12-07")
+    assert [(f["host"], f["estado"], f["en_ad"], f["critico"]) for f in filas] == [("PCDESCONOCIDO", "NO_GOBERNADO", False, True)]
+    assert desc["fuera_de_ou"] == desc["ou_excluida"] == 0
+
+
+def test_los_filtros_de_ou_siguen_aplicando_a_los_equipos_de_ad():
+    u = ConfigUmbrales(90, 30, False, True, ["SERVERS DESHABILITADOS"], ["DESKTOP COMPUTERS", "SERVERS", "LAPTOP COMPUTERS"])
+    base = {"habilitado": True, "dias_sin_logon": 1, "nunca_logon": False, "sin_logon_esperado": False, "tipo_equipo": "Servidor", "distinguished_name": ""}
+    fuera, excluido = dict(base, host="PCCOMPUTERS", ou="Computers"), dict(base, host="CATSRVOLD", ou="Servers/Servers Deshabilitados")
+    filas, desc = conciliar.conciliar([fuera, excluido], [], [], u, fecha="2026-12-07")
+    assert filas == [] and (desc["fuera_de_ou"], desc["ou_excluida"]) == (1, 1)
+
+
 # ------------------------------------------------------------------ secretos (defecto 5)
 @pytest.mark.parametrize("texto,no_debe", [
     ("Max retries exceeded with url: /api/1.4/desktop/authentication?username=u&password=c2VjcmV0bw%3D%3D (Caused by ...)", "c2VjcmV0bw"),

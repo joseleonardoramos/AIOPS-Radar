@@ -8,5 +8,6 @@
 | F-R4 | 2026-12-03 | La palabra "conciliación" como término funcional (módulos, mensajes de log, `prueba_conciliacion.py`) no cambia | El renombrado cubre nombres de producto, imagen y contenedor, no el vocabulario del proceso | Renombrar todas las apariciones |
 | F-R5 | 2026-12-03 | El dashboard v1 (`compliance-dashboard`, puerto 8080) no se toca | Sigue en paralelo hasta que se apague (CLAUDE §12, pregunta 16) | Renombrarlo |
 | F-R6 | 2026-12-03 | Base `AIOPS`, usuarios `svc_aiops_*`, vistas `vw_*` y variables del `.env` sin cambio | Ver `RENOMBRADO_AIOPS_RADAR.md` §2 | — |
+| P0-1 | 2026-12-07 | Las listas de OU (`OU_INCLUIDAS`, `OU_EXCLUIDAS`) solo filtran objetos de AD. Un equipo con agente (Patch Manager o EPDR) y sin AD es siempre `NO_GOBERNADO`, `en_ad=0`, crítico, fuera del KPI y visible en "Fuera de gobierno" | Antes se filtraba por la OU que reporta EPDR y esos equipos se descartaban sin dejar rastro (2 en los datos de prueba) | Filtrarlos por la OU de EPDR |
 
 Historial de decisiones de parches: `docs/DECISIONES_PARCHES.md`.

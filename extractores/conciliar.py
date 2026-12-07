@@ -95,25 +95,25 @@ def conciliar(equipos_ad, equipos_pmp, equipos_epdr, umbrales, fecha=None):
     for host in todos:
         a, p, e = ad.get(host), pmp.get(host), epdr.get(host)
 
-        # ---------- Filtros de alcance ----------
-        # La OU sale de AD; si el equipo no esta en AD, se usa la que
-        # reporta EPDR (viene de active_directory_canonical_name).
-        ou_txt = (a or {}).get("ou") or (e or {}).get("ou_epdr") or ""
-        dn_txt = ((a or {}).get("distinguished_name") or "").upper()
-
-        # LISTA BLANCA: si esta definida, solo pasan las OUs indicadas.
-        if umbrales.ou_incluidas and not ou_coincide(ou_txt, umbrales.ou_incluidas):
-            descartados["fuera_de_ou"] += 1
-            continue
-
-        # LISTA NEGRA: se evalua despues, por si una sub-OU de la lista
-        # blanca debe excluirse igualmente.
-        ou_upper = ou_txt.upper()
-        if any(x in dn_txt or x in ou_upper for x in umbrales.ou_excluidas):
-            descartados["ou_excluida"] += 1
-            continue
-
+        # ---------- Filtros de alcance (solo objetos de AD) ----------
+        # Un equipo con agente y sin AD nunca se descarta: es NO_GOBERNADO, en_ad=0, fuera del KPI
+        # y visible en "Fuera de gobierno" (CLAUDE.md §10 P0-1). Antes se filtraba por la OU de EPDR y se perdia.
         if a:
+            ou_txt = a.get("ou") or ""
+            dn_txt = (a.get("distinguished_name") or "").upper()
+
+            # LISTA BLANCA: si esta definida, solo pasan las OUs indicadas.
+            if umbrales.ou_incluidas and not ou_coincide(ou_txt, umbrales.ou_incluidas):
+                descartados["fuera_de_ou"] += 1
+                continue
+
+            # LISTA NEGRA: se evalua despues, por si una sub-OU de la lista
+            # blanca debe excluirse igualmente.
+            ou_upper = ou_txt.upper()
+            if any(x in dn_txt or x in ou_upper for x in umbrales.ou_excluidas):
+                descartados["ou_excluida"] += 1
+                continue
+
             if umbrales.excluir_deshabilitados and not a.get("habilitado"):
                 descartados["deshabilitado"] += 1
                 continue
