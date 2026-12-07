@@ -112,6 +112,18 @@
       for (const [k, v] of Object.entries(params || {})) if (v !== null && v !== undefined && v !== '') p.set(k, v);
       const s = p.toString(); return s ? '?' + s : '';
     }
+    async function fallo(r) {
+      let d = `HTTP ${r.status}`;
+      try { const j = (await r.json()).detail; d = Array.isArray(j) ? j.map(x => x.msg).join('; ') : j || d; } catch (_) { /* no JSON */ }
+      throw new ApiError(d, r.status);
+    }
+    /* Escritura (solo /api/gestion/*): sin cache; la cabecera X-AIOPS-Gestion y el JSON son la defensa CSRF que exige el servidor */
+    async function post(path, body) {
+      const r = await transport(path, { method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-AIOPS-Gestion': '1' } });
+      if (!r.ok) await fallo(r);
+      cache.clear(); return r.json();
+    }
     function request(url, { channel, ttl = CFG.CACHE_TTL_MS, force = false } = {}) {
       if (!force) {
         const hit = cache.get(url);
@@ -125,7 +137,7 @@
         try {
           await null; enviadas++;
           const r = await transport(url, { signal: ctrl.signal, headers: { Accept: 'application/json' } });
-          if (!r.ok) { let d = `HTTP ${r.status}`; try { d = (await r.json()).detail || d; } catch (_) { /* no JSON */ } throw new ApiError(d, r.status); }
+          if (!r.ok) await fallo(r);
           const v = await r.json(); touch(url, { t: Date.now(), v }); trim(); return v;
         } finally {
           clearTimeout(timer);
@@ -135,7 +147,7 @@
       })();
       inflight.set(url, p); return p;
     }
-    return { get: (path, params, opts) => request(path + qs(params), opts), qs, invalidate() { cache.clear(); },
+    return { get: (path, params, opts) => request(path + qs(params), opts), post, qs, invalidate() { cache.clear(); },
       cancelAll() { channels.forEach(c => c.abort()); channels.clear(); }, useTransport(fn) { transport = fn; },
       stats: () => ({ cache: cache.size, inflight: inflight.size, channels: channels.size, requests: enviadas }) };
   })();

@@ -99,7 +99,7 @@
       Modal.open({
         title: `${ESTADOS[est] || 'Equipos'} · ${nombreTipo(tipo)}`,
         subtitle: `Snapshot del ${fmtFecha(d.fecha, 'media')} · ${variante(d)}`,
-        columns: COLS, filename: `parches_${tipo || 'todos'}_${est || 'indicador'}`, noun: 'equipos', empty: 'Sin equipos',
+        columns: COLS.concat(A.Gestion.columna({ tipo: 'EQUIPO', afecta: 'parches', clave: r => r.host }) || []), filename: `parches_${tipo || 'todos'}_${est || 'indicador'}`, noun: 'equipos', empty: 'Sin equipos',
         load: async () => (await Api.get('/api/parches/equipos', { fecha: this.fecha, tipo: tipo || null, estado: est || null },
           { channel: 'parches-e' })).filter(r => r.en_indicador),
       });

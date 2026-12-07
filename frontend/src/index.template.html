@@ -129,11 +129,12 @@
   <div class="tarjeta"><h3 style="margin:0 0 4px">Excepciones gestionadas</h3>
     <div class="nota-vista" style="margin:0">Una excepción saca <b>un objeto de un indicador</b> desde su fecha de alta, con motivo, dueño y caducidad.
       El objeto no se borra y los días anteriores no cambian; una excepción vencida o revocada lo devuelve solo al indicador.
-      Por ahora se dan de alta en SQL; el formulario llega con la gestión desde el tablero.</div></div>
+      Los Admin las crean, extienden y revocan desde aquí o con «Clasificar / excluir» en las listas; sin la gestión activa solo se consultan.</div></div>
   <div id="excepciones-error"></div>
   <div id="excepciones-indicadores"><div class="skeleton" style="height:140px" aria-busy="true"></div></div>
   <div class="tarjeta"><h3>Todas las excepciones</h3>
-    <div class="filtros"><label class="etiqueta-campo" for="exc-estado">Estado</label><select id="exc-estado"><option value="">Todas</option></select></div>
+    <div class="filtros"><label class="etiqueta-campo" for="exc-estado">Estado</label><select id="exc-estado"><option value="">Todas</option></select>
+      <button class="boton primario" type="button" id="exc-nueva" data-action="gestion-nueva" hidden>Nueva excepción</button></div>
     <div id="grid-excepciones"></div></div>
   <footer class="pie-vista">Fuente: vw_excepcion y el contador excluidos_por_excepcion de cada indicador · Por vencer = caduca en 14 días o menos.</footer>
 </section>

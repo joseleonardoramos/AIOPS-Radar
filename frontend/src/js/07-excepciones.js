@@ -1,7 +1,7 @@
 /* =====================================================================
    07-excepciones.js  ·  Pestaña "Excepciones" (fase E1, solo lectura): docs/DISENO_EXCEPCIONES.md §7.
    Arriba, cuántos objetos saca hoy cada indicador por excepción (con drill-down y aviso de porcentaje);
-   abajo, todas las excepciones con su estado. Crear, extender y revocar llega en E2.
+   abajo, todas las excepciones con su estado. Crear, extender y revocar (solo Admin) vive en 08-gestion.js.
    Depende de App (00-core, 01-ui). Se carga después de 06-parches.js (orden alfabético del build).
    ===================================================================== */
 (function (A) {
@@ -33,6 +33,10 @@
     { key: 'hasta_efectiva', label: 'Hasta', width: '.9fr', val: r => r.permanente ? 'Permanente' : (r.hasta_efectiva || r.vigente_hasta), html: r => hasta(r) },
     { key: 'creado_por', label: 'Dueño', width: '1.2fr', val: r => r.creado_por || '—' },
   ];
+  const activa = r => r.estado === 'VIGENTE' || r.estado === 'POR_VENCER';
+  const ACCION = { key: '_gestion', label: 'Acción', width: '170px', export: false, val: () => '',          /* solo Admin (08-gestion.js) */
+    html: r => activa(r) ? html`${r.permanente ? '' : html`<button class="boton boton-mini" type="button" data-action="gestion-extender" data-id="${r.id}">Extender</button> `}<button
+      class="boton boton-mini" type="button" data-action="gestion-revocar" data-id="${r.id}">Revocar</button>` : '' };
   const COLS_EXCLUIDOS = [
     { key: 'clave', label: 'Objeto', width: '1.4fr', html: r => html`<span class="mono">${r.clave}</span>`, val: r => r.clave },
     { key: 'clasificacion', label: 'Clasificación', width: '1.2fr', val: r => clasif(r.clasificacion) },
@@ -46,7 +50,8 @@
     async activate(force) {
       const k = A.store.get().snapshot || '';
       if (!force && this.key === k) return;
-      if (!this.grid) this.grid = DataGrid($('#grid-excepciones'), { columns: COLS, filename: 'excepciones', noun: 'excepciones', height: 460,
+      $('#exc-nueva').hidden = !A.Gestion.yo.admin;
+      if (!this.grid) this.grid = DataGrid($('#grid-excepciones'), { columns: A.Gestion.yo.admin ? COLS.concat(ACCION) : COLS, filename: 'excepciones', noun: 'excepciones', height: 460,
         label: 'Excepciones', emptyText: 'Sin excepciones con este filtro', placeholder: 'Buscar objeto, motivo, dueño…' });
       const t = ++this.token;
       try {
@@ -102,6 +107,7 @@
   });
   document.addEventListener('change', e => { if (e.target.id === 'exc-estado') Excepciones.filtrar(); });
 
+  A.CLASIF = CLASIF;                                               /* 08-gestion.js usa las mismas etiquetas */
   A.Views = A.Views || {};
   A.Views.excepciones = Excepciones;
 })(window.App);

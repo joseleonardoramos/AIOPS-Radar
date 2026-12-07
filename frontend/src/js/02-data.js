@@ -70,7 +70,7 @@
       const mk = SPECS[kind]; if (!mk) return;
       const s = mk(arg, ex), f = store.get().fecha;
       Modal.open({ title: s.title, subtitle: [s.sub, f ? `Snapshot del ${fmtFecha(f, 'media')}` : 'Snapshot más reciente'].filter(Boolean).join(' · '),
-        columns: COLS_EQUIPO, filename: 'equipos_' + kind, noun: 'equipos', load: listado(s.params, s.pred) });
+        columns: COLS_EQUIPO.concat(A.Gestion.columna({ tipo: 'EQUIPO', afecta: 'compliance', clave: r => r.host }) || []), filename: 'equipos_' + kind, noun: 'equipos', load: listado(s.params, s.pred) });
     },
     cambios(tipo) {
       const r = A.lastCompare; if (!r) return;
