@@ -18,6 +18,10 @@ log = logging.getLogger("compliance.db")
 class DbError(Exception):
     """Error de base de datos ya sanitizado (sin credenciales ni texto SQL)."""
 
+    def __init__(self, mensaje: str = "", duplicado: bool = False):
+        super().__init__(mensaje)
+        self.duplicado = duplicado      # violacion de UX_excepcion_activa: la API responde 409
+
 
 class PoolTimeout(DbError):
     pass
@@ -126,8 +130,8 @@ class Pool:
 
 
 class Database:
-    def __init__(self, pool: Pool, query_timeout: int = 30):
-        self.pool, self.query_timeout = pool, query_timeout
+    def __init__(self, pool: Pool, query_timeout: int = 30, dialecto: str = "mssql"):
+        self.pool, self.query_timeout, self.dialecto = pool, query_timeout, dialecto
 
     def query(self, sql: str, params: Sequence[Any] = ()) -> list[dict]:
         with self.pool.connection() as conn:
@@ -148,6 +152,29 @@ class Database:
                 log.error("Error SQL: %s | %s", type(exc).__name__, " ".join(str(exc).split())[:500])
                 raise DbError(_public_message(exc)) from exc
 
+    @contextmanager
+    def transaction(self) -> Iterator[Any]:
+        """Cursor dentro de una transaccion: COMMIT al salir bien, ROLLBACK ante cualquier error (gestion de excepciones)."""
+        with self.pool.connection() as conn:
+            previo = conn.autocommit
+            conn.autocommit = False
+            cur = conn.cursor()
+            try:
+                yield cur
+                conn.commit()
+            except Exception as exc:
+                conn.rollback()
+                if type(exc).__module__ in ("pyodbc", "sqlite3"):       # error del driver: se sanea; los de la logica pasan tal cual
+                    log.error("Error SQL: %s | %s", type(exc).__name__, " ".join(str(exc).split())[:500])
+                    msg = _public_message(exc)
+                    raise DbError(msg, duplicado=msg == DUPLICADO) from exc
+                raise
+            finally:
+                try:
+                    cur.close()
+                finally:
+                    conn.autocommit = previo
+
     def ping(self) -> bool:
         try:
             self.query("SELECT 1 AS ok")
@@ -156,8 +183,13 @@ class Database:
             return False
 
 
+DUPLICADO = "Ya existe una excepcion activa para ese objeto e indicador"
+
+
 def _public_message(exc: Exception) -> str:
     text = str(exc)
+    if "(2601)" in text or "(2627)" in text:
+        return DUPLICADO
     if "(229)" in text or "permission was denied" in text.lower():
         return "Permiso denegado en la base de datos"
     if "(208)" in text or "Invalid object name" in text or "no such table" in text:
@@ -184,4 +216,20 @@ def make_database(s: Settings) -> Database:
             conn = pyodbc.connect(cs, timeout=s.login_timeout, autocommit=True)
             conn.timeout = s.query_timeout
             return conn
-    return Database(Pool(factory, size=s.pool_size), s.query_timeout)
+    return Database(Pool(factory, size=s.pool_size), s.query_timeout, "sqlite" if s.modo_demo else "mssql")
+
+
+def make_gestion_database(s: Settings) -> Database | None:
+    """Pool de escritura con svc_aiops_gestion. None (gestion apagada) sin GESTION_SQL_USUARIO o en el demo, que es de solo lectura."""
+    if not s.gestion_sql_usuario or s.modo_demo:
+        return None
+    import dataclasses
+
+    import pyodbc
+    cs = connection_string(dataclasses.replace(s, sql_usuario=s.gestion_sql_usuario, sql_clave=s.gestion_sql_clave))
+
+    def factory():
+        conn = pyodbc.connect(cs, timeout=s.login_timeout, autocommit=True)
+        conn.timeout = s.query_timeout
+        return conn
+    return Database(Pool(factory, size=2), s.query_timeout)
