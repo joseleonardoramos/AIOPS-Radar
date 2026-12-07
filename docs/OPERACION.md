@@ -42,7 +42,7 @@ con el proxy, `FORWARDED_ALLOW_IPS=<ip del proxy>` hace que el log de exportacio
 ## Gestion de excepciones (E2)
 Apagada por defecto: sin `GESTION_SQL_USUARIO` los `POST /api/gestion/*` responden 404 y no se ve ningun boton. Para activarla:
 1. En `catsrvdev01`, `sql/03_usuarios.sql` (crea el login `svc_aiops_gestion`) y despues `sql/10_excepciones.sql` (permisos: `SELECT/INSERT/UPDATE` sobre `excepcion` y solo `INSERT` sobre `excepcion_evento`; sin `DELETE`. Agrega tambien la columna `modificado_en`). Vuelve a correr `07_verificar_contrato.sql`.
-2. En el `.env`: `GESTION_SQL_USUARIO=svc_aiops_gestion`, `GESTION_SQL_CLAVE` (o `GESTION_SQL_CLAVE_FILE`), `GESTION_ADMINS=correo1,correo2` (minusculas) y `CONFIAR_CABECERAS_PROXY=true`.
+2. En el `.env`: `GESTION_SQL_USUARIO=svc_aiops_gestion`, `GESTION_SQL_CLAVE` (el compose no pasa `GESTION_SQL_CLAVE_FILE` al contenedor), `GESTION_ADMINS=correo1,correo2` (minusculas), `CONFIAR_CABECERAS_PROXY=true` y `VERSION_TTL=5`: cada worker (2 por defecto) revisa la huella de las excepciones cada `VERSION_TTL` segundos, y solo el que atendio el alta la ve al instante; con 30 s la vista recargada puede seguir mostrando el KPI anterior medio minuto.
 3. Requisito: el dashboard detras de oauth2-proxy con `--set-xauthrequest`, que envia `X-Auth-Request-Email`, y sin acceso directo al puerto del contenedor. Con `CONFIAR_CABECERAS_PROXY=true` y el puerto expuesto, cualquiera podria hacerse pasar por un Admin.
 4. `docker compose up -d dashboard` y comprueba `GET /api/gestion/yo` (`habilitada` y `admin` verdaderos para un Admin).
 Cada alta, extension o revocacion queda en `dbo.excepcion_evento` y en el log `compliance.access` (`gestion <accion> id= actor= rid=`). Nunca se borra una excepcion.

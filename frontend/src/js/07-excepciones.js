@@ -33,7 +33,8 @@
     { key: 'hasta_efectiva', label: 'Hasta', width: '.9fr', val: r => r.permanente ? 'Permanente' : (r.hasta_efectiva || r.vigente_hasta), html: r => hasta(r) },
     { key: 'creado_por', label: 'Dueño', width: '1.2fr', val: r => r.creado_por || '—' },
   ];
-  const activa = r => r.estado === 'VIGENTE' || r.estado === 'POR_VENCER';
+  /* Una VENCIDA sigue ocupando el indice unico (revocado_en IS NULL): sin estos botones no se podria volver a excluir el objeto */
+  const activa = r => r.estado !== 'REVOCADA';
   const ACCION = { key: '_gestion', label: 'Acción', width: '170px', export: false, val: () => '',          /* solo Admin (08-gestion.js) */
     html: r => activa(r) ? html`${r.permanente ? '' : html`<button class="boton boton-mini" type="button" data-action="gestion-extender" data-id="${r.id}">Extender</button> `}<button
       class="boton boton-mini" type="button" data-action="gestion-revocar" data-id="${r.id}">Revocar</button>` : '' };

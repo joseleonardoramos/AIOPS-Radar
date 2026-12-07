@@ -158,3 +158,9 @@ def test_el_dashboard_recibe_la_gestion_de_excepciones_apagada_por_defecto():
     for k in ("GESTION_SQL_USUARIO", "GESTION_SQL_CLAVE", "GESTION_ADMINS"):
         assert env[k] == "${%s:-}" % k, k
     assert env["CONFIAR_CABECERAS_PROXY"] == "${CONFIAR_CABECERAS_PROXY:-false}"
+
+
+def test_el_dashboard_recibe_version_ttl():
+    """Con varios workers, VERSION_TTL marca cuanto tarda una excepcion nueva en verse en todos (docs/OPERACION.md)."""
+    assert compose()["services"]["dashboard"]["environment"]["VERSION_TTL"] == "${VERSION_TTL:-30}"
+    assert "VERSION_TTL=" in (RAIZ / ".env.ejemplo").read_text(encoding="utf-8")

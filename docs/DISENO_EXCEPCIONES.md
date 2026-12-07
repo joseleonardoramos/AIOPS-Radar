@@ -88,7 +88,7 @@ Seguridad de escritura:
 - **CSRF**: se exige `Content-Type: application/json`, una cabecera propia (`X-AIOPS-Gestion`) y que `Origin` coincida con el host. Sin CORS abierto, un formulario de otro sitio no puede producirla. Importa porque el navegador reenvía solas las credenciales Basic.
 - **Registro**: cada escritura loguea actor, acción, id y `request_id` por el logger de acceso existente, además del evento en SQL.
 - **Atomicidad**: crear, extender o revocar y su fila en `excepcion_evento` van en **una sola transacción**; si falla una, no queda ninguna. El id se toma con `OUTPUT INSERTED.id`, nunca con `SCOPE_IDENTITY()`/`@@IDENTITY`: en la validación de E0 (2026-12-07) un alta rechazada por `UX_excepcion_activa` dejó un evento `crear` huérfano sobre la excepción 1, porque `SCOPE_IDENTITY()` devolvió el id de una ejecución anterior. Ese evento se conserva (la bitácora es de solo inserción).
-- Conexión de gestión en un pool aparte y solo si `GESTION_SQL_USUARIO` está definido; sin él los endpoints responden 404 y el dashboard sigue siendo de solo lectura. Credencial con soporte `*_FILE`, como el resto.
+- Conexión de gestión en un pool aparte y solo si `GESTION_SQL_USUARIO` está definido; sin él los endpoints responden 404 y el dashboard sigue siendo de solo lectura. `config.py` admite `GESTION_SQL_CLAVE_FILE`, pero el compose del dashboard no la pasa ni monta archivos: hoy la clave va en el `.env`.
 - Contenedor sin cambios de endurecimiento (UID 10001, `read_only`, `cap_drop`).
 
 ## 6. Identidad y roles (la decisión grande)
