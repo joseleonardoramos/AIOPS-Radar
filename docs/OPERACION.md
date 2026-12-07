@@ -39,5 +39,13 @@ Codigos de `parches_main.py`: `0` cargado · `1` extraccion · `3` guardia · `4
 Sin login por defecto (red interna). Los nombres de usuario asignados a cada equipo son datos personales: antes de abrirlo mas alla de TI, `AUTH_BASIC_USER/PASSWORD` o un proxy con Entra ID (oauth2-proxy);
 con el proxy, `FORWARDED_ALLOW_IPS=<ip del proxy>` hace que el log de exportaciones muestre la IP real, y la cabecera `X-Forwarded-Email` el usuario.
 
+## Gestion de excepciones (E2)
+Apagada por defecto: sin `GESTION_SQL_USUARIO` los `POST /api/gestion/*` responden 404 y no se ve ningun boton. Para activarla:
+1. En `catsrvdev01`, `sql/03_usuarios.sql` (crea el login `svc_aiops_gestion`) y despues `sql/10_excepciones.sql` (permisos: `SELECT/INSERT/UPDATE` sobre `excepcion` y solo `INSERT` sobre `excepcion_evento`; sin `DELETE`. Agrega tambien la columna `modificado_en`). Vuelve a correr `07_verificar_contrato.sql`.
+2. En el `.env`: `GESTION_SQL_USUARIO=svc_aiops_gestion`, `GESTION_SQL_CLAVE` (o `GESTION_SQL_CLAVE_FILE`), `GESTION_ADMINS=correo1,correo2` (minusculas) y `CONFIAR_CABECERAS_PROXY=true`.
+3. Requisito: el dashboard detras de oauth2-proxy con `--set-xauthrequest`, que envia `X-Auth-Request-Email`, y sin acceso directo al puerto del contenedor. Con `CONFIAR_CABECERAS_PROXY=true` y el puerto expuesto, cualquiera podria hacerse pasar por un Admin.
+4. `docker compose up -d dashboard` y comprueba `GET /api/gestion/yo` (`habilitada` y `admin` verdaderos para un Admin).
+Cada alta, extension o revocacion queda en `dbo.excepcion_evento` y en el log `compliance.access` (`gestion <accion> id= actor= rid=`). Nunca se borra una excepcion.
+
 ## Respaldo
 La aplicacion no guarda estado propio. Respalda la base `AIOPS` (el historico es el valor del proyecto) y tu `.env` (fuera de OneDrive compartido).
