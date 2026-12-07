@@ -66,5 +66,5 @@ def demo_factory(tz: str = "America/Santo_Domingo", dias: int = mundo.DIAS):
         c.execute("PRAGMA query_only = ON")                                 # solo lectura, como svc_aiops_lectura
         return c
 
-    factory.master, factory.hoy = master, hoy                               # type: ignore[attr-defined]
+    factory.master, factory.hoy, factory.nombre = master, hoy, name                               # type: ignore[attr-defined]
     return factory
