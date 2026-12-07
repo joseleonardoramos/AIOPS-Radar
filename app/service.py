@@ -136,10 +136,11 @@ class Version:
     ultimo: Optional[str]
     filas: int
     dias: int
+    excepciones: Optional[str] = None     # huella de vw_excepcion: una excepcion nueva cambia los KPI del dia
 
     @property
     def tag(self) -> str:
-        return f"{self.ultimo}:{self.filas}"
+        return f"{self.ultimo}:{self.filas}:{self.excepciones}"
 
 
 class Compliance:
@@ -159,7 +160,8 @@ class Compliance:
             now = self._clock()
             if force or self._ver is None or now - self._ver_at > self.cfg.version_ttl:
                 row = self.repo.estado() or {}
-                v = Version(iso(row.get("ultimo")), int(row.get("filas_totales") or 0), int(row.get("dias_historico") or 0))
+                v = Version(iso(row.get("ultimo")), int(row.get("filas_totales") or 0), int(row.get("dias_historico") or 0),
+                            self.repo.huella_excepciones())
                 if self._ver is not None and v.tag != self._ver.tag:
                     self.cache.clear()                      # llego un snapshot nuevo (o se recargo el dia)
                 self._ver, self._ver_at = v, now

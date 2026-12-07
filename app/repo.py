@@ -1,7 +1,7 @@
 """Todo el SQL del dashboard. Una consulta = un metodo, SIEMPRE contra vistas (nunca la tabla base) y con parametros `?`."""
 from __future__ import annotations
 
-from .db import Database
+from .db import Database, DbError
 
 DETALLE_COLS = ("snapshot_date", "host", "tipo_equipo", "ad_ou", "asignado_a", "ad_so", "estado", "accion", "en_alcance",
                 "protegido_epdr", "gestionado_parches", "cumple", "cumple_minimo", "motivo_incumplimiento", "severidad",
@@ -97,6 +97,14 @@ class Repo:
         return self.db.query("SELECT snapshot_date, host, tipo_equipo, asignado_a, ad_ou, estado, cumple, en_alcance, protegido_epdr, "
                              "gestionado_parches, motivo_incumplimiento, pmp_dias_sin_contacto "
                              f"FROM {self._v('vw_compliance_detalle')} WHERE host = ? ORDER BY snapshot_date DESC", (host,))
+
+    def huella_excepciones(self) -> str | None:
+        """Cambia con cada alta, extension o revocacion: entra en la version de datos. None si vw_excepcion no esta desplegada."""
+        try:
+            r = self.db.query(f"SELECT COUNT(*) AS n, MAX(ultimo_cambio) AS u FROM {self._v('vw_excepcion')}")[0]
+        except DbError:
+            return None
+        return f"{r['n']}:{r['u']}"
 
     def probar_columna(self, vista: str, columna: str) -> str | None:
         """None si existe; el mensaje (ya sanitizado) si falla. Solo acepta nombres del CONTRATO."""
