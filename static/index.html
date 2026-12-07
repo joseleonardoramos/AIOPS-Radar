@@ -30,6 +30,7 @@
   <!-- 1) En <nav>, después de "Higiene de AD": -->
   <button role="tab" data-action="vista" data-vista="mfa" aria-selected="false">MFA</button>
   <button role="tab" data-action="vista" data-vista="parches" aria-selected="false">Parches</button>
+  <button role="tab" data-action="vista" data-vista="excepciones" aria-selected="false">Excepciones</button>
 
 </nav>
 <main id="main">
@@ -124,8 +125,20 @@
   <div id="parches-contenido"></div>
   <footer class="pie-vista">Fuente: vw_parches_kpi y vw_parches_detalle (Patch Manager Plus) · Denominador: equipos vigentes en AD con indicador.</footer>
 </section>
+<section class="vista" id="vista-excepciones" role="tabpanel">
+  <div class="tarjeta"><h3 style="margin:0 0 4px">Excepciones gestionadas</h3>
+    <div class="nota-vista" style="margin:0">Una excepción saca <b>un objeto de un indicador</b> desde su fecha de alta, con motivo, dueño y caducidad.
+      El objeto no se borra y los días anteriores no cambian; una excepción vencida o revocada lo devuelve solo al indicador.
+      Por ahora se dan de alta en SQL; el formulario llega con la gestión desde el tablero.</div></div>
+  <div id="excepciones-error"></div>
+  <div id="excepciones-indicadores"><div class="skeleton" style="height:140px" aria-busy="true"></div></div>
+  <div class="tarjeta"><h3>Todas las excepciones</h3>
+    <div class="filtros"><label class="etiqueta-campo" for="exc-estado">Estado</label><select id="exc-estado"><option value="">Todas</option></select></div>
+    <div id="grid-excepciones"></div></div>
+  <footer class="pie-vista">Fuente: vw_excepcion y el contador excluidos_por_excepcion de cada indicador · Por vencer = caduca en 14 días o menos.</footer>
+</section>
 </main>
 <footer>AIOPS-Radar · Tablero de Riesgo TI · Fuente: <span class="mono">AIOPS.dbo.vw_compliance_*</span> · Denominador: equipos vigentes en Active Directory · Un equipo cumple cuando tiene EPDR y agente de parches instalados y comunicando en los últimos 30 días.</footer>
-<script src="/assets/app.dff817faf2.js" defer></script>
+<script src="/assets/app.79d9827453.js" defer></script>
 </body>
 </html>

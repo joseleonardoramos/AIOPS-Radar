@@ -39,5 +39,7 @@ Todos los endpoints son **GET** y de solo lectura. Los que llevan `fecha` acepta
 | `/api/parches/por-kb` | KB pendientes que mas equipos afectan | `fecha` |
 | `/api/parches/legacy` | Sistemas legacy: riesgo aceptado, fuera del indicador | `fecha` |
 | `/api/parches/tendencia` | Serie diaria del % de parcheo por tipo de equipo | `desde`, `net` |
+| `/api/excepciones` | Excepciones con su estado, conteo por estado y contador de excluidos por indicador | `estado`, `afecta` |
+| `/api/excepciones/excluidos` | Objetos que una excepcion saca hoy del indicador (drill-down del contador) | `afecta`*, `tenant` |
 
 `*` = obligatorio.

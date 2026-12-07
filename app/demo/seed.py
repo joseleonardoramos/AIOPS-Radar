@@ -31,7 +31,25 @@ def build(conn: sqlite3.Connection, hoy: dt.date, dias: int = mundo.DIAS) -> int
     crear_esquema(conn)
     n = insertar(conn, mundo.filas_historicas(hoy, dias))
     parches.build(conn, hoy, min(dias, parches.DIAS_PARCHES))             # necesita el inventario de esos dias
+    excepciones(conn, hoy)
     return n
+
+
+def excepciones(conn: sqlite3.Connection, hoy: dt.date) -> None:
+    """Una excepcion por estado para la pestana Excepciones. Solo objetos ya fuera del indicador (AD no vigente), asi las
+    cifras del demo no cambian; en el contador de excluidos salen 0, como CATCLDB01 en produccion."""
+    d = lambda n: (hoy + dt.timedelta(days=n)).isoformat()   # noqa: E731
+    filas = [
+        ("CATSRVFS02", "compliance", "infraestructura", "Servidor Laserfiche en retiro, sin logon desde la migracion", d(-30), None, 1, None),
+        ("CATNASQNAP01", "compliance", "sistema_legacy", "NAS QNAP sin soporte de agente EPDR ni de parches", d(-60), d(10), 0, None),
+        ("WORKSTATIONOLD", "compliance", "fuera_de_alcance_aprobado", "Equipo de laboratorio aprobado por gerencia", d(-120), d(-5), 0, None),
+        ("LAPTOPCAT31", "compliance", "otro", "Laptop en reparacion externa con el proveedor", d(-40), d(50), 0, d(-10) + " 15:00:00"),
+    ]
+    conn.executemany("INSERT INTO excepcion (tipo_objeto, clave, afecta, clasificacion, motivo, vigente_desde, vigente_hasta, permanente, "
+                     "creado_por, revocado_por, revocado_en) VALUES ('EQUIPO', ?, ?, ?, ?, ?, ?, ?, 'dba@elcatador.com', "
+                     "CASE WHEN ? IS NULL THEN NULL ELSE 'dba@elcatador.com' END, ?)",
+                     [(*f[:7], f[7], f[7]) for f in filas])
+    conn.commit()
 
 
 def demo_factory(tz: str = "America/Santo_Domingo", dias: int = mundo.DIAS):
