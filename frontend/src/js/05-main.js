@@ -42,7 +42,7 @@
       const detalle = p ? html`<b>Última corrida del pipeline: ${p.estado}.</b> ${p.mensaje || ''}` : '';
       if (s.modo_demo) {
         punto.className = 'punto demo'; setHTML($('#texto-estado'), '<b>MODO DEMO</b> — datos de ejemplo');
-        setHTML(aviso, html`<div class="aviso info"><span>Estás viendo <b>datos de ejemplo</b> generados por el servidor. Para ver cifras reales pon <span class="mono">MODO_DEMO=false</span> en el <span class="mono">.env</span> y reinicia el contenedor.</span></div>`);
+        setHTML(aviso, html`<div class="aviso info"><span>Datos de ejemplo. Para ver cifras reales pon <span class="mono">MODO_DEMO=false</span> en el <span class="mono">.env</span> y reinicia el contenedor</span></div>`);
       } else if (s.fresco && !pipelineMal) {
         punto.className = 'punto ok'; setText($('#texto-estado'), `Snapshot ${s.ultimo_snapshot} · ${s.dias_historico || 0} días de histórico`); setHTML(aviso, '');
       } else if (s.fresco) {        /* datos de ayer pero la ultima corrida fallo: hay que enterarse hoy, no mañana */

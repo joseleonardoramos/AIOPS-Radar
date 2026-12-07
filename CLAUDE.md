@@ -283,6 +283,9 @@ salvo que el código las contradiga.
 - Reemplaza a `DESCRIPCION_EXCLUIDAS` (vacío hoy; deja `CATCLDB01`, `CATCLDEV`, `CATLISTDEV` como críticos).
 - **Cambio de principio aprobado:** usuario `svc_aiops_gestion` con `INSERT/UPDATE` solo sobre
   `dbo.excepcion`; endpoints `/api/gestion/*` solo para Admin (Operators proponen), CSRF y log.
+- **Diseño aprobado (2026-12-07):** `docs/DISENO_EXCEPCIONES.md`. Sin efecto retroactivo; identidad por lista
+  `GESTION_ADMINS` leída de la cabecera de oauth2-proxy (Operators después del login por grupos); `svc_aiops_gestion`
+  con `SELECT` además de `INSERT/UPDATE` y tabla `excepcion_evento` de solo inserción; fases E0 → E1 → E2.
 
 ### 9.3 Clasificación de identidades MFA
 Clases: humano, administrador, servicio, técnica, compartida, break-glass, otra. Se gestionan con §9.2.

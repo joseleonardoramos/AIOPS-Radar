@@ -5,7 +5,7 @@
    ===================================================================== */
 (function (A) {
   'use strict';
-  const { Api, html, raw, setHTML, $, fmtN, fmtPct, fmtFecha, toneVar, isAbort, Modal, LineChart, esc } = A;
+  const { Api, html, raw, setHTML, $, fmtN, fmtPct, fmtFecha, tone, toneVar, ico, isAbort, Modal, LineChart, esc } = A;
 
   const METODOS = {
     microsoftAuthenticatorPush: 'Authenticator (push)', microsoftAuthenticatorPasswordless: 'Authenticator sin contraseña',
@@ -78,42 +78,47 @@
     chip(t, n, filtro, texto, tono) {
       if (n == null) return '';
       return html`<button type="button" class="chip ${tono}" data-action="mfa-drill" data-tenant="${t.tenant}" data-filtro="${filtro}"
-        ${n ? '' : 'disabled'}>${n ? raw(`<b>${esc(fmtN(n))}</b> ${esc(texto)} <span aria-hidden="true">›</span>`) : '✓ ' + texto.replace(/^sin /, 'todos con ')}</button>`;
+        ${n ? '' : 'disabled'}>${n ? raw(`<b>${esc(fmtN(n))}</b> ${esc(texto)} ${ico('chevron-right')}`) : raw(`${ico('check')} ${esc(texto.replace(/^sin /, 'todos con '))}`)}</button>`;
+    },
+    /* Filas de causa: cada una abre su lista; en cero quedan visibles pero inactivas */
+    causas(t, pre, filtro) {
+      return html`${['sin_metodo', 'sin_registrar', 'estado_off'].map(c => { const n = t[`${pre}_${c}`] || 0;
+        return html`<button type="button" class="mini-fila" data-action="mfa-drill" data-tenant="${t.tenant}" data-filtro="${filtro}" data-valor="${c}" ${n ? '' : 'disabled'}>
+          <span>${CAUSAS[c][0].toUpperCase() + CAUSAS[c].slice(1)}</span><b>${fmtN(n)}</b></button>`; })}`;
     },
     tarjeta(t) {
-      const p = t.compliance_pct ?? 0, col = toneVar(p, t.meta_pct), d = t.delta_pct;
-      const delta = d == null ? '' : d > 0.004 ? html`<span class="sube">▲ +${fmtPct(d)} pts</span>` : d < -0.004 ? html`<span class="baja">▼ ${fmtPct(d)} pts</span>` : html`<span class="igual">= sin cambio</span>`;
-      const max = Math.max(1, ...t.metodos.map(m => m.usuarios));
-      const link = (n, filtro, valor = '') => html`<button type="button" class="num-btn" data-action="mfa-drill" data-tenant="${t.tenant}" data-filtro="${filtro}" data-valor="${valor}" ${n ? '' : 'disabled'}>${fmtN(n)}</button>`;
-      const causas = (pre, filtro) => ['sin_metodo', 'sin_registrar', 'estado_off']
-        .map(c => html`${link(t[`${pre}_${c}`], filtro, c)} ${CAUSAS[c]}`).reduce((a, b) => html`${a} · ${b}`);
+      const p = t.compliance_pct ?? 0, meta = t.meta_pct, est = tone(p, meta), d = t.delta_pct;
+      const delta = d == null ? '' : d > 0.004 ? html`<span class="sube">+${fmtPct(d)} pts vs snapshot anterior</span>`
+        : d < -0.004 ? html`<span class="baja">${fmtPct(d)} pts vs snapshot anterior</span>` : html`<span class="igual">Sin cambio vs snapshot anterior</span>`;
+      const fuertes = t.metodos.filter(m => !DEBILES.has(m.metodo)), max = Math.max(1, ...t.metodos.map(m => m.usuarios));
+      const top = fuertes.length ? fuertes[0].metodo : null;                 /* el metodo fuerte mas usado lidera; debiles en ambar */
+      const colMetodo = m => DEBILES.has(m) ? 'var(--ambar)' : m === top ? 'var(--texto)' : 'rgba(74,79,79,.45)';
+      const link = (n, filtro) => html`<button type="button" class="num-btn" data-action="mfa-drill" data-tenant="${t.tenant}" data-filtro="${filtro}" ${n ? '' : 'disabled'}>${fmtN(n)}</button>`;
       return html`<section class="tarjeta" aria-label="${t.tenant_nombre}">
-        <div class="tarjeta-cabecera"><h3 style="font-size:14px;color:var(--texto);text-transform:none;letter-spacing:0">${t.tenant_nombre}</h3>
-          <span class="contador">Meta ${t.meta_pct}%</span></div>
-        <button type="button" class="kpi" style="color:${col}" data-action="mfa-drill" data-tenant="${t.tenant}" data-filtro="alcance">${fmtPct(p)}<small>%</small></button>
+        <div class="tarjeta-cabecera"><h3 class="titulo-tarjeta">${t.tenant_nombre}</h3><span class="contador">Meta ${meta}%</span></div>
+        <button type="button" class="kpi" data-action="mfa-drill" data-tenant="${t.tenant}" data-filtro="alcance">${fmtPct(p)}<small>%</small></button>
         <div class="kpi-detalle">${link(t.cumplen, 'cumplen')} de ${link(t.en_alcance, 'alcance')} usuarios habilitados con MFA</div>
-        <div class="barra-progreso"><span style="width:${Math.min(100, p)}%;background:${col}"></span></div>
-        <div class="kpi-delta">${delta}</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <div class="barra-progreso" style="--meta:${meta}"><span style="width:${Math.min(100, p)}%;background:${toneVar(p, meta)}"></span></div>
+        <div class="kpi-delta"><span class="etiqueta ${{ ok: 'e-ok', warn: 'e-alto', bad: 'e-critico' }[est]}">${{ ok: 'En meta', warn: 'Bajo la meta', bad: 'Lejos de la meta' }[est]}</span>${delta}</div>
+        <div class="fila-chips">
           ${this.chip(t, t.sin_mfa, 'sin_mfa', 'sin MFA', 'rojo')}
           ${this.chip(t, t.admins_sin_mfa, 'admins_sin_mfa', 'administradores sin MFA', 'rojo')}
         </div>
-        ${t.sin_mfa ? html`<div class="nota-vista" style="margin:10px 0 0">Los sin MFA, por causa: ${causas('sin_mfa', 'sin_mfa_causa')}</div>` : ''}
-        ${t.brecha_a_meta ? html`<div class="kpi-detalle" style="margin-top:10px">Faltan <b>${fmtN(t.brecha_a_meta)}</b> usuarios para la meta</div>` : ''}
-        <div class="nota-vista" style="margin:12px 0 6px">Excluidos del indicador:
-          ${link(t.deshabilitados, 'deshabilitados')} deshabilitados · ${link(t.invitados, 'invitados')} invitados
-          · ${fmtN(t.registrados)} con algún método registrado</div>
-        <div class="nota-vista" style="margin:6px 0">Solo en la nube, fuera del indicador y por revisar:
-          ${link(t.solo_nube, 'solo_nube')} activos · ${fmtN(t.solo_nube_con_licencia)} con licencia
-          ${t.solo_nube_mfa_pct == null ? '' : html` · <b>${fmtPct(t.solo_nube_mfa_pct)}%</b> con MFA (${link(t.solo_nube_sin_mfa, 'solo_nube_sin_mfa')} sin MFA)`}</div>
-        ${t.solo_nube_sin_mfa ? html`<div class="nota-vista" style="margin:0 0 6px">Los solo nube sin MFA, por causa: ${causas('solo_nube', 'solo_nube_causa')}</div>` : ''}
-        <h3 style="margin-top:14px">Métodos registrados (usuarios en alcance)</h3>
+        ${t.brecha_a_meta ? html`<div class="kpi-detalle">Faltan <b>${fmtN(t.brecha_a_meta)}</b> usuarios para la meta</div>` : ''}
+        ${t.sin_mfa ? html`<div class="seccion"><h3>Sin MFA, por causa</h3>${this.causas(t, 'sin_mfa', 'sin_mfa_causa')}</div>` : ''}
+        <div class="seccion"><h3>Solo en la nube · fuera del indicador, por revisar</h3>
+          <div class="kpi-detalle" style="margin:0 0 8px">${link(t.solo_nube, 'solo_nube')} activos · ${fmtN(t.solo_nube_con_licencia)} con licencia
+          ${t.solo_nube_mfa_pct == null ? '' : html` · <b>${fmtPct(t.solo_nube_mfa_pct)}%</b> con MFA · ${link(t.solo_nube_sin_mfa, 'solo_nube_sin_mfa')} sin MFA`}</div>
+          ${t.solo_nube_sin_mfa ? this.causas(t, 'solo_nube', 'solo_nube_causa') : ''}</div>
+        <div class="seccion"><h3>Métodos registrados · usuarios en alcance</h3>
         ${t.metodos.length ? t.metodos.map(m => html`<button type="button" class="pareto" data-action="mfa-drill" data-tenant="${t.tenant}" data-filtro="metodo" data-valor="${m.metodo}">
             <div class="pareto-top"><span>${nombreMetodo(m.metodo)}${DEBILES.has(m.metodo) ? raw(' <small style="color:var(--gris)">(débil)</small>') : ''}</span><b>${fmtN(m.usuarios)}</b></div>
-            <div class="pareto-bar"><span style="width:${m.usuarios / max * 100}%;background:${DEBILES.has(m.metodo) ? 'var(--ambar)' : 'var(--azul)'}"></span></div></button>`)
-          : html`<div class="vacio" style="padding:12px">Sin métodos registrados</div>`}
-        <h3 style="margin-top:14px">Tendencia</h3>
-        <div id="mfa-tend-${t.tenant}"><div class="skeleton" style="height:160px"></div></div>
+            <div class="pareto-bar"><span style="width:${m.usuarios / max * 100}%;background:${colMetodo(m.metodo)}"></span></div></button>`)
+          : html`<div class="vacio">Sin métodos registrados</div>`}</div>
+        <div class="seccion"><h3>Tendencia</h3>
+        <div id="mfa-tend-${t.tenant}"><div class="skeleton" style="height:160px"></div></div></div>
+        <p class="nota-vista seccion">Excluidos del indicador: ${link(t.deshabilitados, 'deshabilitados')} deshabilitados · ${link(t.invitados, 'invitados')} invitados
+          · ${fmtN(t.registrados)} en alcance con algún método registrado</p>
       </section>`;
     },
     async tendencia(tenant) {

@@ -109,25 +109,31 @@
       });
     }
     const st = el.__chart;
+    st.last = [serie, o];
+    if (!st.ro && window.ResizeObserver) {        /* el SVG se dibuja al ancho real de su caja: los textos se ven a su tamano y no escalados */
+      st.ro = new ResizeObserver(debounce(() => { if (st.last && Math.abs(st.host.clientWidth - st.w) > 24) LineChart(el, ...st.last); }, 150));
+      st.ro.observe(st.host);
+    }
     if (!serie || !serie.length) { st.m = null; setHTML(st.host, '<div class="vacio">Sin datos en este rango</div>'); setText(st.note, ''); return; }
     const meta = o.meta ?? CFG.META_DEFAULT, compacto = !!o.compacto, gran = o.granularidad || 'dia';
-    const W = compacto ? 660 : 1100, H = o.alto || (compacto ? 200 : 280), ML = compacto ? 42 : 46, MR = 16, MT = 18, MB = compacto ? 28 : 34;
+    st.w = st.host.clientWidth;
+    const W = Math.max(320, st.w || (compacto ? 660 : 1100)), H = o.alto || (compacto ? 200 : 280), ML = compacto ? 42 : 46, MR = 16, MT = 18, MB = compacto ? 28 : 34;
     const ancho = W - ML - MR, alto = H - MT - MB;
     const pts = serie.map(s => ({ fecha: String(s.periodo || s.snapshot_date || '').slice(0, 10), valor: Number(s.compliance_pct || 0),
       min: s.compliance_min != null ? Number(s.compliance_min) : null, max: s.compliance_max != null ? Number(s.compliance_max) : null }));
     const vals = pts.map(p => p.valor), lo = Math.max(0, Math.floor((Math.min(...vals, meta) - 5) / 5) * 5), hi = Math.min(100, Math.ceil((Math.max(...vals, meta) + 3) / 5) * 5);
     const x = i => ML + (pts.length === 1 ? ancho / 2 : i * ancho / (pts.length - 1)), y = v => MT + alto - ((v - lo) / ((hi - lo) || 1)) * alto;
-    const ult = pts[pts.length - 1], col = o.color || toneVar(ult.valor, meta), n = compacto ? 4 : 5, clickable = !!o.onPick && gran === 'dia';
+    const ult = pts[pts.length - 1], col = o.color || '#262727', n = compacto ? 4 : 5, clickable = !!o.onPick && gran === 'dia';
     let grid = '';
-    for (let i = 0; i <= n; i++) { const v = lo + (hi - lo) / n * i; grid += `<line x1="${ML}" y1="${y(v)}" x2="${W - MR}" y2="${y(v)}" stroke="rgba(74,79,79,.15)"/><text x="${ML - 7}" y="${y(v) + 3.5}" font-size="10" fill="#4a4f4f" text-anchor="end">${v.toFixed(0)}%</text>`; }
+    for (let i = 0; i <= n; i++) { const v = lo + (hi - lo) / n * i; grid += `<line x1="${ML}" y1="${y(v)}" x2="${W - MR}" y2="${y(v)}" stroke="rgba(38,39,39,.08)"/><text x="${ML - 8}" y="${y(v) + 4}" font-size="12" fill="#4a4f4f" text-anchor="end">${v.toFixed(0)}%</text>`; }
     let banda = '';
     if (gran !== 'dia' && pts[0].min !== null) banda = `<polygon points="${pts.map((p, i) => `${x(i)},${y(p.max)}`).join(' ')} ${pts.map((p, i) => `${x(i)},${y(p.min)}`).reverse().join(' ')}" fill="var(--azul)" opacity=".12"/>`;
     const line = pts.map((p, i) => `${x(i)},${y(p.valor)}`).join(' '), area = `${ML},${MT + alto} ${line} ${x(pts.length - 1)},${MT + alto}`, paso = Math.max(1, Math.ceil(pts.length / (compacto ? 3 : 10)));
-    let ejeX = ''; for (let i = 0; i < pts.length; i += paso) ejeX += `<text x="${x(i)}" y="${H - 8}" font-size="9.5" fill="#4a4f4f" text-anchor="middle">${esc(fmtFecha(pts[i].fecha, gran === 'mes' ? 'mes' : 'corta'))}</text>`;
+    let ejeX = ''; for (let i = 0; i < pts.length; i += paso) ejeX += `<text x="${x(i)}" y="${H - 8}" font-size="12" fill="#4a4f4f" text-anchor="middle">${esc(fmtFecha(pts[i].fecha, gran === 'mes' ? 'mes' : 'corta'))}</text>`;
     const svg = `<svg viewBox="0 0 ${W} ${H}" style="height:${H}px;cursor:${clickable ? 'pointer' : 'default'}" aria-hidden="true">${grid}
-      <line x1="${ML}" y1="${y(meta)}" x2="${W - MR}" y2="${y(meta)}" stroke="#4a4f4f" stroke-dasharray="5,4" opacity=".65"/><text x="${W - MR}" y="${y(meta) - 5}" font-size="9.5" fill="#4a4f4f" text-anchor="end">meta ${meta}%</text>
-      ${banda}${gran === 'dia' ? `<polygon points="${area}" fill="${o.area || col}" fill-opacity="${o.area ? .6 : .15}"/>` : ''}<polyline points="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>
-      <circle cx="${x(pts.length - 1)}" cy="${y(ult.valor)}" r="4.5" fill="${col}"/><text x="${x(pts.length - 1) - 8}" y="${y(ult.valor) - 9}" font-size="11.5" font-weight="600" fill="${col}" text-anchor="end">${fmtPct(ult.valor)}%</text>${ejeX}
+      <line x1="${ML}" y1="${y(meta)}" x2="${W - MR}" y2="${y(meta)}" stroke="#4a4f4f" stroke-dasharray="5,4" opacity=".65"/><text x="${W - MR}" y="${y(meta) - 8}" font-size="12" fill="#4a4f4f" text-anchor="end">meta ${meta}%</text>
+      ${banda}${gran === 'dia' ? `<polygon points="${area}" fill="${o.area || '#d6cda5'}" fill-opacity=".55"/>` : ''}<polyline points="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="${x(pts.length - 1)}" cy="${y(ult.valor)}" r="4.5" fill="${col}"/><text x="${x(pts.length - 1) - 8}" y="${y(ult.valor) - 9}" font-size="14" font-weight="500" fill="${col}" text-anchor="end">${fmtPct(ult.valor)}%</text>${ejeX}
       <line class="xhair" y1="${MT}" y2="${MT + alto}" stroke="#4a4f4f" stroke-dasharray="3,3" style="display:none"/><circle class="xdot" r="5" fill="#f6f4ee" stroke="${col}" stroke-width="2.5" style="display:none"/></svg>`;
     st.m = { pts, x, y, W, H, ML, ancho, onPick: clickable ? o.onPick : null };
     st.host.setAttribute('aria-label', o.label || `Evolución del compliance, ${pts.length} puntos. Use las flechas para recorrerlos.`);
