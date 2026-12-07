@@ -39,6 +39,13 @@
     { key: 'sincronizado_ad', label: 'Según Entra', width: '1.2fr', val: r => r.sincronizado_ad ? 'Sincronizada con AD (revisar cruce)' : 'Solo nube' },
     COLS[6],
   ];
+  // Buzones no personales: no son personas, el arreglo es bloquear su inicio de sesion en Entra (CLAUDE §9.3.1 punto 5)
+  const BUZONES = { shared: 'Compartido', room: 'Sala', equipment: 'Equipo', others: 'Reservas u otro' };
+  const COLS_BUZON = [
+    COLS[0], COLS[1],
+    { key: 'tipo_buzon', label: 'Tipo de buzón', width: '1fr', val: r => BUZONES[r.tipo_buzon] || r.tipo_buzon || '—' },
+    COLS[7], COLS_NUBE[4], COLS_NUBE[5],
+  ];
   const CAUSAS = {
     sin_metodo: 'sin método fuerte registrado', sin_registrar: 'habilitados sin completar el registro',
     estado_off: 'con método registrado pero MFA por usuario desactivado',
@@ -49,6 +56,7 @@
     invitados: 'Invitados (excluidos)', deshabilitados: 'Deshabilitados (excluidos)', metodo: 'Usuarios con el método',
     solo_nube: 'Solo en la nube (fuera del indicador, por revisar)', solo_nube_sin_mfa: 'Solo en la nube sin MFA',
     sin_mfa_causa: 'Sin MFA', solo_nube_causa: 'Solo en la nube sin MFA',
+    buzones_no_personales: 'Buzones no personales con inicio de sesión habilitado',
   };
 
   const Mfa = {
@@ -110,6 +118,9 @@
           <div class="kpi-detalle" style="margin:0 0 8px">${link(t.solo_nube, 'solo_nube')} activos · ${fmtN(t.solo_nube_con_licencia)} con licencia
           ${t.solo_nube_mfa_pct == null ? '' : html` · <b>${fmtPct(t.solo_nube_mfa_pct)}%</b> con MFA · ${link(t.solo_nube_sin_mfa, 'solo_nube_sin_mfa')} sin MFA`}</div>
           ${t.solo_nube_sin_mfa ? this.causas(t, 'solo_nube', 'solo_nube_causa') : ''}</div>
+        ${t.buzones_no_personales == null ? '' : html`<div class="seccion"><h3>Buzones no personales · fuera del indicador</h3>
+          <div class="kpi-detalle" style="margin:0">${link(t.buzones_no_personales, 'buzones_no_personales')} compartidos, salas o reservas con inicio de sesión habilitado.
+          ${t.buzones_no_personales ? 'No son personas: bloquea su inicio de sesión en Entra.' : ''}</div></div>`}
         <div class="seccion"><h3>Métodos registrados · usuarios en alcance</h3>
         ${t.metodos.length ? t.metodos.map(m => html`<button type="button" class="pareto" data-action="mfa-drill" data-tenant="${t.tenant}" data-filtro="metodo" data-valor="${m.metodo}">
             <div class="pareto-top"><span>${nombreMetodo(m.metodo)}${DEBILES.has(m.metodo) ? raw(' <small style="color:var(--gris)">(débil)</small>') : ''}</span><b>${fmtN(m.usuarios)}</b></div>
@@ -134,7 +145,7 @@
       Modal.open({
         title: `${TITULOS[filtro] || filtro}${filtro === 'metodo' ? ': ' + nombreMetodo(valor) : filtro.endsWith('_causa') ? ': ' + CAUSAS[valor] : ''}`,
         subtitle: `${t ? t.tenant_nombre : tenant} · snapshot del ${fmtFecha(this.datos.fecha, 'media')}`,
-        columns: filtro.startsWith('solo_nube') ? COLS_NUBE : COLS, filename: `mfa_${tenant}_${filtro}`, noun: 'usuarios', empty: 'Sin usuarios',
+        columns: filtro.startsWith('solo_nube') ? COLS_NUBE : filtro === 'buzones_no_personales' ? COLS_BUZON : COLS, filename: `mfa_${tenant}_${filtro}`, noun: 'usuarios', empty: 'Sin usuarios',
         load: () => Api.get('/api/mfa/usuarios', { tenant, filtro, valor: valor || null, fecha: this.fecha }, { channel: 'mfa-u' }),
       });
     },
