@@ -5,10 +5,15 @@ cualquiera podria enviar esa cabecera. Nunca del login Basic, que es compartido 
 """
 from __future__ import annotations
 
+import datetime as dt
+from typing import Annotated, Literal, Optional
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException
+from pydantic import BaseModel, StringConstraints
 from starlette.requests import Request
+
+from extractores.normalizar import normalizar_host
 
 from .config import Settings
 
@@ -35,3 +40,61 @@ def verificar_csrf(request: Request) -> None:
     if tipo != "application/json" or request.headers.get(CABECERA_CSRF) != "1" or not origen \
             or urlsplit(origen).netloc.lower() != request.headers.get("host", "").lower():
         raise HTTPException(403, "Peticion rechazada (CSRF)")
+
+
+# ------------------------------------------------------------------ reglas (el navegador las repite solo como ayuda)
+Clasificacion = Literal["nombre_virtual_cluster", "infraestructura", "sistema_legacy", "fuera_de_alcance_aprobado",
+                        "falso_positivo", "cuenta_servicio", "break_glass", "otro"]
+Motivo = Annotated[str, StringConstraints(strip_whitespace=True, min_length=15, max_length=500)]
+SOLO_USUARIO, SOLO_EQUIPO = {"cuenta_servicio", "break_glass"}, {"nombre_virtual_cluster"}
+MAX_DIAS = 365
+
+
+class Alta(BaseModel):
+    tipo_objeto: Literal["EQUIPO", "USUARIO"]
+    clave: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)]
+    tenant: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]] = None
+    afecta: Literal["compliance", "parches", "mfa"]
+    clasificacion: Clasificacion
+    motivo: Motivo
+    caducidad: Literal["30", "90", "fecha", "permanente"]
+    vigente_hasta: Optional[dt.date] = None
+
+
+class Extension(BaseModel):
+    caducidad: Literal["30", "90", "fecha"]
+    vigente_hasta: Optional[dt.date] = None
+    motivo: Motivo
+
+
+class Revocacion(BaseModel):
+    motivo: Motivo
+
+
+def fecha_fin(caducidad: str, vigente_hasta: dt.date | None, hoy: dt.date) -> dt.date | None:
+    """Ultimo dia de vigencia; None = permanente."""
+    if caducidad == "permanente":
+        return None
+    if caducidad in ("30", "90"):
+        return hoy + dt.timedelta(days=int(caducidad))
+    if vigente_hasta is None or not hoy <= vigente_hasta <= hoy + dt.timedelta(days=MAX_DIAS):
+        raise HTTPException(422, f"La fecha de caducidad debe estar entre hoy y {MAX_DIAS} dias")
+    return vigente_hasta
+
+
+def validar_alta(a: Alta, hoy: dt.date) -> dict:
+    """Fila lista para dbo.excepcion, con las reglas de la matriz de 10_excepciones.sql (CK_excepcion_objeto y _matriz)."""
+    equipo = a.tipo_objeto == "EQUIPO"
+    if equipo and (a.afecta == "mfa" or a.tenant):
+        raise HTTPException(422, "Un equipo solo se excluye de compliance o parches, sin tenant")
+    if not equipo and (a.afecta != "mfa" or not a.tenant):
+        raise HTTPException(422, "Un usuario solo se excluye de MFA y requiere su tenant")
+    if (equipo and a.clasificacion in SOLO_USUARIO) or (not equipo and a.clasificacion in SOLO_EQUIPO):
+        raise HTTPException(422, "Esa clasificacion no aplica a este tipo de objeto")
+    objeto = normalizar_host(a.clave) if equipo else a.clave.lower()
+    if not objeto:
+        raise HTTPException(422, "Falta el objeto")
+    hasta = fecha_fin(a.caducidad, a.vigente_hasta, hoy)
+    return {"tipo_objeto": a.tipo_objeto, "clave": objeto, "tenant": None if equipo else a.tenant, "afecta": a.afecta,
+            "clasificacion": a.clasificacion, "motivo": a.motivo, "vigente_desde": hoy, "vigente_hasta": hasta,
+            "permanente": int(hasta is None)}
