@@ -1,6 +1,7 @@
 /* =====================================================================
    08 - CUMPLIMIENTO MFA POR TENANT (Entra ID)            Base: AIOPS
    Idempotente: se puede ejecutar varias veces. No toca las tablas ni vistas existentes.
+   ORDEN: despues de 10_excepciones.sql (vw_mfa_detalle lee dbo.vw_excepcion).
    Alcance del indicador: usuarios HABILITADOS y que NO son invitados (Guest).
    Cumple = isMfaCapable de Graph (tiene un metodo fuerte registrado y permitido por la politica).
    ===================================================================== */
@@ -64,21 +65,22 @@ SELECT  snapshot_date, tenant, tenant_nombre, user_id, upn, nombre, tipo_usuario
         alcance_ad, estado_mfa, con_licencia, creado_en, cargo, departamento, tipo_buzon,
         CAST(CASE WHEN tipo_buzon IN ('shared', 'room', 'equipment', 'others') THEN 1 ELSE 0 END AS BIT) AS buzon_no_personal,
         /* solo_nube_revisar: persona activa solo en la nube (seccion aparte del indicador, sin buzones no personales) */
-        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND alcance_ad = 'solo_nube'
+        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND alcance_ad = 'solo_nube' AND x.id IS NULL
                        AND (tipo_buzon IS NULL OR tipo_buzon NOT IN ('shared', 'room', 'equipment', 'others')) THEN 1 ELSE 0 END AS BIT) AS solo_nube_revisar,
         /* causa_sin_mfa: por que no cumple MFA (NULL si cumple): sin_metodo | sin_registrar (Enabled sin completar registro) | estado_off (metodo registrado, MFA por usuario desactivado o sin leer) */
         CASE WHEN mfa_capaz = 1 AND (estado_mfa IS NULL OR estado_mfa IN ('enabled', 'enforced')) THEN NULL
              WHEN mfa_capaz = 1                                 THEN 'estado_off'
              WHEN estado_mfa IN ('enabled', 'enforced')         THEN 'sin_registrar'
              ELSE                                                    'sin_metodo' END AS causa_sin_mfa,
-        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance')
+        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance') AND x.id IS NULL
                        AND (tipo_buzon IS NULL OR tipo_buzon NOT IN ('shared', 'room', 'equipment', 'others')) THEN 1 ELSE 0 END AS BIT) AS en_alcance,
-        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance') AND mfa_capaz = 1
+        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance') AND mfa_capaz = 1 AND x.id IS NULL
                        AND (tipo_buzon IS NULL OR tipo_buzon NOT IN ('shared', 'room', 'equipment', 'others'))
                        AND (estado_mfa IS NULL OR estado_mfa IN ('enabled', 'enforced')) THEN 1 ELSE 0 END AS BIT) AS cumple,
         /* mfa_ok: mismo criterio de MFA que cumple, sin exigir estar en alcance (se usa para los usuarios solo en la nube) */
         CAST(CASE WHEN mfa_capaz = 1 AND (estado_mfa IS NULL OR estado_mfa IN ('enabled', 'enforced')) THEN 1 ELSE 0 END AS BIT) AS mfa_ok,
         CASE WHEN tipo_usuario = 'Guest'          THEN 'Excluido: invitado'
+             WHEN x.id IS NOT NULL                THEN 'Excluido por excepcion (' + x.clasificacion + ')'
              WHEN tipo_buzon IN ('shared', 'room', 'equipment', 'others') THEN 'Excluido: buzon no personal (compartido, sala, recurso o reservas)'
              WHEN alcance_ad = 'solo_nube'        THEN 'Excluido: solo en la nube (revisar)'
              WHEN alcance_ad IN ('ad_fuera_de_ou', 'ad_deshabilitado') THEN 'Excluido: fuera de la OU o deshabilitado en AD'
@@ -89,8 +91,15 @@ SELECT  snapshot_date, tenant, tenant_nombre, user_id, upn, nombre, tipo_usuario
              WHEN sin_datos_registro = 1          THEN 'Sin datos en el informe de registro'
              WHEN mfa_registrado = 1              THEN 'Registrado, pero sin metodo fuerte permitido'
              WHEN estado_mfa IN ('enabled', 'enforced') THEN 'MFA habilitado, registro sin completar'
-             ELSE                                      'Sin MFA registrado' END AS motivo
-FROM    dbo.mfa_usuarios;
+             ELSE                                      'Sin MFA registrado' END AS motivo,
+        x.id AS excepcion_id, x.clasificacion AS excepcion_clasificacion
+FROM    dbo.mfa_usuarios m
+/* Excepcion de MFA vigente en la fecha del snapshot (10_excepciones.sql): clave = UPN, por tenant */
+OUTER APPLY (SELECT TOP (1) e.id, e.clasificacion
+             FROM dbo.vw_excepcion e
+             WHERE e.tipo_objeto = 'USUARIO' AND e.afecta = 'mfa' AND e.tenant = m.tenant AND e.clave = m.upn
+               AND m.snapshot_date BETWEEN e.vigente_desde AND COALESCE(e.hasta_efectiva, '9999-12-31')
+             ORDER BY e.id DESC) x;
 GO
 CREATE OR ALTER VIEW dbo.vw_mfa_kpi AS
 SELECT  snapshot_date, tenant, MAX(tenant_nombre) AS tenant_nombre,
@@ -117,6 +126,7 @@ SELECT  snapshot_date, tenant, MAX(tenant_nombre) AS tenant_nombre,
         SUM(CASE WHEN solo_nube_revisar = 1 AND causa_sin_mfa = 'sin_registrar' THEN 1 ELSE 0 END) AS solo_nube_sin_registrar,
         SUM(CASE WHEN solo_nube_revisar = 1 AND causa_sin_mfa = 'estado_off'    THEN 1 ELSE 0 END) AS solo_nube_estado_off,
         SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND buzon_no_personal = 1 THEN 1 ELSE 0 END)     AS buzones_no_personales,
+        SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND excepcion_id IS NOT NULL THEN 1 ELSE 0 END)  AS excluidos_por_excepcion,
         CAST(ROUND(100.0 * SUM(CAST(cumple AS INT)) / NULLIF(SUM(CAST(en_alcance AS INT)), 0), 2) AS DECIMAL(5,2)) AS compliance_pct,
         MAX(cargado_en)                                                                  AS cargado_en
 FROM    dbo.vw_mfa_detalle

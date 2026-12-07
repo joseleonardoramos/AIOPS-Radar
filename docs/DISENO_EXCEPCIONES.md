@@ -1,7 +1,10 @@
 # Diseño · Excepciones gestionadas
 
 Estado: **aprobado** (2026-12-07), con las cuatro recomendaciones de §9. Parte de `CLAUDE.md` §9.2 y §9.3 y de lo verificado en el código.
-No hay código escrito: la implementación empieza por la fase E0 (§8).
+E0 implementada (rama `fase-e0-excepciones`, `tests/test_excepciones.py`); falta validarla en SQL Server (§10). E1 y E2 sin empezar.
+Decisiones de implementación de E0: `OUTER APPLY … TOP (1) ORDER BY id DESC` (dos excepciones solapadas no duplican filas);
+columnas nuevas al final de cada vista; la fecha local de la revocación es UTC − 4 (Santo Domingo no tiene horario de verano);
+la matriz tipo ↔ indicador también va en la base (EQUIPO: compliance o parches, sin tenant; USUARIO: mfa, con tenant).
 
 ## 1. Qué resuelve
 

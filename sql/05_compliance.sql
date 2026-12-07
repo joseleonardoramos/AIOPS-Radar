@@ -46,8 +46,8 @@ SELECT
     i.estado,
     i.accion,
 
-    /* Alcance: solo los vigentes en AD entran al indicador */
-    CAST(CASE WHEN i.en_ad = 1 AND i.ad_vigente = 1
+    /* Alcance: solo los vigentes en AD entran al indicador, salvo excepcion vigente en esa fecha (10_excepciones.sql) */
+    CAST(CASE WHEN i.en_ad = 1 AND i.ad_vigente = 1 AND x.id IS NULL
               THEN 1 ELSE 0 END AS BIT)             AS en_alcance,
 
     /* Cobertura efectiva por control */
@@ -55,18 +55,19 @@ SELECT
     CAST(ISNULL(i.pmp_efectivo, 0) AS BIT)          AS gestionado_parches,
 
     /* Compliance estricto: ambos controles operativos */
-    CAST(CASE WHEN i.en_ad = 1 AND i.ad_vigente = 1
+    CAST(CASE WHEN i.en_ad = 1 AND i.ad_vigente = 1 AND x.id IS NULL
                    AND ISNULL(i.epdr_efectivo, 0) = 1
                    AND ISNULL(i.pmp_efectivo, 0) = 1
               THEN 1 ELSE 0 END AS BIT)             AS cumple,
 
     /* Compliance minimo: al menos proteccion EPDR */
-    CAST(CASE WHEN i.en_ad = 1 AND i.ad_vigente = 1
+    CAST(CASE WHEN i.en_ad = 1 AND i.ad_vigente = 1 AND x.id IS NULL
                    AND ISNULL(i.epdr_efectivo, 0) = 1
               THEN 1 ELSE 0 END AS BIT)             AS cumple_minimo,
 
     /* Motivo del incumplimiento, para agrupar en el dashboard */
     CASE
+        WHEN x.id IS NOT NULL                         THEN 'Excluido por excepcion (' + x.clasificacion + ')'
         WHEN i.en_ad = 0                              THEN 'Fuera del dominio'
         WHEN i.ad_vigente = 0                         THEN 'Fuera de alcance (AD no vigente)'
         WHEN ISNULL(i.epdr_efectivo,0)=0
@@ -84,6 +85,7 @@ SELECT
 
     /* Severidad para ordenar la cola de trabajo */
     CASE
+        WHEN x.id IS NOT NULL                         THEN 9   -- excluido por excepcion
         WHEN i.en_ad = 1 AND i.ad_vigente = 1
              AND ISNULL(i.epdr_efectivo,0)=0
              AND ISNULL(i.pmp_efectivo,0)=0           THEN 1   -- critico
@@ -98,8 +100,15 @@ SELECT
     i.en_ad, i.en_pmp, i.en_epdr, i.ad_vigente,
     i.pmp_instalado, i.ad_dias_sin_logon,
     i.pmp_dias_sin_contacto, i.epdr_dias_sin_ver,
-    i.pmp_estado_instalacion, i.epdr_version_agente, i.pmp_version_agente
-FROM dbo.inventario_conciliado i;
+    i.pmp_estado_instalacion, i.epdr_version_agente, i.pmp_version_agente,
+    x.id                                            AS excepcion_id,
+    x.clasificacion                                 AS excepcion_clasificacion
+FROM dbo.inventario_conciliado i
+OUTER APPLY (SELECT TOP (1) e.id, e.clasificacion
+             FROM dbo.vw_excepcion e
+             WHERE e.tipo_objeto = 'EQUIPO' AND e.afecta = 'compliance' AND e.clave = i.host
+               AND i.snapshot_date BETWEEN e.vigente_desde AND COALESCE(e.hasta_efectiva, '9999-12-31')
+             ORDER BY e.id DESC) x;
 GO
 
 /* ---------------------------------------------------------------------
@@ -131,7 +140,10 @@ SELECT
     SUM(CASE WHEN en_ad = 0 THEN 1 ELSE 0 END)          AS no_gobernados,
     SUM(CASE WHEN en_ad = 1 AND ad_vigente = 0
              THEN 1 ELSE 0 END)                         AS fuera_de_alcance,
-    COUNT(*)                                            AS total_inventario
+    COUNT(*)                                            AS total_inventario,
+    /* Vigentes en AD sacados por una excepcion: la exclusion nunca es silenciosa */
+    SUM(CASE WHEN excepcion_id IS NOT NULL AND en_ad = 1 AND ad_vigente = 1
+             THEN 1 ELSE 0 END)                         AS excluidos_por_excepcion
 FROM dbo.vw_compliance_detalle
 GROUP BY snapshot_date;
 GO

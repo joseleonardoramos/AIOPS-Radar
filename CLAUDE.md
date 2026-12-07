@@ -331,7 +331,7 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 
 ### P1 — Una sola verdad y excepciones
 6. Retirar `workflow_1_simple.json` (duplica al programador, ticket diario en Jira, no carga SQL).
-7. Excepciones gestionadas (§9.2) y validación de los objetos de clúster.
+7. Excepciones gestionadas (§9.2) y validación de los objetos de clúster. **E0 hecha en código** (rama `fase-e0-excepciones`): `sql/10_excepciones.sql` (tabla `excepcion`, bitácora `excepcion_evento`, vista `vw_excepcion` con `estado` y `hasta_efectiva`), cruce por fecha con `OUTER APPLY` en `vw_compliance_detalle`, `vw_parches_detalle` y `vw_mfa_detalle` (columnas `excepcion_id`, `excepcion_clasificacion`) y `excluidos_por_excepcion` en los tres KPI; `vw_excepcion` en el contrato. Falta validarla en `catsrvdev01` (índice único con `tenant` NULL, `OUTER APPLY`, alta manual de `CATCLDB01`). Siguen E1 (lectura y pestaña) y E2 (gestión).
 8. `EXCLUIR_DESHABILITADOS=true` impide que higiene muestre deshabilitados.
 9. `SIN_LOGON_ESPERADO` incluye `.*OS01\d*` sin documentar.
 
@@ -357,7 +357,7 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 19. Puerto: `Makefile`/`tools` leen solo `PUERTO` del `.env`.
 20. Cadena ODBC común en `extractores/sql_util.py`.
 21. `docker-compose.hosts.yml` con `COMPLETA_LA_IP_AQUI`; dashboard sin `extra_hosts`.
-22. Orden SQL: 00, 01, 02, 03, 05, 06, 08, 09, 07, 04.
+22. Orden SQL: 00, 01, 02, 03, 10, 05, 06, 08, 09, 07, 04 (10 antes de 05, 08 y 09: sus vistas leen `vw_excepcion`).
 23. Limpieza: `programador.py.bk`, comentarios de parche en HTML, footer sin MFA, vistas sobrantes de
     v1 (`vw_fechas_disponibles`, `vw_trayectoria_equipo`, `vw_compliance_semanal`,
     `vw_compliance_mensual`, `vw_equipos_reincidentes`), `TOP 100 PERCENT … ORDER BY`, rotación de

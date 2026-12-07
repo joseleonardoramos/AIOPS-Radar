@@ -14,16 +14,38 @@ CREATE TABLE inventario_conciliado (
     UNIQUE (snapshot_date, host)
 );
 
+-- Excepciones: emulacion de sql/10_excepciones.sql (tabla y vista; las reglas CHECK viven en el T-SQL)
+CREATE TABLE excepcion (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, tipo_objeto TEXT NOT NULL, clave TEXT NOT NULL, tenant TEXT, afecta TEXT NOT NULL,
+    clasificacion TEXT NOT NULL, motivo TEXT NOT NULL, vigente_desde TEXT NOT NULL, vigente_hasta TEXT,
+    permanente INTEGER NOT NULL DEFAULT 0, creado_por TEXT NOT NULL, creado_en TEXT NOT NULL DEFAULT (datetime('now')),
+    revocado_por TEXT, revocado_en TEXT
+);
+
+CREATE VIEW vw_excepcion AS
+SELECT e.id, e.tipo_objeto, e.clave, e.tenant, e.afecta, e.clasificacion, e.motivo, e.vigente_desde, e.vigente_hasta,
+    e.permanente, e.creado_por, e.creado_en, e.revocado_por, e.revocado_en,
+    CASE WHEN e.revocado_en IS NULL THEN e.vigente_hasta
+         WHEN e.vigente_hasta IS NULL OR date(e.revocado_en, '-4 hours', '-1 day') < e.vigente_hasta
+              THEN date(e.revocado_en, '-4 hours', '-1 day')
+         ELSE e.vigente_hasta END AS hasta_efectiva,
+    CASE WHEN e.revocado_en IS NOT NULL THEN 'REVOCADA'
+         WHEN e.vigente_hasta < date('now', '-4 hours') THEN 'VENCIDA'
+         WHEN e.vigente_hasta <= date('now', '-4 hours', '+14 days') THEN 'POR_VENCER'
+         ELSE 'VIGENTE' END AS estado
+FROM excepcion e;
+
 CREATE VIEW vw_estado_pipeline AS
 SELECT MAX(snapshot_date) AS ultimo, COUNT(DISTINCT snapshot_date) AS dias_historico, COUNT(*) AS filas_totales FROM inventario_conciliado;
 
 CREATE VIEW vw_compliance_detalle AS
 SELECT i.snapshot_date, i.host, i.tipo_equipo, i.ad_ou, i.ad_descripcion AS asignado_a, i.ad_so, i.estado, i.accion,
-    CASE WHEN i.en_ad = 1 AND i.ad_vigente = 1 THEN 1 ELSE 0 END AS en_alcance,
+    CASE WHEN i.en_ad = 1 AND i.ad_vigente = 1 AND x.id IS NULL THEN 1 ELSE 0 END AS en_alcance,
     COALESCE(i.epdr_efectivo, 0) AS protegido_epdr, COALESCE(i.pmp_efectivo, 0) AS gestionado_parches,
-    CASE WHEN i.en_ad = 1 AND i.ad_vigente = 1 AND COALESCE(i.epdr_efectivo,0) = 1 AND COALESCE(i.pmp_efectivo,0) = 1 THEN 1 ELSE 0 END AS cumple,
-    CASE WHEN i.en_ad = 1 AND i.ad_vigente = 1 AND COALESCE(i.epdr_efectivo,0) = 1 THEN 1 ELSE 0 END AS cumple_minimo,
-    CASE WHEN i.en_ad = 0 THEN 'Fuera del dominio'
+    CASE WHEN i.en_ad = 1 AND i.ad_vigente = 1 AND x.id IS NULL AND COALESCE(i.epdr_efectivo,0) = 1 AND COALESCE(i.pmp_efectivo,0) = 1 THEN 1 ELSE 0 END AS cumple,
+    CASE WHEN i.en_ad = 1 AND i.ad_vigente = 1 AND x.id IS NULL AND COALESCE(i.epdr_efectivo,0) = 1 THEN 1 ELSE 0 END AS cumple_minimo,
+    CASE WHEN x.id IS NOT NULL THEN 'Excluido por excepcion (' || x.clasificacion || ')'
+         WHEN i.en_ad = 0 THEN 'Fuera del dominio'
          WHEN i.ad_vigente = 0 THEN 'Fuera de alcance (AD no vigente)'
          WHEN COALESCE(i.epdr_efectivo,0)=0 AND COALESCE(i.pmp_efectivo,0)=0 THEN 'Sin ningun control'
          WHEN COALESCE(i.epdr_efectivo,0)=0 AND i.en_epdr = 0 THEN 'Sin agente EPDR'
@@ -32,14 +54,20 @@ SELECT i.snapshot_date, i.host, i.tipo_equipo, i.ad_ou, i.ad_descripcion AS asig
          WHEN COALESCE(i.pmp_efectivo,0)=0 AND COALESCE(i.pmp_instalado,0)=0 THEN 'Despliegue de agente fallido'
          WHEN COALESCE(i.pmp_efectivo,0)=0 THEN 'Parches sin comunicar'
          ELSE 'Cumple' END AS motivo_incumplimiento,
-    CASE WHEN i.en_ad = 1 AND i.ad_vigente = 1 AND COALESCE(i.epdr_efectivo,0)=0 AND COALESCE(i.pmp_efectivo,0)=0 THEN 1
+    CASE WHEN x.id IS NOT NULL THEN 9
+         WHEN i.en_ad = 1 AND i.ad_vigente = 1 AND COALESCE(i.epdr_efectivo,0)=0 AND COALESCE(i.pmp_efectivo,0)=0 THEN 1
          WHEN i.en_ad = 1 AND i.ad_vigente = 1 AND COALESCE(i.epdr_efectivo,0)=0 THEN 2
          WHEN i.en_ad = 0 THEN 3
          WHEN i.en_ad = 1 AND i.ad_vigente = 1 AND COALESCE(i.pmp_efectivo,0)=0 THEN 4
          ELSE 9 END AS severidad,
     i.en_ad, i.en_pmp, i.en_epdr, i.ad_vigente, i.pmp_instalado, i.ad_dias_sin_logon, i.pmp_dias_sin_contacto, i.epdr_dias_sin_ver,
-    i.pmp_estado_instalacion, i.epdr_version_agente, i.pmp_version_agente
-FROM inventario_conciliado i;
+    i.pmp_estado_instalacion, i.epdr_version_agente, i.pmp_version_agente,
+    x.id AS excepcion_id, x.clasificacion AS excepcion_clasificacion
+FROM inventario_conciliado i
+LEFT JOIN vw_excepcion x ON x.id = (
+    SELECT e.id FROM vw_excepcion e WHERE e.tipo_objeto = 'EQUIPO' AND e.afecta = 'compliance' AND e.clave = i.host
+      AND i.snapshot_date BETWEEN e.vigente_desde AND COALESCE(e.hasta_efectiva, '9999-12-31')
+    ORDER BY e.id DESC LIMIT 1);
 
 CREATE VIEW vw_compliance_kpi AS
 SELECT snapshot_date,
@@ -51,7 +79,8 @@ SELECT snapshot_date,
     ROUND(100.0 * SUM(CASE WHEN en_alcance = 1 AND gestionado_parches = 1 THEN 1 ELSE 0 END) / NULLIF(SUM(CASE WHEN en_alcance = 1 THEN 1 ELSE 0 END), 0), 2) AS parches_pct,
     SUM(CASE WHEN en_ad = 0 THEN 1 ELSE 0 END) AS no_gobernados,
     SUM(CASE WHEN en_ad = 1 AND ad_vigente = 0 THEN 1 ELSE 0 END) AS fuera_de_alcance,
-    COUNT(*) AS total_inventario
+    COUNT(*) AS total_inventario,
+    SUM(CASE WHEN excepcion_id IS NOT NULL AND en_ad = 1 AND ad_vigente = 1 THEN 1 ELSE 0 END) AS excluidos_por_excepcion
 FROM vw_compliance_detalle GROUP BY snapshot_date;
 
 CREATE VIEW vw_compliance_por_tipo AS
@@ -123,14 +152,19 @@ SELECT MAX(snapshot_date) AS ultimo_snapshot, COUNT(DISTINCT snapshot_date) AS d
 FROM parches_equipo;
 
 CREATE VIEW vw_parches_detalle AS
-SELECT snapshot_date, host, resource_id, tipo_equipo, en_ad, ad_vigente, es_legacy, legacy_motivo, sistema_operativo,
-    ultimo_escaneo, dias_sin_escaneo, escaneo_estado, salud_pmp, estado_parches, dias_atraso,
-    estado_parches_con_net, dias_atraso_con_net, kb_pendiente_mas_antiguo, fecha_pendiente_mas_antiguo,
-    pend_cuentan, pend_net, pend_terceros, pend_otros, pend_reinicio, errores_instalacion, ultima_vez_parchado, cargado_en,
-    CASE WHEN ad_vigente = 1 AND es_legacy = 0 AND estado_parches IS NOT NULL THEN 1 ELSE 0 END AS en_indicador,
-    CASE WHEN ad_vigente = 1 AND es_legacy = 0 AND estado_parches = 'AL_DIA' THEN 1 ELSE 0 END AS cumple,
-    CASE WHEN ad_vigente = 1 AND es_legacy = 0 AND estado_parches_con_net = 'AL_DIA' THEN 1 ELSE 0 END AS cumple_con_net
-FROM parches_equipo;
+SELECT p.snapshot_date, p.host, p.resource_id, p.tipo_equipo, p.en_ad, p.ad_vigente, p.es_legacy, p.legacy_motivo, p.sistema_operativo,
+    p.ultimo_escaneo, p.dias_sin_escaneo, p.escaneo_estado, p.salud_pmp, p.estado_parches, p.dias_atraso,
+    p.estado_parches_con_net, p.dias_atraso_con_net, p.kb_pendiente_mas_antiguo, p.fecha_pendiente_mas_antiguo,
+    p.pend_cuentan, p.pend_net, p.pend_terceros, p.pend_otros, p.pend_reinicio, p.errores_instalacion, p.ultima_vez_parchado, p.cargado_en,
+    CASE WHEN p.ad_vigente = 1 AND p.es_legacy = 0 AND p.estado_parches IS NOT NULL AND x.id IS NULL THEN 1 ELSE 0 END AS en_indicador,
+    CASE WHEN p.ad_vigente = 1 AND p.es_legacy = 0 AND p.estado_parches = 'AL_DIA' AND x.id IS NULL THEN 1 ELSE 0 END AS cumple,
+    CASE WHEN p.ad_vigente = 1 AND p.es_legacy = 0 AND p.estado_parches_con_net = 'AL_DIA' AND x.id IS NULL THEN 1 ELSE 0 END AS cumple_con_net,
+    x.id AS excepcion_id, x.clasificacion AS excepcion_clasificacion
+FROM parches_equipo p
+LEFT JOIN vw_excepcion x ON x.id = (
+    SELECT e.id FROM vw_excepcion e WHERE e.tipo_objeto = 'EQUIPO' AND e.afecta = 'parches' AND e.clave = p.host
+      AND p.snapshot_date BETWEEN e.vigente_desde AND COALESCE(e.hasta_efectiva, '9999-12-31')
+    ORDER BY e.id DESC LIMIT 1);
 
 CREATE VIEW vw_parches_kpi AS
 SELECT snapshot_date, tipo_equipo,
@@ -144,7 +178,8 @@ SELECT snapshot_date, tipo_equipo,
     SUM(CASE WHEN en_indicador = 1 AND estado_parches = 'MUY_ATRASADO' THEN 1 ELSE 0 END) AS muy_atrasados,
     SUM(CASE WHEN en_indicador = 1 AND estado_parches = 'DESCONOCIDO' THEN 1 ELSE 0 END) AS desconocidos,
     SUM(CASE WHEN ad_vigente = 1 AND es_legacy = 1 THEN 1 ELSE 0 END) AS legacy,
-    MAX(cargado_en) AS cargado_en
+    MAX(cargado_en) AS cargado_en,
+    SUM(CASE WHEN excepcion_id IS NOT NULL AND ad_vigente = 1 AND es_legacy = 0 AND estado_parches IS NOT NULL THEN 1 ELSE 0 END) AS excluidos_por_excepcion
 FROM vw_parches_detalle GROUP BY snapshot_date, tipo_equipo;
 
 CREATE VIEW vw_parches_pendientes AS

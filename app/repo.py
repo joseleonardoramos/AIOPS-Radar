@@ -31,6 +31,8 @@ PARCHES_LEGACY_COLS = ("snapshot_date", "host", "tipo_equipo", "sistema_operativ
                        "dias_sin_escaneo", "dias_atraso", "dias_atraso_con_net", "pend_cuentan", "kb_pendiente_mas_antiguo",
                        "fecha_pendiente_mas_antiguo")
 PARCHES_POR_KB_COLS = ("snapshot_date", "kb", "titulo", "gravedad", "equipos_afectados", "publicado")
+EXCEPCION_COLS = ("id", "tipo_objeto", "clave", "tenant", "afecta", "clasificacion", "motivo", "vigente_desde", "vigente_hasta",
+                  "permanente", "creado_por", "creado_en", "revocado_por", "revocado_en", "hasta_efectiva", "estado")
 
 #: vista -> columnas que la app necesita (lo usan /api/diagnostico, tools/verificar_bd.py y sql/07_verificar_contrato.sql)
 CONTRATO: dict[str, tuple[str, ...]] = {
@@ -39,7 +41,7 @@ CONTRATO: dict[str, tuple[str, ...]] = {
     "vw_diferencias_inventario": DIF_COLS,
     "vw_parches_estado": PARCHES_ESTADO_COLS, "vw_parches_detalle": PARCHES_DETALLE_COLS, "vw_parches_kpi": PARCHES_KPI_COLS,
     "vw_parches_pendientes": PARCHES_PENDIENTES_COLS, "vw_parches_legacy": PARCHES_LEGACY_COLS,
-    "vw_parches_por_kb": PARCHES_POR_KB_COLS,
+    "vw_parches_por_kb": PARCHES_POR_KB_COLS, "vw_excepcion": EXCEPCION_COLS,
 }
 
 
