@@ -62,7 +62,7 @@ capturas) y no tolera conclusiones falsas.
 | Usuarios SQL | `svc_aiops_carga` · `svc_aiops_lectura` (**no se renombran**) |
 | Vistas | `vw_*` (**no se renombran**) |
 
-Fase R aplicada en la rama `fase-r-renombrado` (pendiente de aprobación). Los nombres viejos solo deben quedar en documentos históricos. No mezcles el renombrado con funcionalidad nueva.
+Fase R integrada en `main`. Los nombres viejos solo deben quedar en documentos históricos. No mezcles el renombrado con funcionalidad nueva.
 
 ---
 
@@ -109,7 +109,7 @@ TAP no cuentan; una transacción por tenant, salida 0/2/3; guardia propia
 (`MFA_MAX_SIN_REGISTRO_PCT`, `UMBRAL_CAIDA_PCT`); corre tras la conciliación en la primera hora del
 programador; acepta `MFA_<CLAVE>_CLIENT_SECRET_FILE`.
 
-### 3.3 Postura de parches (implementada en `parches-fase-1`, falta validación real)
+### 3.3 Postura de parches (integrada en `main` el 2026-12-07, falta validación real)
 
 Especificación cerrada en `docs/PARCHES_ESPECIFICACION.md`, plan en
 `docs/PARCHES_PLAN_IMPLEMENTACION.md`, decisiones en `docs/DECISIONES_PARCHES.md`. Resumen:
@@ -266,10 +266,13 @@ salvo que el código las contradiga.
 ## 9. Funcionalidades nuevas solicitadas
 
 ### 9.1 Login con roles
-- Ya: activar `AUTH_BASIC_USER`/`AUTH_BASIC_PASSWORD` (MFA expone UPN de administradores sin MFA).
-- Objetivo: Entra ID (oauth2-proxy, FortiWeb u OIDC) con grupos `AIOPS-Radar-Viewers`,
-  `AIOPS-Radar-Operators`, `AIOPS-Radar-Admins`. Proponer el enfoque antes de implementar; no guardar
-  usuarios ni contraseñas propias.
+- **Decisión del usuario (2026-12-07): primero funcionalidades, el login va en la última fase**, con
+  **usuarios locales** (usuario y contraseña; el nombre de usuario lo elige él y puede ser el correo).
+  Reemplaza la regla anterior de "no guardar usuarios ni contraseñas propias". Nada de OAuth,
+  oauth2-proxy ni Entra ID por ahora; no bloquear funcionalidades esperando el login.
+- Mientras tanto sigue disponible `AUTH_BASIC_USER`/`AUTH_BASIC_PASSWORD` (un usuario compartido).
+- Roles previstos: Viewers, Operators (proponen excepciones) y Admins. El login dará la identidad que
+  hoy necesita la gestión de excepciones (E2, §9.2).
 
 ### 9.2 Excepciones gestionadas (equipos, parches y MFA)
 - Botón **"Clasificar / excluir"**: clasificación (nombre virtual de clúster, infraestructura, sistema
@@ -284,7 +287,7 @@ salvo que el código las contradiga.
 - **Cambio de principio aprobado:** usuario `svc_aiops_gestion` con `INSERT/UPDATE` solo sobre
   `dbo.excepcion`; endpoints `/api/gestion/*` solo para Admin (Operators proponen), CSRF y log.
 - **Diseño aprobado (2026-12-07):** `docs/DISENO_EXCEPCIONES.md`. Sin efecto retroactivo; identidad por lista
-  `GESTION_ADMINS` leída de la cabecera de oauth2-proxy (Operators después del login por grupos); `svc_aiops_gestion`
+  `GESTION_ADMINS` (hoy leída de una cabecera de proxy; con el login local de §9.1 vendrá del login; Operators después); `svc_aiops_gestion`
   con `SELECT` además de `INSERT/UPDATE` y tabla `excepcion_evento` de solo inserción; fases E0 → E1 → E2.
 
 ### 9.3 Clasificación de identidades MFA
@@ -324,19 +327,19 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
    `test_dashboard_infra.py`, `test_api.py`, `run_e2e.py`.
 3. **Secretos:** rotar los expuestos (Entra ID, WatchGuard, ADManager, Patch Manager); clave SoM solo
    Read; soporte `*_FILE` en `config.py` para todas las credenciales.
-4. **Login** (§9.1).
+4. **Login** (§9.1): última fase, usuarios locales.
 5. **KPI duplicado:** `workflow_3_reporte.json` usa `vw_kpi_cobertura` (`02_vistas.sql`) y consulta la
    tabla base. Migrar a `vw_compliance_kpi`, `vw_compliance_por_tipo`, `vw_estado_pipeline`; mover a
    06:30; actualizar su mensaje de diagnóstico; ajustar `test_deploy_files.py`.
 
 ### P1 — Una sola verdad y excepciones
 6. Retirar `workflow_1_simple.json` (duplica al programador, ticket diario en Jira, no carga SQL).
-7. Excepciones gestionadas (§9.2) y validación de los objetos de clúster. **E0 hecha en código** (rama `fase-e0-excepciones`): `sql/10_excepciones.sql` (tabla `excepcion`, bitácora `excepcion_evento`, vista `vw_excepcion` con `estado` y `hasta_efectiva`), cruce por fecha con `OUTER APPLY` en `vw_compliance_detalle`, `vw_parches_detalle` y `vw_mfa_detalle` (columnas `excepcion_id`, `excepcion_clasificacion`) y `excluidos_por_excepcion` en los tres KPI; `vw_excepcion` en el contrato. **Validada en `catsrvdev01` (2026-12-07)** con alta y revocación de un equipo en alcance (KPI 307 → 306 → 307, sin tocar días previos); detalle en `docs/DISENO_EXCEPCIONES.md`. Alta y evento siempre en una transacción con `OUTPUT INSERTED.id` (nunca `SCOPE_IDENTITY()`). CATCLDB01 ya estaba fuera por AD no vigente; CATCLDEV y CATLISTDEV no aparecen en el snapshot actual: revisar. Sin probar: cruce en parches y MFA. **E1 hecha en código** (rama `fase-e1-excepciones`): `app/excepciones_routes.py` (`GET /api/excepciones` y `/api/excepciones/excluidos`, cuyo criterio copia el de `excluidos_por_excepcion` de cada KPI), pestaña Excepciones (`07-excepciones.js`) con contador por indicador, drill-down y aviso `EXCEPCIONES_AVISO_PCT` (5 %), excepciones de ejemplo en el demo (fuera del indicador: no cambian las cifras); falta validarla contra SQL Server. **E2 hecha en código** (rama `fase-e2-excepciones`): `app/gestion.py` (identidad, CSRF y reglas), `app/gestion_repo.py` (escritura atómica con `OUTPUT INSERTED.id`), `app/gestion_routes.py` (`/api/gestion/*`), formulario en `08-gestion.js`; variables `GESTION_SQL_USUARIO`, `GESTION_SQL_CLAVE` (el compose no pasa su `_FILE`), `GESTION_ADMINS`, `CONFIAR_CABECERAS_PROXY`; columna `excepcion.modificado_en` y `vw_excepcion.ultimo_cambio` (en el contrato y en la versión de datos). Apagada mientras no haya oauth2-proxy (§9.1): sin identidad confiable no hay Admin. Falta validarla contra SQL Server.
+7. Excepciones gestionadas (§9.2) y validación de los objetos de clúster. **E0, E1 y E2 integradas en `main` (2026-12-07).** **E0**: `sql/10_excepciones.sql` (tabla `excepcion`, bitácora `excepcion_evento`, vista `vw_excepcion` con `estado` y `hasta_efectiva`), cruce por fecha con `OUTER APPLY` en `vw_compliance_detalle`, `vw_parches_detalle` y `vw_mfa_detalle` (columnas `excepcion_id`, `excepcion_clasificacion`) y `excluidos_por_excepcion` en los tres KPI; `vw_excepcion` en el contrato. **Validada en `catsrvdev01` (2026-12-07)** con alta y revocación de un equipo en alcance (KPI 307 → 306 → 307, sin tocar días previos); detalle en `docs/DISENO_EXCEPCIONES.md`. Alta y evento siempre en una transacción con `OUTPUT INSERTED.id` (nunca `SCOPE_IDENTITY()`). CATCLDB01 ya estaba fuera por AD no vigente; CATCLDEV y CATLISTDEV no aparecen en el snapshot actual: revisar. Sin probar: cruce en parches y MFA. **E1**: `app/excepciones_routes.py` (`GET /api/excepciones` y `/api/excepciones/excluidos`, cuyo criterio copia el de `excluidos_por_excepcion` de cada KPI), pestaña Excepciones (`07-excepciones.js`) con contador por indicador, drill-down y aviso `EXCEPCIONES_AVISO_PCT` (5 %), excepciones de ejemplo en el demo (fuera del indicador: no cambian las cifras); falta validarla contra SQL Server. **E2**: `app/gestion.py` (identidad, CSRF y reglas), `app/gestion_repo.py` (escritura atómica con `OUTPUT INSERTED.id`), `app/gestion_routes.py` (`/api/gestion/*`), formulario en `08-gestion.js`; variables `GESTION_SQL_USUARIO`, `GESTION_SQL_CLAVE` (el compose no pasa su `_FILE`), `GESTION_ADMINS`, `CONFIAR_CABECERAS_PROXY`; columna `excepcion.modificado_en` y `vw_excepcion.ultimo_cambio` (en el contrato y en la versión de datos). **Validada en `catsrvdev01` (2026-12-07)** desde `catsrvdkrdvm03:~/AIOPS-Radar`: alta, duplicado 409, extensión, revocación y KPI 307 → 306 → 307 en menos de 6 s; orden de despliegue 03 → 10 → 07 en `docs/OPERACION.md`. **Apagada** (`GESTION_SQL_USUARIO` vacío, `CONFIAR_CABECERAS_PROXY=false`) hasta el login de §9.1: sin identidad confiable no hay Admin. Sin probar: pantallas con datos reales y alta en parches y MFA.
 8. `EXCLUIR_DESHABILITADOS=true` impide que higiene muestre deshabilitados.
 9. `SIN_LOGON_ESPERADO` incluye `.*OS01\d*` sin documentar.
 
 ### P2 — Parches y MFA como módulos de primera clase
-10. Módulo de parches (`docs/PARCHES_*`): implementado en fases 1–8 (rama `parches-fase-1`); falta validación real en `catsrvdev01`.
+10. Módulo de parches (`docs/PARCHES_*`): implementado en fases 1–8 e integrado en `main`; falta validación real en `catsrvdev01` (`PMP_PATCH_AUTHTOKEN`).
 11. MFA en `desplegar.sh/.ps1`, contrato, `/api/diagnostico`, `tools/verificar_bd.py`.
 12. `META_MFA` y `SQL_SCHEMA` al servicio dashboard del compose.
 13. Estado MFA por tenant en el dashboard (`ultima_corrida_mfa.json`).
@@ -345,7 +348,7 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 16. Frontend MFA: `NO_CUMPLEN_SOLOS` con TAP; texto neutral de "Cumple"; fecha y versión de datos.
 17. PIM elegibles probablemente no aparecen en `admins()` (*inferencia*).
 18. `docs/MFA.md` y MFA en `ARQUITECTURA`, `DESPLIEGUE`, `OPERACION`.
-19. Regla MFA de §9.3.1: filtrar por activos en AD (ADManager, `ADM_DOMINIOS_USUARIOS`, OU de cada tenant), contar Enabled y registrado con cualquier método fuerte, sección aparte para solo nube. Hecho en la carga y en SQL (rama `fase-mfa-alcance`, columna `alcance_ad`); falta la sección "solo nube" en el dashboard.
+19. Regla MFA de §9.3.1: filtrar por activos en AD (ADManager, `ADM_DOMINIOS_USUARIOS`, OU de cada tenant), contar Enabled y registrado con cualquier método fuerte, sección aparte para solo nube. Hecho en la carga y en SQL (integrado en `main`, columna `alcance_ad`); falta la sección "solo nube" en el dashboard.
 20. Hecho y validado en el servidor (2026-12-04: carga real OK en ambos tenants, `sin_estado` 0; El Catador 309/427 = 72,37 %, Bona 97/165 = 58,79 %): `perUserMfaState` (`disabled` · `enabled` · `enforced`) de `beta /users/{id}/authentication/requirements`, por `$batch`, columna `estado_mfa`. Cumple = método fuerte registrado **y** estado `enabled` o `enforced`; `disabled` o `desconocido` no cumplen. Requiere el permiso de aplicación `Policy.Read.All` en cada tenant (sonda en El Catador: 5 enabled, 3 enforced, 6 disabled de 14; con solo `UserAuthenticationMethod.Read.All` da 403). Si falta, la guardia no publica. Riesgo conocido: un usuario protegido por Acceso Condicional o Security Defaults sale `disabled` y no cuenta.
 21. Sección "solo nube" (hecha en código, falta validar en el servidor): cada tarjeta MFA muestra los usuarios activos solo en la nube, con drill-down (`/api/mfa/usuarios?filtro=solo_nube`), con licencia, fecha de creación y `onPremisesSyncEnabled` ("Según Entra") para detectar cruces fallidos. **Entra sin P1:** `signInActivity` da 403 `Authentication_RequestFromNonPremiumTenantOrB2CTenant` en ambos tenants (sonda 2026-12-04), así que no hay último inicio de sesión; licencia y antigüedad son los indicios. Requiere volver a ejecutar `sql/08_mfa.sql` (columnas `con_licencia`, `creado_en`, `cargo`, `departamento`, `causa_sin_mfa`, `mfa_ok`) antes de desplegar el dashboard. Los listados traen `cargo` y `departamento` de Entra (`jobTitle`/`department`, vacíos si Entra no los tiene) y se ordenan por departamento con el encabezado; cada tarjeta desglosa los sin MFA por causa (sin método fuerte · Enabled sin registrar · método con MFA por usuario desactivado) con drill-down (`sin_mfa_causa`, `solo_nube_causa`). Security Defaults está desactivado en ambos tenants (sonda 2026-12-05); Acceso Condicional no se ha sondeado. Cada tarjeta muestra además el **% de MFA de los solo nube** (`solo_nube_mfa_pct`, mismo criterio que `cumple`: método fuerte + `enabled`/`enforced`), aparte del indicador, con drill-down a los que no tienen MFA (`filtro=solo_nube_sin_mfa`). Sonda del cruce (2026-12-04): sin cruce 105 de 539 en El Catador (15 sincronizados según Entra) y 65 de 234 en Bona (6); cambiar la llave del cruce recuperaría como mucho 5 y 1 usuarios, así que no se cambia. Hay 7 y 1 cuentas `onmicrosoft.com` (admin/break-glass/servicio probables): revisarlas primero. `deshabilitados_ad = 0` se explica, por inferencia, porque Entra Connect propaga la cuenta deshabilitada de AD a Entra.
 22. Listado de cuentas desactivadas con licencia asignada (licencia pagada sin uso), como alerta de costo.
