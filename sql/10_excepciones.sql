@@ -11,16 +11,30 @@
    Las vistas la aplican por la fecha de cada snapshot: el historico no se reescribe y una excepcion vencida
    devuelve sola el objeto al indicador. Nunca se borra nada: ni el objeto ni la excepcion.
 
-   Alta manual en E0 (la interfaz llega en E2). Registra tambien el evento:
-     DECLARE @id INT;
+   Alta manual en E0 (la interfaz llega en E2). Excepcion y evento en UNA transaccion: si el alta falla
+   (p. ej. UX_excepcion_activa) no queda evento. No usar SCOPE_IDENTITY(): tras un INSERT fallido devuelve el id
+   de una ejecucion anterior en la misma conexion y el evento cae sobre otra excepcion (visto en catsrvdev01).
+     SET XACT_ABORT ON;
+     BEGIN TRAN;
+     DECLARE @nueva TABLE (id INT);
      INSERT INTO dbo.excepcion (tipo_objeto, clave, afecta, clasificacion, motivo, vigente_hasta, permanente, creado_por)
+     OUTPUT INSERTED.id INTO @nueva
      VALUES ('EQUIPO', 'CATCLDB01', 'compliance', 'nombre_virtual_cluster',
              N'Nombre virtual del cluster SQL: no es un equipo y no admite agente', NULL, 1, N'dba@elcatador.com');
-     SET @id = SCOPE_IDENTITY();
      INSERT INTO dbo.excepcion_evento (excepcion_id, accion, despues, actor)
-     VALUES (@id, 'crear', N'compliance CATCLDB01 permanente', N'dba@elcatador.com');
-   Revocar:  UPDATE dbo.excepcion SET revocado_por = N'...', revocado_en = SYSUTCDATETIME() WHERE id = @id;
-             (y su evento 'revocar'). Para renovar: revocar y crear otra.
+     SELECT id, 'crear', N'compliance CATCLDB01 permanente', N'dba@elcatador.com' FROM @nueva;
+     COMMIT;
+   Revocar (misma regla: UPDATE y evento juntos):
+     SET XACT_ABORT ON;
+     BEGIN TRAN;
+     DECLARE @rev TABLE (id INT);
+     UPDATE dbo.excepcion SET revocado_por = N'...', revocado_en = SYSUTCDATETIME()
+     OUTPUT INSERTED.id INTO @rev
+     WHERE id = <id> AND revocado_en IS NULL;
+     INSERT INTO dbo.excepcion_evento (excepcion_id, accion, despues, actor)
+     SELECT id, 'revocar', N'...', N'...' FROM @rev;
+     COMMIT;
+   Para renovar: revocar y crear otra.
    ===================================================================== */
 SET NOCOUNT ON;
 GO
