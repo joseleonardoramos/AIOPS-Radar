@@ -155,7 +155,7 @@
         if (root.hidden) return;
         if (e.key === 'Escape') { close(); return; }
         if (e.key !== 'Tab') return;
-        const f = [...root.querySelectorAll('button,input,select,[tabindex]:not([tabindex="-1"])')].filter(n => !n.disabled && n.offsetParent !== null);
+        const f = [...root.querySelectorAll('button,input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter(n => !n.disabled && n.offsetParent !== null);
         if (!f.length) return; const a = f[0], z = f[f.length - 1];
         if (e.shiftKey && document.activeElement === a) { z.focus(); e.preventDefault(); } else if (!e.shiftKey && document.activeElement === z) { a.focus(); e.preventDefault(); }
       });

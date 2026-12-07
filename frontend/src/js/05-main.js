@@ -137,7 +137,7 @@
   window.addEventListener('pagehide', () => Api.cancelAll());
 
   async function init() {
-    store.set(parseHash()); await poll(); await Dates.init(); booting = false; showView(store.get().vista); writeHash(store.get());
+    store.set(parseHash()); await poll(); await Dates.init(); await A.Gestion.cargar(); booting = false; showView(store.get().vista); writeHash(store.get());
   }
   A.start = init; A.debug = { store, Api, Dates };
   document.addEventListener('DOMContentLoaded', init);

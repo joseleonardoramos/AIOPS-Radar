@@ -19,7 +19,13 @@ CREATE TABLE excepcion (
     id INTEGER PRIMARY KEY AUTOINCREMENT, tipo_objeto TEXT NOT NULL, clave TEXT NOT NULL, tenant TEXT, afecta TEXT NOT NULL,
     clasificacion TEXT NOT NULL, motivo TEXT NOT NULL, vigente_desde TEXT NOT NULL, vigente_hasta TEXT,
     permanente INTEGER NOT NULL DEFAULT 0, creado_por TEXT NOT NULL, creado_en TEXT NOT NULL DEFAULT (datetime('now')),
-    revocado_por TEXT, revocado_en TEXT
+    revocado_por TEXT, revocado_en TEXT, modificado_en TEXT
+);
+
+CREATE TABLE excepcion_evento (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, excepcion_id INTEGER NOT NULL REFERENCES excepcion (id),
+    accion TEXT NOT NULL CHECK (accion IN ('crear', 'extender', 'revocar')), antes TEXT, despues TEXT, motivo TEXT,
+    actor TEXT NOT NULL, request_id TEXT, registrado_en TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE VIEW vw_excepcion AS
@@ -32,7 +38,8 @@ SELECT e.id, e.tipo_objeto, e.clave, e.tenant, e.afecta, e.clasificacion, e.moti
     CASE WHEN e.revocado_en IS NOT NULL THEN 'REVOCADA'
          WHEN e.vigente_hasta < date('now', '-4 hours') THEN 'VENCIDA'
          WHEN e.vigente_hasta <= date('now', '-4 hours', '+14 days') THEN 'POR_VENCER'
-         ELSE 'VIGENTE' END AS estado
+         ELSE 'VIGENTE' END AS estado,
+    COALESCE(e.modificado_en, e.revocado_en, e.creado_en) AS ultimo_cambio
 FROM excepcion e;
 
 CREATE VIEW vw_estado_pipeline AS

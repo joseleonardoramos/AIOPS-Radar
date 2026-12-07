@@ -105,7 +105,7 @@
     init() {
       if (this.grid) return;
       const sel = (field, label, opts) => `<select data-grid="cola" data-field="${field}" aria-label="${label}"><option value="">${label}</option>${opts}</select>`;
-      this.grid = DataGrid($('#grid-cola'), { columns: this.cols, filename: 'cola_de_trabajo', noun: 'equipos', height: 600, label: 'Cola de trabajo',
+      this.grid = DataGrid($('#grid-cola'), { columns: this.cols.concat(A.Gestion.columna({ tipo: 'EQUIPO', afecta: 'compliance', clave: r => r.host }) || []), filename: 'cola_de_trabajo', noun: 'equipos', height: 600, label: 'Cola de trabajo',
         placeholder: 'Buscar equipo, persona, OU o motivo…', sort: { key: 'severidad', asc: true },
         searchText: r => `${r.host} ${r.asignado_a || ''} ${r.ad_ou || ''} ${r.motivo_incumplimiento || ''}`,
         bar: sel('prioridad', 'Todas las prioridades', '<option value="CRITICO">Crítico</option><option value="ALTO">Alto</option><option value="MEDIO">Medio</option>') + sel('tipo_equipo', 'Todos los tipos', '') +

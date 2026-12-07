@@ -12,7 +12,7 @@ from starlette.middleware.gzip import GZipMiddleware
 
 from . import middleware
 from .config import Settings, load_settings
-from .db import DbError, make_database
+from .db import DbError, make_database, make_gestion_database
 from .repo import Repo
 from .routes import router
 from .service import BadRequest, Compliance, NotFound
@@ -33,8 +33,9 @@ def create_app(settings: Settings | None = None, service: Compliance | None = No
     async def lifespan(app: FastAPI):
         log.info("Compliance Dashboard %s | modo=%s | servidor=%s", VERSION, "DEMO" if s.modo_demo else "SQL", s.servidor_publico)
         yield
-        if owned_db is not None:
-            owned_db.pool.close()
+        for db in (owned_db, app.state.gestion_db):
+            if db is not None:
+                db.pool.close()
 
     app = FastAPI(title="AIOPS-Radar · Tablero de Riesgo TI", version=VERSION, lifespan=lifespan,
                   description="Solo lectura sobre las vistas vw_compliance_* de AIOPS.")
@@ -46,6 +47,9 @@ def create_app(settings: Settings | None = None, service: Compliance | None = No
     app.include_router(parches_router)
     from .excepciones_routes import router as excepciones_router
     app.include_router(excepciones_router)
+    from .gestion_routes import router as gestion_router
+    app.include_router(gestion_router)
+    app.state.gestion_db = make_gestion_database(s)     # None: gestion apagada (sin GESTION_SQL_USUARIO o demo)
 
     for exc, code in ((DbError, 503), (NotFound, 404), (BadRequest, 422)):
         app.add_exception_handler(exc, lambda _r, e, c=code: JSONResponse({"detail": str(e)}, status_code=c))

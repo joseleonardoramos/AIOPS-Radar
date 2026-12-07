@@ -42,6 +42,8 @@ COPY app/ app/
 COPY static/ static/
 COPY extractores/ extractores/
 RUN if [ "$INCLUDE_DEMO" != "true" ]; then rm -rf app/demo extractores; fi
+# La gestion de excepciones (app/gestion.py) normaliza el host con la misma funcion que el pipeline: es la llave de cruce
+COPY extractores/normalizar.py extractores/normalizar.py
 USER appuser
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

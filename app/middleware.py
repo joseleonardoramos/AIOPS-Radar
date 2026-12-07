@@ -16,7 +16,7 @@ from .config import Settings
 
 log = logging.getLogger("compliance.access")
 SIN_ETAG = {"/api/salud", "/api/diagnostico"}
-SIN_ETAG_PREFIJOS = ("/api/exportar/", "/api/mfa/", "/api/parches/")   # su version no sale de vw_estado_pipeline
+SIN_ETAG_PREFIJOS = ("/api/exportar/", "/api/mfa/", "/api/parches/", "/api/excepciones", "/api/gestion/")   # su version no sale de vw_estado_pipeline
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
        "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 CSP_DOCS = ("default-src 'self' https://cdn.jsdelivr.net; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
@@ -45,7 +45,7 @@ def install(app, settings: Settings) -> None:
     @app.middleware("http")
     async def seguridad_y_cache(request: Request, call_next):
         t0, rid, path = time.perf_counter(), request.headers.get("x-request-id") or uuid.uuid4().hex[:12], request.url.path
-        request.state.user = _usuario(request)
+        request.state.user, request.state.rid = _usuario(request), rid
         if expected and path != "/healthz":
             user = None
             auth = request.headers.get("authorization", "")

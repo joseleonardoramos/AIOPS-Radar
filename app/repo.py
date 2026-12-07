@@ -1,7 +1,11 @@
 """Todo el SQL del dashboard. Una consulta = un metodo, SIEMPRE contra vistas (nunca la tabla base) y con parametros `?`."""
 from __future__ import annotations
 
-from .db import Database
+import logging
+
+from .db import Database, DbError
+
+log = logging.getLogger("compliance.repo")
 
 DETALLE_COLS = ("snapshot_date", "host", "tipo_equipo", "ad_ou", "asignado_a", "ad_so", "estado", "accion", "en_alcance",
                 "protegido_epdr", "gestionado_parches", "cumple", "cumple_minimo", "motivo_incumplimiento", "severidad",
@@ -32,7 +36,7 @@ PARCHES_LEGACY_COLS = ("snapshot_date", "host", "tipo_equipo", "sistema_operativ
                        "fecha_pendiente_mas_antiguo")
 PARCHES_POR_KB_COLS = ("snapshot_date", "kb", "titulo", "gravedad", "equipos_afectados", "publicado")
 EXCEPCION_COLS = ("id", "tipo_objeto", "clave", "tenant", "afecta", "clasificacion", "motivo", "vigente_desde", "vigente_hasta",
-                  "permanente", "creado_por", "creado_en", "revocado_por", "revocado_en", "hasta_efectiva", "estado")
+                  "permanente", "creado_por", "creado_en", "revocado_por", "revocado_en", "hasta_efectiva", "estado", "ultimo_cambio")
 
 # Lo que lee app/excepciones_routes.py de las vistas de cada indicador (fase E0)
 EXCEPCION_DET_COLS = ("excepcion_id", "excepcion_clasificacion")
@@ -54,6 +58,7 @@ CONTRATO: dict[str, tuple[str, ...]] = {
 class Repo:
     def __init__(self, db: Database, schema: str = "dbo."):
         self.db, self.s = db, schema
+        self._huella_rota = False
 
     def _v(self, name: str) -> str:
         return f"{self.s}{name}"
@@ -97,6 +102,19 @@ class Repo:
         return self.db.query("SELECT snapshot_date, host, tipo_equipo, asignado_a, ad_ou, estado, cumple, en_alcance, protegido_epdr, "
                              "gestionado_parches, motivo_incumplimiento, pmp_dias_sin_contacto "
                              f"FROM {self._v('vw_compliance_detalle')} WHERE host = ? ORDER BY snapshot_date DESC", (host,))
+
+    def huella_excepciones(self) -> str | None:
+        """Cambia con cada alta, extension o revocacion: entra en la version de datos. None si vw_excepcion no esta desplegada."""
+        try:
+            r = self.db.query(f"SELECT COUNT(*) AS n, MAX(ultimo_cambio) AS u FROM {self._v('vw_excepcion')}")[0]
+        except DbError as e:
+            if not self._huella_rota:        # una vez por proceso y caida: la version se revisa cada VERSION_TTL segundos
+                log.warning("Sin huella de vw_excepcion (%s): tras crear, extender o revocar una excepcion el KPI no se "
+                            "refresca hasta la proxima carga. Aplica sql/10_excepciones.sql de E2 y verifica con 07.", e)
+            self._huella_rota = True
+            return None
+        self._huella_rota = False
+        return f"{r['n']}:{r['u']}"
 
     def probar_columna(self, vista: str, columna: str) -> str | None:
         """None si existe; el mensaje (ya sanitizado) si falla. Solo acepta nombres del CONTRATO."""

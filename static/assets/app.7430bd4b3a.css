@@ -120,6 +120,13 @@ footer{max-width:1500px;margin:0 auto;padding:0 32px 32px;font-size:var(--t12);c
 .modal{position:relative;background:var(--panel);border-radius:var(--radio);box-shadow:0 12px 40px rgba(38,39,39,.3);width:min(1100px,100%);max-height:100%;display:flex;flex-direction:column}
 .modal>header{display:flex;justify-content:space-between;gap:16px;padding:24px 24px 8px}.modal h2{font-size:var(--t20);font-weight:500}.modal .sub{font-size:var(--t14);color:var(--gris);margin-top:4px}
 .modal-x{background:none;border:0;font-size:var(--t20);line-height:1;padding:4px 8px;border-radius:4px;color:var(--gris)}.modal-x:hover{background:var(--fondo)}.modal-body{padding:8px 24px 24px;overflow:auto}
+/* Gestion de excepciones (08-gestion.js) */
+.boton-mini{padding:4px 8px;font-size:var(--t12)}
+.form-gestion{display:flex;flex-direction:column;gap:16px;max-width:640px}.form-gestion .campo{display:flex;flex-direction:column;gap:4px;font-size:var(--t14);color:var(--gris);flex:1;border:0;padding:0;margin:0}
+.form-gestion input:not([type=radio]),.form-gestion select,.form-gestion textarea{font:inherit;color:var(--c-texto);padding:8px;border:1px solid var(--borde);border-radius:var(--radio-c);background:var(--panel)}
+.form-gestion input[readonly],.form-gestion select:disabled{background:var(--fondo)}.form-gestion legend{margin-bottom:4px}
+.gx-fila{display:flex;gap:16px;flex-wrap:wrap}.radios{display:flex;gap:16px;flex-wrap:wrap;color:var(--c-texto)}.radios label{display:flex;align-items:center;gap:4px;cursor:pointer}
+.gx-error{color:var(--rojo);font-size:var(--t14)}.gx-error:empty{display:none}.gx-botones{display:flex;gap:8px;justify-content:flex-end}
 
 /* Pestana Parches: titulos con peso propio, chips con simbolo, legacy en fila, pie propio */
 #vista-parches .tarjeta h3{font-size:var(--t16);font-weight:500;color:var(--texto);margin-bottom:8px}

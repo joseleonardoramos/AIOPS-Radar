@@ -151,3 +151,32 @@ def test_ningun_servicio_apunta_el_servidor_sql_a_localhost_por_defecto():
         assert "127.0.0.1" not in h, h
     hosts = yaml.safe_load((RAIZ / "docker-compose.hosts.yml").read_text(encoding="utf-8"))["services"]
     assert set(hosts) == {"conciliacion", "programador", "dashboard"}
+
+
+def test_el_dashboard_recibe_la_gestion_de_excepciones_apagada_por_defecto():
+    env = compose()["services"]["dashboard"]["environment"]
+    for k in ("GESTION_SQL_USUARIO", "GESTION_SQL_CLAVE", "GESTION_ADMINS"):
+        assert env[k] == "${%s:-}" % k, k
+    assert env["CONFIAR_CABECERAS_PROXY"] == "${CONFIAR_CABECERAS_PROXY:-false}"
+
+
+def test_el_dashboard_recibe_version_ttl():
+    """Con varios workers, VERSION_TTL marca cuanto tarda una excepcion nueva en verse en todos (docs/OPERACION.md)."""
+    assert compose()["services"]["dashboard"]["environment"]["VERSION_TTL"] == "${VERSION_TTL:-30}"
+    assert "VERSION_TTL=" in (RAIZ / ".env.ejemplo").read_text(encoding="utf-8")
+
+
+def test_la_imagen_del_dashboard_importa_todos_sus_modulos(tmp_path):
+    """Reproduce la imagen de produccion (sin app/demo ni extractores, salvo los archivos que el Dockerfile copia
+    despues del rm) e importa cada modulo de app: un import de extractores rompe el arranque en el servidor."""
+    import shutil
+    etapa = (RAIZ / "Dockerfile").read_text(encoding="utf-8").split("AS dashboard")[1]
+    shutil.copytree(RAIZ / "app", tmp_path / "app", ignore=shutil.ignore_patterns("demo", "__pycache__"))
+    tras_rm = etapa.split("rm -rf app/demo extractores")[1]
+    for origen in re.findall(r"^COPY (extractores/\S+) ", tras_rm, re.M):
+        (tmp_path / origen).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(RAIZ / origen, tmp_path / origen)
+    codigo = ("import importlib, pkgutil, app\n"
+              "[importlib.import_module('app.' + m.name) for m in pkgutil.iter_modules(app.__path__) if m.name != 'demo']")
+    r = subprocess.run([sys.executable, "-c", codigo], cwd=str(tmp_path), capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-800:]

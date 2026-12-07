@@ -2,9 +2,10 @@
    03 - USUARIOS Y PERMISOS
        sqlcmd -S catsrvdev01.elcatador.local -E -i sql/03_usuarios.sql
 
-   Dos principales con privilegio minimo:
+   Tres principales con privilegio minimo:
      svc_aiops_carga    -> lo usa el contenedor Python. Escribe.
      svc_aiops_lectura  -> lo usa Power BI y n8n. Solo lee las vistas.
+     svc_aiops_gestion  -> lo usa el dashboard para gestionar excepciones (E2). Permisos en 10_excepciones.sql.
 
    CAMBIA LAS CONTRASENAS antes de ejecutar.
    ===================================================================== */
@@ -15,6 +16,7 @@ GO
 
 DECLARE @clave_carga   NVARCHAR(128) = N'CAMBIAR_Clave_Carga_2026!';
 DECLARE @clave_lectura NVARCHAR(128) = N'CAMBIAR_Clave_Lectura_2026!';
+DECLARE @clave_gestion NVARCHAR(128) = N'CAMBIAR_Clave_Gestion_2026!';
 
 IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = 'svc_aiops_carga')
 BEGIN
@@ -37,6 +39,17 @@ BEGIN
     PRINT 'Login svc_aiops_lectura creado.';
 END
 ELSE PRINT 'Login svc_aiops_lectura ya existe.';
+
+IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = 'svc_aiops_gestion')
+BEGIN
+    DECLARE @s3 NVARCHAR(MAX) = N'
+        CREATE LOGIN svc_aiops_gestion
+        WITH PASSWORD = ''' + REPLACE(@clave_gestion, '''', '''''') + N''',
+             DEFAULT_DATABASE = AIOPS, CHECK_POLICY = ON, CHECK_EXPIRATION = OFF;';
+    EXEC sp_executesql @s3;
+    PRINT 'Login svc_aiops_gestion creado.';
+END
+ELSE PRINT 'Login svc_aiops_gestion ya existe.';
 GO
 
 USE AIOPS;
@@ -47,6 +60,11 @@ IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = 'svc_aiops_car
     CREATE USER svc_aiops_carga FOR LOGIN svc_aiops_carga;
 GO
 GRANT SELECT, INSERT, DELETE ON dbo.inventario_conciliado TO svc_aiops_carga;
+GO
+
+/* Gestion (excepciones, fase E2): sus permisos se conceden en 10_excepciones.sql, sobre dbo.excepcion y su bitacora. */
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = 'svc_aiops_gestion')
+    CREATE USER svc_aiops_gestion FOR LOGIN svc_aiops_gestion;
 GO
 
 /* Lectura: SOLO las vistas. No ve la tabla base, asi que si cambia

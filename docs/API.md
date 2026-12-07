@@ -2,7 +2,7 @@
 
 > Generado con `python tools/gen_api_doc.py`. Documentacion interactiva en `/docs`.
 
-Todos los endpoints son **GET** y de solo lectura. Los que llevan `fecha` aceptan `YYYY-MM-DD` (sin ella, el ultimo snapshot). Fecha sin snapshot: **404**; mal escrita: **422**; fallo de SQL Server: **503** (mensaje sin datos sensibles).
+Todos los endpoints son **GET** y de solo lectura, salvo los **POST** de `/api/gestion/*` (excepciones, solo Admin). Los que llevan `fecha` aceptan `YYYY-MM-DD` (sin ella, el ultimo snapshot). Fecha sin snapshot: **404**; mal escrita: **422**; fallo de SQL Server: **503** (mensaje sin datos sensibles).
 
 | Endpoint | Para que sirve | Parametros |
 |---|---|---|
@@ -41,5 +41,9 @@ Todos los endpoints son **GET** y de solo lectura. Los que llevan `fecha` acepta
 | `/api/parches/tendencia` | Serie diaria del % de parcheo por tipo de equipo | `desde`, `net` |
 | `/api/excepciones` | Excepciones con su estado, conteo por estado y contador de excluidos por indicador | `estado`, `afecta` |
 | `/api/excepciones/excluidos` | Objetos que una excepcion saca hoy del indicador (drill-down del contador) | `afecta`*, `tenant` |
+| `/api/gestion/yo` | Quien soy para la gestion: si esta activa, mi correo y si soy Admin | — |
+| `POST /api/gestion/excepciones` | Crea una excepcion (solo Admin) | — |
+| `POST /api/gestion/excepciones/{id_}/extender` | Extiende la vigencia de una excepcion activa (solo Admin) | `id_`* |
+| `POST /api/gestion/excepciones/{id_}/revocar` | Revoca una excepcion; nunca se borra (solo Admin) | `id_`* |
 
 `*` = obligatorio.

@@ -153,3 +153,27 @@ def test_desplegar_ejecuta_10_antes_de_las_vistas_que_lo_usan():
     for nombre in ("desplegar.sh", "desplegar.ps1"):
         texto = (RAIZ / "sql" / nombre).read_text(encoding="utf-8")
         assert texto.index("10_excepciones") < texto.index("05_compliance") < texto.index("09_parches"), nombre
+
+
+# ------------------------------------------------------------------ E2: ultimo_cambio, bitacora SQLite y usuario de gestion
+def test_vw_excepcion_expone_ultimo_cambio(db):
+    excepcion(db)
+    assert db.execute("SELECT ultimo_cambio FROM vw_excepcion").fetchone()[0] == "2026-12-02 12:00:00"
+    db.execute("UPDATE excepcion SET modificado_en = '2026-12-03 09:00:00', revocado_por = 'x', revocado_en = '2026-12-03 09:00:00'")
+    assert db.execute("SELECT ultimo_cambio FROM vw_excepcion").fetchone()[0] == "2026-12-03 09:00:00"
+
+
+def test_sqlite_tiene_la_bitacora(db):
+    with pytest.raises(sqlite3.IntegrityError):
+        db.execute("INSERT INTO excepcion_evento (excepcion_id, accion, actor) VALUES (NULL, 'crear', 'x')")
+
+
+def test_10_agrega_modificado_en_de_forma_idempotente():
+    assert "COL_LENGTH('dbo.excepcion', 'modificado_en') IS NULL" in SQL10
+    assert "ALTER TABLE dbo.excepcion ADD modificado_en" in SQL10
+
+
+def test_03_crea_svc_aiops_gestion_sin_permisos_propios():
+    sql03 = (RAIZ / "sql" / "03_usuarios.sql").read_text(encoding="utf-8")
+    assert "CREATE LOGIN svc_aiops_gestion" in sql03 and "CREATE USER svc_aiops_gestion" in sql03
+    assert "TO svc_aiops_gestion" not in sql03      # sus permisos viven en 10_excepciones.sql
