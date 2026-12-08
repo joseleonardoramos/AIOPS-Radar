@@ -83,7 +83,7 @@ def publicar(filas, cfg, errores, forzar):
     previo = None
     if filas:
         try:
-            previo = conteos_snapshot_previo(cfg["sql"], filas[0]["snapshot_date"])
+            previo = conteos_snapshot_previo(filas[0]["snapshot_date"])
         except Exception as error:           # noqa: BLE001 - sin snapshot previo solo se omite la comparacion
             log.warning("No se pudo leer el snapshot previo (%s): se omite la comparacion de caida",
                         ocultar_secretos(error))
@@ -99,7 +99,7 @@ def publicar(filas, cfg, errores, forzar):
             return carga, 3
         log.warning("--forzar: se publica a pesar de la guardia")
     try:
-        carga["filas"] = cargar(filas, cfg["sql"])
+        carga["filas"] = cargar(filas)
     except Exception as error:               # noqa: BLE001
         log.error("Fallo la carga a SQL Server (rollback hecho): %s", ocultar_secretos(error))
         carga["estado"] = "ERROR"

@@ -66,15 +66,6 @@ class ConfigEPDR:
 
 
 @dataclass
-class ConfigSQL:
-    servidor: str
-    base_datos: str
-    usuario: str
-    clave: str
-    driver: str
-
-
-@dataclass
 class ConfigUmbrales:
     dias_inactivo_ad: int           # sobre esto, objeto AD = fantasma
     dias_agente_mudo: int           # sobre esto, agente no cuenta como cobertura
@@ -177,13 +168,6 @@ def cargar():
             access_password=_env("EPDR_ACCESS_PASSWORD"),
             account_id=_env("EPDR_ACCOUNT_ID"),
             audience=_env("EPDR_AUDIENCE", obligatorio=False),
-        ),
-        "sql": ConfigSQL(
-            servidor=_env("SQL_SERVIDOR", obligatorio=False),
-            base_datos=_env("SQL_BASE_DATOS", False, "AIOPS"),
-            usuario=_env("SQL_USUARIO", obligatorio=False),
-            clave=_env("SQL_CLAVE", obligatorio=False),
-            driver=_env("SQL_DRIVER", False, "ODBC Driver 17 for SQL Server"),
         ),
         "umbrales": ConfigUmbrales(
             dias_inactivo_ad=_int("UMBRAL_DIAS_INACTIVO_AD", 90),

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import datetime as dt
-import os
 
 COLS = ("snapshot_date", "tenant", "tenant_nombre", "user_id", "upn", "nombre", "tipo_usuario", "habilitado",
         "sincronizado_ad", "es_admin", "mfa_registrado", "mfa_capaz", "sin_contrasena", "metodo_predeterminado",
@@ -12,16 +11,8 @@ ANCHO = {"upn": 256, "nombre": 256, "cargo": 256, "departamento": 256, "tipo_buz
 
 
 def conectar():
-    import pyodbc
-    srv = os.environ["SQL_SERVIDOR"] + (f",{os.environ['SQL_PUERTO']}" if os.environ.get("SQL_PUERTO") else "")
-    clave = os.environ.get("SQL_CLAVE", "")
-    if any(c in clave for c in ";{}"):
-        clave = "{" + clave.replace("}", "}}") + "}"
-    cs = (f"DRIVER={{{os.environ.get('SQL_DRIVER', 'ODBC Driver 17 for SQL Server')}}};SERVER={srv};"
-          f"DATABASE={os.environ.get('SQL_BASE_DATOS', 'AIOPS')};UID={os.environ['SQL_USUARIO']};PWD={clave};"
-          f"Encrypt={os.environ.get('SQL_ENCRYPT', 'no')};TrustServerCertificate={os.environ.get('SQL_TRUST_CERT', 'yes')};"
-          "APP=aiops-radar-mfa")
-    return pyodbc.connect(cs, timeout=30, autocommit=False)
+    from sql_util import conectar as conectar_sql   # misma cadena ODBC que conciliacion y parches (variables SQL_*)
+    return conectar_sql("aiops-radar-mfa")
 
 
 def ultimo_en_alcance(conn, tenant: str, antes_de: str) -> int | None:

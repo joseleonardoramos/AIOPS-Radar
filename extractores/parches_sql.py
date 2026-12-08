@@ -24,8 +24,8 @@ ANCHO = {"host": 64, "resource_id": 32, "tipo_equipo": 40, "legacy_motivo": 120,
 
 
 def conectar():
-    from mfa_sql import conectar as conectar_sql   # misma cadena ODBC que MFA (variables SQL_*)
-    return conectar_sql()
+    from sql_util import conectar as conectar_sql   # misma cadena ODBC que conciliacion y MFA (variables SQL_*)
+    return conectar_sql("aiops-radar-parches")
 
 
 # Columnas INT de sql/09_parches.sql: un texto aqui hace que SQL Server rechace la carga entera (22018).

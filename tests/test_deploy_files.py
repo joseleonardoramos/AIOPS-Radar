@@ -87,7 +87,7 @@ def test_env_ejemplo_satisface_la_configuracion_del_pipeline_y_del_dashboard(mon
         monkeypatch.setenv(k, v)
     cfg = config.cargar()                                                         # lanza RuntimeError si falta una variable obligatoria
     assert cfg["umbrales"].umbral_caida_pct == 30.0 and cfg["umbrales"].ou_incluidas == ["DESKTOP COMPUTERS", "SERVERS", "LAPTOP COMPUTERS"]
-    assert cfg["admanager"].base_url.startswith("https://") and cfg["sql"].usuario == "svc_aiops_carga"
+    assert cfg["admanager"].base_url.startswith("https://") and valores["SQL_USUARIO"] == "svc_aiops_carga"
     s = load_settings({"SQL_USUARIO": valores["DASH_SQL_USUARIO"], "META_COMPLIANCE": valores["META_COMPLIANCE"], "AUTH_BASIC_USER": ""})
     assert s.sql_usuario == "svc_aiops_lectura" and s.meta_compliance == 98.0
 

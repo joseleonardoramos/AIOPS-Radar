@@ -36,21 +36,18 @@ LONGITUDES = {
 }
 
 
-def conectar(cfg):
-    import pyodbc          # import diferido: solo hace falta en --modo completo
-    cadena = (f"DRIVER={{{cfg.driver}}};SERVER={cfg.servidor};"
-              f"DATABASE={cfg.base_datos};UID={cfg.usuario};PWD={cfg.clave};"
-              f"TrustServerCertificate=yes;")
-    return pyodbc.connect(cadena, autocommit=False, timeout=30)
+def conectar():
+    from sql_util import conectar as conectar_sql   # misma cadena ODBC que MFA y parches (variables SQL_*)
+    return conectar_sql("aiops-radar-conciliacion")
 
 
-def conteos_snapshot_previo(cfg, fecha, tabla: str = "dbo.inventario_conciliado"):
+def conteos_snapshot_previo(fecha, tabla: str = "dbo.inventario_conciliado"):
     """
     Conteos del ultimo snapshot ANTERIOR a `fecha` (None si es la primera corrida).
     Solo SQL portable (CAST a INT dentro de SUM: un BIT no se puede sumar en T-SQL).
     Lo usa la guardia para detectar que una fuente "desaparecio" de golpe.
     """
-    conexion = conectar(cfg)
+    conexion = conectar()
     cursor = conexion.cursor()
     try:
         cursor.execute(f"SELECT MAX(snapshot_date) FROM {tabla} WHERE snapshot_date < ?", fecha)
@@ -68,13 +65,13 @@ def conteos_snapshot_previo(cfg, fecha, tabla: str = "dbo.inventario_conciliado"
         conexion.close()
 
 
-def cargar(filas, cfg, tabla: str = "dbo.inventario_conciliado"):
+def cargar(filas, tabla: str = "dbo.inventario_conciliado"):
     if not filas:
         log.warning("Sin filas que cargar")
         return 0
 
     fecha = filas[0]["snapshot_date"]
-    conexion = conectar(cfg)
+    conexion = conectar()
     cursor = conexion.cursor()
     cursor.fast_executemany = True
 
