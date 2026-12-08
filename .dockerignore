@@ -9,3 +9,4 @@ docs/
 salida/
 *.zip
 .pytest_cache
+secretos/

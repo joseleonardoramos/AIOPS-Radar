@@ -261,3 +261,17 @@ def test_api_md_esta_al_dia_con_los_endpoints(monkeypatch):
     monkeypatch.syspath_prepend(str(RAIZ / "tools"))
     import gen_api_doc
     assert gen_api_doc.generar() == (RAIZ / "docs" / "API.md").read_text(encoding="utf-8"), "corre: make api-doc"
+
+
+def test_los_secretos_pueden_venir_de_archivos_montados_en_solo_lectura():
+    """P0-3: ./secretos se monta en /run/secrets (ro) en pipeline y dashboard, y el dashboard recibe los *_FILE
+    (el pipeline los toma del .env con env_file). La carpeta nunca entra al repositorio ni a la imagen."""
+    comp = compose()
+    assert "./secretos:/run/secrets:ro" in comp["x-pipeline"]["volumes"]
+    assert "./secretos:/run/secrets:ro" in comp["services"]["dashboard"]["volumes"]
+    env = comp["services"]["dashboard"]["environment"]
+    assert env["SQL_CLAVE_FILE"] == "${DASH_SQL_CLAVE_FILE:-}"
+    for k in ("GESTION_SQL_CLAVE_FILE", "AUTH_BASIC_PASSWORD_FILE"):
+        assert env[k] == "${%s:-}" % k, k
+    for f in (".gitignore", ".dockerignore"):
+        assert "secretos/" in (RAIZ / f).read_text(encoding="utf-8").splitlines(), f

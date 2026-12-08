@@ -17,8 +17,22 @@ cp .env.ejemplo .env && nano .env      # tu .env actual sirve: solo agrega DASH_
 ./ejecutar.sh preparar                  # crea ./salida con el dueño del contenedor
 ```
 `SQL_CLAVE` = clave de **carga** (`svc_aiops_carga`) · `DASH_SQL_CLAVE` = clave de **lectura** (`svc_aiops_lectura`).
-Parches: `PMP_PATCH_AUTHTOKEN` es una clave **nueva**, de solo lectura, del modulo de parches de Patch Manager. **Pendiente**: la pone el usuario en `.env`. Sin ella, `PROGRAMADOR_PARCHES=auto` no corre parches (compliance sigue funcionando).
+Parches: `PMP_PATCH_AUTHTOKEN` es una clave **nueva**, de solo lectura, del modulo de parches de Patch Manager (configurada el 2026-12-08). Sin ella, `PROGRAMADOR_PARCHES=auto` no corre parches (compliance sigue funcionando).
 MFA: un registro de aplicacion por tenant con permisos de **aplicacion** `User.Read.All`, `UserAuthenticationMethod.Read.All`, `Policy.Read.All` y `MailboxSettings.Read` (+ `RoleManagement.Read.Directory` opcional), con consentimiento de administrador. En `.env`: `MFA_TENANTS=catador,bona` y un bloque `MFA_<CLAVE>_TENANT_ID/CLIENT_ID/CLIENT_SECRET` por tenant. Con `MFA_TENANTS` vacio, MFA no corre. Ver `MFA.md`.
+
+### Secretos en archivos (opcional, recomendado)
+Cualquier clave o token `X` del `.env` acepta `X_FILE=/run/secrets/<archivo>`: el valor sale del archivo y `X` queda vacio.
+`./secretos` se monta en **solo lectura** en `/run/secrets` en todos los contenedores, y no entra al repositorio ni a la imagen.
+Aplica a `ADM_AUTHTOKEN`, `PMP_AUTHTOKEN`, `PMP_CLAVE`, `PMP_PATCH_AUTHTOKEN`, `EPDR_API_KEY`, `EPDR_ACCESS_ID`, `EPDR_ACCESS_PASSWORD`,
+`SQL_CLAVE`, `MFA_<CLAVE>_CLIENT_SECRET` (pipeline) y `DASH_SQL_CLAVE`, `GESTION_SQL_CLAVE`, `AUTH_BASIC_PASSWORD` (dashboard).
+```bash
+mkdir -p secretos && chmod 700 secretos
+printf '%s' 'VALOR' > secretos/adm_authtoken     # uno por secreto; mejor con un editor que deje el valor fuera del historial
+sudo chown -R 10001 secretos && sudo chmod 400 secretos/*
+# en .env: deja ADM_AUTHTOKEN vacio y anade ADM_AUTHTOKEN_FILE=/run/secrets/adm_authtoken
+docker compose up -d                              # recrea los contenedores con el montaje
+```
+Un `X_FILE` que apunta a un archivo que no existe o no se puede leer detiene la corrida con el error: no cae en silencio al `.env`.
 
 ## 3. Comprobar las fuentes, sin tocar la base
 ```bash

@@ -332,3 +332,21 @@ def test_sin_logon_esperado_cubre_la_dmz_y_nada_mas(host, esperado):
     La marca los deja vigentes (cuentan en el KPI y deben cumplir); no los saca del indicador."""
     from fuente_admanager import SIN_LOGON_ESPERADO
     assert bool(SIN_LOGON_ESPERADO.match(host)) is esperado
+
+
+def test_env_lee_el_secreto_de_su_archivo(monkeypatch, tmp_path):
+    """P0-3: X_FILE=/run/secrets/x gana a X; el salto de linea final del archivo no es parte de la clave."""
+    import config
+    (tmp_path / "token").write_text("del-archivo\n", encoding="utf-8")
+    monkeypatch.setenv("ADM_AUTHTOKEN", "del-env")
+    monkeypatch.setenv("ADM_AUTHTOKEN_FILE", str(tmp_path / "token"))
+    assert config._env("ADM_AUTHTOKEN") == "del-archivo"
+    monkeypatch.setenv("ADM_AUTHTOKEN_FILE", "")          # el compose pasa "${X_FILE:-}": vacio = usar X
+    assert config._env("ADM_AUTHTOKEN") == "del-env"
+
+
+def test_el_token_de_parches_acepta_archivo(tmp_path):
+    import config
+    (tmp_path / "pmp").write_text("token-parches\n", encoding="utf-8")
+    cfg = config.parches_desde_entorno({"PMP_BASE_URL": "https://pmp.test", "PMP_PATCH_AUTHTOKEN_FILE": str(tmp_path / "pmp")})
+    assert cfg.token == "token-parches"

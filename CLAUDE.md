@@ -326,7 +326,11 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
    `views_sqlite.sql`, `seed.py`, `05-main.js`, `07_verificar_contrato.sql`, `test_sql_contract.py`,
    `test_dashboard_infra.py`, `test_api.py`, `run_e2e.py`.
 3. **Secretos:** rotar los expuestos (Entra ID, WatchGuard, ADManager, Patch Manager); clave SoM solo
-   Read; soporte `*_FILE` en `config.py` para todas las credenciales.
+   Read. **Hecho en código** (rama `fase-p0-3-secretos-file`): toda clave o token `X` acepta `X_FILE=/run/secrets/<archivo>`
+   (`config._env` y `parches_desde_entorno` en el pipeline; ya lo hacían el dashboard y MFA); `./secretos` se monta en solo
+   lectura en todos los contenedores, el dashboard recibe `DASH_SQL_CLAVE_FILE`, `GESTION_SQL_CLAVE_FILE` y
+   `AUTH_BASIC_PASSWORD_FILE`, y la carpeta está en `.gitignore` y `.dockerignore` (procedimiento en `docs/DESPLIEGUE.md` §2).
+   Falta (usuario): rotar los secretos en cada consola, pasarlos a `./secretos` y dejar la clave SoM en solo lectura.
 4. **Login** (§9.1): última fase, usuarios locales.
 5. **Hecho en código** (rama `fase-p0-5-n8n-reporte`): el workflow 3 lee `vw_compliance_kpi`, `vw_compliance_por_tipo`, `vw_compliance_motivos` y `vw_estado_pipeline` (más `vw_delta_diario` para los cambios), corre a las 06:30 y su alerta apunta al programador. Falta reimportarlo en n8n y comparar un correo con el dashboard. Texto original: **KPI duplicado:** `workflow_3_reporte.json` usa `vw_kpi_cobertura` (`02_vistas.sql`) y consulta la
    tabla base. Migrar a `vw_compliance_kpi`, `vw_compliance_por_tipo`, `vw_estado_pipeline`; mover a

@@ -6,7 +6,19 @@ import os
 from dataclasses import dataclass, field
 
 
+def _leer_secreto(ruta: str) -> str:
+    """X_FILE=/run/secrets/x (carpeta ./secretos montada en solo lectura): el valor sale del archivo, no del .env."""
+    with open(ruta, encoding="utf-8") as fh:
+        return fh.read().strip()
+
+
 def _env(nombre: str, obligatorio: bool = True, defecto: str = "") -> str:
+    ruta = os.getenv(f"{nombre}_FILE", "").strip()
+    if ruta:
+        valor = _leer_secreto(ruta)
+        if obligatorio and not valor:
+            raise RuntimeError(f"El archivo de {nombre}_FILE esta vacio")
+        return valor
     valor = os.getenv(nombre, defecto).strip()
     # Docker env_file conserva las comillas como texto; bash las consume.
     # Se limpian aqui para que ambos mecanismos funcionen igual.
@@ -116,7 +128,8 @@ def parches_desde_entorno(env=None) -> ConfigParches:
     e = os.environ if env is None else env
 
     def texto(nombre, defecto=""):
-        return _quitar_comillas(e.get(nombre, defecto))
+        ruta = _quitar_comillas(e.get(f"{nombre}_FILE", ""))
+        return _leer_secreto(ruta) if ruta else _quitar_comillas(e.get(nombre, defecto))
 
     def booleano(nombre, defecto):
         return texto(nombre, defecto).lower() in ("true", "1", "yes", "si")

@@ -18,6 +18,7 @@ x-pipeline: &pipeline
   user: "${PIPELINE_USER:-10001}"          # dueño de ./salida (ver README: ./ejecutar.sh preparar). 0 = root
   volumes:
     - ./salida:/app/salida
+    - ./secretos:/run/secrets:ro          # opcional: X_FILE=/run/secrets/x en el .env en vez de X (docs/DESPLIEGUE.md)
     # Certificados internos (opcional): habilita TLS verificado.   - ./certs:/certs:ro
   # El contenedor usa el DNS de Docker, que NO resuelve elcatador.local: completa las IPs reales (o usa --network host).
   extra_hosts:
@@ -69,6 +70,7 @@ services:
       SQL_BASE_DATOS: "${SQL_BASE_DATOS:-AIOPS}"
       SQL_USUARIO: "${DASH_SQL_USUARIO:-svc_aiops_lectura}"
       SQL_CLAVE: "${DASH_SQL_CLAVE:-}"
+      SQL_CLAVE_FILE: "${DASH_SQL_CLAVE_FILE:-}"
       SQL_DRIVER: "${SQL_DRIVER:-ODBC Driver 17 for SQL Server}"
       SQL_ENCRYPT: "${SQL_ENCRYPT:-no}"
       SQL_TRUST_CERT: "${SQL_TRUST_CERT:-yes}"
@@ -82,6 +84,7 @@ services:
       VERSION_TTL: "${VERSION_TTL:-30}"
       GESTION_SQL_USUARIO: "${GESTION_SQL_USUARIO:-}"
       GESTION_SQL_CLAVE: "${GESTION_SQL_CLAVE:-}"
+      GESTION_SQL_CLAVE_FILE: "${GESTION_SQL_CLAVE_FILE:-}"
       GESTION_ADMINS: "${GESTION_ADMINS:-}"
       CONFIAR_CABECERAS_PROXY: "${CONFIAR_CABECERAS_PROXY:-false}"
       FRESCURA_DIAS_MAX: "${FRESCURA_DIAS_MAX:-1}"
@@ -92,10 +95,12 @@ services:
       HSTS: "${HSTS:-false}"
       AUTH_BASIC_USER: "${AUTH_BASIC_USER:-}"
       AUTH_BASIC_PASSWORD: "${AUTH_BASIC_PASSWORD:-}"
+      AUTH_BASIC_PASSWORD_FILE: "${AUTH_BASIC_PASSWORD_FILE:-}"
       PIPELINE_SALIDA: /app/salida
       TZ: America/Santo_Domingo
     volumes:
       - ./salida:/app/salida:ro               # solo para mostrar el resultado de la ultima corrida
+      - ./secretos:/run/secrets:ro
     extra_hosts:                            # misma IP que x-pipeline: el DNS de Docker no resuelve elcatador.local
       - "catsrvdev01.elcatador.local:192.168.67.11"
     read_only: true
