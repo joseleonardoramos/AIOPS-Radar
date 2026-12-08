@@ -319,8 +319,8 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 1. ~~Equipos sin AD y sin OU se descartan en silencio~~ **Hecho en código** (rama `fase-p0-1-no-gobernados`,
    `docs/DECISIONES.md` P0-1): en `conciliar.py` las listas de OU solo filtran objetos de AD; todo equipo con
    agente sin AD es `NO_GOBERNADO`, `en_ad=0`, crítico, fuera del KPI y visible en "Fuera de gobierno" (la vista,
-   la API y la tarjeta ya existían). Falta verlo con datos reales: tras la primera corrida sube `no_gobernados`
-   y baja `descartados_por_filtro.fuera_de_ou`; el compliance no cambia.
+   la API y la tarjeta ya existían). **Validado en `catsrvdkrdvm03` (2026-12-08):** filas 310 → 314, `NO_GOBERNADO` 6
+   (4 rescatados: LAPTOPCAT139, 161, 50 y 91, con EPDR, sin PMP ni AD), equipos de AD 308 sin cambio.
 2. **Corridas del mismo día invisibles:** exponer `MAX(cargado_en) AS ultima_carga` en
    `vw_estado_pipeline` y usar `version_datos` en ETag y frontend (`05-main.js` compara solo la fecha).
    Cambiar juntos: `06_estado_pipeline.sql`, `repo.py`, `service.py`, `schemas.py`,
