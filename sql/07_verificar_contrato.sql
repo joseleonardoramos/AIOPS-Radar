@@ -212,6 +212,7 @@ INSERT INTO @esperadas (vista, columna) VALUES
     ('vw_mfa_kpi', 'solo_nube_sin_registrar'),
     ('vw_mfa_kpi', 'solo_nube_estado_off'),
     ('vw_mfa_kpi', 'buzones_no_personales'),
+    ('vw_mfa_kpi', 'deshabilitados_con_licencia'),
     ('vw_mfa_kpi', 'compliance_pct'),
     ('vw_mfa_detalle', 'snapshot_date'),
     ('vw_mfa_detalle', 'cargado_en'),

@@ -50,6 +50,8 @@
     { key: 'tipo_buzon', label: 'Tipo de buzón', width: '1fr', val: r => BUZONES[r.tipo_buzon] || r.tipo_buzon || '—' },
     COLS[7], COLS_NUBE[4], COLS_NUBE[5],
   ];
+  // P2-22: cuentas deshabilitadas con licencia: alerta de costo, no de MFA
+  const COLS_LICENCIA = [COLS[0], COLS[1], COLS[2], COLS[3], COLS[7], COLS_NUBE[5]];
   const CAUSAS = {
     sin_metodo: 'sin método fuerte registrado', sin_registrar: 'habilitados sin completar el registro',
     estado_off: 'con método registrado pero MFA por usuario desactivado',
@@ -61,6 +63,7 @@
     solo_nube: 'Solo en la nube (fuera del indicador, por revisar)', solo_nube_sin_mfa: 'Solo en la nube sin MFA',
     sin_mfa_causa: 'Sin MFA', solo_nube_causa: 'Solo en la nube sin MFA',
     buzones_no_personales: 'Buzones no personales con inicio de sesión habilitado',
+    deshabilitados_con_licencia: 'Cuentas deshabilitadas con licencia asignada',
   };
 
   const Mfa = {
@@ -135,6 +138,9 @@
         ${t.buzones_no_personales == null ? '' : html`<div class="seccion"><h3>Buzones no personales · fuera del indicador</h3>
           <div class="kpi-detalle" style="margin:0">${link(t.buzones_no_personales, 'buzones_no_personales')} compartidos, salas o reservas con inicio de sesión habilitado.
           ${t.buzones_no_personales ? 'No son personas: bloquea su inicio de sesión en Entra.' : ''}</div></div>`}
+        ${t.deshabilitados_con_licencia == null ? '' : html`<div class="seccion"><h3>Licencias sin uso · fuera del indicador</h3>
+          <div class="kpi-detalle" style="margin:0">${link(t.deshabilitados_con_licencia, 'deshabilitados_con_licencia')} ${t.deshabilitados_con_licencia === 1 ? 'cuenta deshabilitada' : 'cuentas deshabilitadas'} con licencia asignada.
+          ${t.deshabilitados_con_licencia ? 'Es una licencia pagada sin uso: quítala en el centro de administración de Microsoft 365.' : ''}</div></div>`}
         <div class="seccion"><h3>Métodos registrados · usuarios en alcance</h3>
         ${t.metodos.length ? t.metodos.map(m => html`<button type="button" class="pareto" data-action="mfa-drill" data-tenant="${t.tenant}" data-filtro="metodo" data-valor="${m.metodo}">
             <div class="pareto-top"><span>${nombreMetodo(m.metodo)}${marca(m.metodo) ? html` <small style="color:var(--gris)">${marca(m.metodo).trim()}</small>` : ''}</span><b>${fmtN(m.usuarios)}</b></div>
@@ -160,6 +166,7 @@
         title: `${TITULOS[filtro] || filtro}${filtro === 'metodo' ? ': ' + nombreMetodo(valor) : filtro.endsWith('_causa') ? ': ' + CAUSAS[valor] : ''}`,
         subtitle: `${t ? t.tenant_nombre : tenant} · snapshot del ${fmtFecha(this.datos.fecha, 'media')}`,
         columns: filtro.startsWith('solo_nube') ? COLS_NUBE : filtro === 'buzones_no_personales' ? COLS_BUZON
+          : filtro === 'deshabilitados_con_licencia' ? COLS_LICENCIA
           : COLS.concat(A.Gestion.columna({ tipo: 'USUARIO', afecta: 'mfa', clave: r => r.upn, tenant: () => tenant }) || []), filename: `mfa_${tenant}_${filtro}`, noun: 'usuarios', empty: 'Sin usuarios',
         load: () => Api.get('/api/mfa/usuarios', { tenant, filtro, valor: valor || null, fecha: this.fecha }, { channel: 'mfa-u' }),
       });

@@ -20,6 +20,7 @@ KPI_COLS = ("snapshot_date, tenant, tenant_nombre, total_usuarios, invitados, de
             "registrados, admins, admins_sin_mfa, sin_contrasena, solo_nube, solo_nube_con_licencia, "
             "solo_nube_con_mfa, solo_nube_sin_mfa, solo_nube_mfa_pct, sin_mfa_sin_metodo, sin_mfa_sin_registrar, "
             "sin_mfa_estado_off, solo_nube_sin_metodo, solo_nube_sin_registrar, solo_nube_estado_off, buzones_no_personales, "
+            "deshabilitados_con_licencia, "
             "compliance_pct")
 DET_COLS = ("tenant, tenant_nombre, upn, nombre, tipo_usuario, habilitado, sincronizado_ad, es_admin, mfa_registrado, "
             "mfa_capaz, sin_contrasena, metodo_predeterminado, metodos, sin_datos_registro, en_alcance, cumple, motivo, "
@@ -27,7 +28,8 @@ DET_COLS = ("tenant, tenant_nombre, upn, nombre, tipo_usuario, habilitado, sincr
 INT_K = ("total_usuarios", "invitados", "deshabilitados", "en_alcance", "cumplen", "sin_mfa", "registrados", "admins",
          "admins_sin_mfa", "sin_contrasena", "solo_nube", "solo_nube_con_licencia", "solo_nube_con_mfa", "solo_nube_sin_mfa",
          "sin_mfa_sin_metodo", "sin_mfa_sin_registrar", "sin_mfa_estado_off",
-         "solo_nube_sin_metodo", "solo_nube_sin_registrar", "solo_nube_estado_off", "buzones_no_personales")
+         "solo_nube_sin_metodo", "solo_nube_sin_registrar", "solo_nube_estado_off", "buzones_no_personales",
+         "deshabilitados_con_licencia")
 #: vistas MFA -> columnas que usa la pestana (lo verifican /api/diagnostico, tools/verificar_bd.py y sql/07_verificar_contrato.sql)
 CONTRATO_MFA = {"vw_mfa_kpi": tuple(c.strip() for c in KPI_COLS.split(",")),
                 "vw_mfa_detalle": ("snapshot_date", "cargado_en") + tuple(c.strip() for c in DET_COLS.split(","))}
@@ -115,7 +117,7 @@ def resumen(request: Request, fecha: Optional[dt.date] = None):
 
 FILTROS = Literal["sin_mfa", "cumplen", "alcance", "admins_sin_mfa", "registrado_sin_fuerte", "sin_datos",
                   "invitados", "deshabilitados", "solo_nube", "solo_nube_sin_mfa", "metodo", "sin_mfa_causa", "solo_nube_causa",
-                  "buzones_no_personales"]
+                  "buzones_no_personales", "deshabilitados_con_licencia"]
 
 
 @router.get("/usuarios", summary="Usuarios detras de cada numero (drill-down)")
@@ -147,6 +149,7 @@ def usuarios(request: Request, tenant: str = Query(..., max_length=40), filtro: 
         "sin_mfa_causa": lambda r: r["en_alcance"] and r["causa_sin_mfa"] == valor,
         "solo_nube_causa": lambda r: nube(r) and r["causa_sin_mfa"] == valor,
         "buzones_no_personales": lambda r: r["habilitado"] and r["tipo_usuario"] != "Guest" and r["buzon_no_personal"],
+        "deshabilitados_con_licencia": lambda r: not r["habilitado"] and r["con_licencia"],
     }[filtro]
     if filtro == "metodo" and not valor:
         raise HTTPException(422, "El filtro 'metodo' requiere 'valor'")

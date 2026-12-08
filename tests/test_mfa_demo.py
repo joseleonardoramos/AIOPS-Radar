@@ -24,11 +24,20 @@ def test_el_demo_trae_mfa_de_los_dos_tenants(resumen, hoy):
 @pytest.mark.parametrize("filtro,campo", [("sin_mfa", "sin_mfa"), ("cumplen", "cumplen"), ("alcance", "en_alcance"),
                                           ("admins_sin_mfa", "admins_sin_mfa"), ("solo_nube", "solo_nube"),
                                           ("solo_nube_sin_mfa", "solo_nube_sin_mfa"), ("invitados", "invitados"),
-                                          ("buzones_no_personales", "buzones_no_personales")])
+                                          ("buzones_no_personales", "buzones_no_personales"),
+                                          ("deshabilitados_con_licencia", "deshabilitados_con_licencia")])
 def test_cada_numero_coincide_con_su_lista(client, resumen, filtro, campo):
     for t in resumen["tenants"]:
         r = client.get("/api/mfa/usuarios", params={"tenant": t["tenant"], "filtro": filtro})
         assert r.status_code == 200 and len(r.json()) == t[campo], (t["tenant"], filtro)
+
+
+def test_deshabilitadas_con_licencia_son_alerta_de_costo(client, resumen):
+    """P2-22: cuenta deshabilitada en Entra con licencia asignada = licencia pagada sin uso (fuera del indicador)."""
+    assert sum(t["deshabilitados_con_licencia"] for t in resumen["tenants"]) > 0
+    for t in resumen["tenants"]:
+        filas = client.get("/api/mfa/usuarios", params={"tenant": t["tenant"], "filtro": "deshabilitados_con_licencia"}).json()
+        assert all(not f["habilitado"] and f["con_licencia"] and not f["en_alcance"] for f in filas)
 
 
 def test_hay_tendencia_y_la_carga_quedo_registrada(client, resumen):

@@ -278,6 +278,7 @@ SELECT snapshot_date, tenant, MAX(tenant_nombre) AS tenant_nombre,
     SUM(CASE WHEN solo_nube_revisar = 1 AND causa_sin_mfa = 'sin_registrar' THEN 1 ELSE 0 END) AS solo_nube_sin_registrar,
     SUM(CASE WHEN solo_nube_revisar = 1 AND causa_sin_mfa = 'estado_off'    THEN 1 ELSE 0 END) AS solo_nube_estado_off,
     SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND buzon_no_personal = 1 THEN 1 ELSE 0 END) AS buzones_no_personales,
+    SUM(CASE WHEN habilitado = 0 AND con_licencia = 1 THEN 1 ELSE 0 END) AS deshabilitados_con_licencia,
     SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND excepcion_id IS NOT NULL THEN 1 ELSE 0 END) AS excluidos_por_excepcion,
     ROUND(100.0 * SUM(cumple) / NULLIF(SUM(en_alcance), 0), 2) AS compliance_pct,
     MAX(cargado_en) AS cargado_en

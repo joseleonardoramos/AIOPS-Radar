@@ -20,6 +20,7 @@ cumple      = método fuerte registrado (MFA_METODOS_VALIDOS) Y MFA por usuario 
 | En AD fuera de la OU, o deshabilitados en AD | fuera del indicador |
 | Buzón compartido, sala, equipo o reservas (`userPurpose`) | sección "Buzones no personales": la acción es bloquear su inicio de sesión |
 | Excepción vigente `afecta = mfa` (§9.2) | fuera; pestaña Excepciones |
+| Deshabilitados en Entra **con licencia asignada** | sección "Licencias sin uso": alerta de costo, la acción es quitar la licencia |
 
 **Métodos:** con `MFA_FUENTE=metodos` (predeterminado) cuentan los de `MFA_METODOS_VALIDOS`, cuyo valor por defecto es
 Authenticator, códigos TOTP/OTP, FIDO2, Windows Hello, llave macOS y teléfono. El correo, el TAP y las preguntas de seguridad
