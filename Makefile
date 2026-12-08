@@ -1,5 +1,8 @@
 .PHONY: frontend test e2e demo build up down logs job verificar comparar bench api-doc
 PY ?= python
+# Puerto del dashboard: solo la linea PUERTO del .env (como el compose); 8081 si no esta. tr deja solo los digitos (comillas, CR).
+PUERTO ?= $(or $(shell grep -E '^PUERTO=' .env 2>/dev/null | tail -1 | tr -dc '0-9'),8081)
+URL := http://localhost:$(PUERTO)
 
 frontend:     ## compila el frontend a static/
 	$(PY) frontend/build.py
@@ -11,7 +14,7 @@ demo:         ## dashboard con datos de ejemplo en http://localhost:8080
 	MODO_DEMO=true $(PY) -m app.run
 build:
 	docker compose build
-up:           ## dashboard (8081) + programador diario
+up:           ## dashboard (PUERTO) + programador diario
 	docker compose up -d
 down:
 	docker compose down
@@ -20,10 +23,10 @@ logs:
 job:          ## una corrida manual completa
 	docker compose run --rm conciliacion --modo completo
 verificar:    ## ¿la base cumple el contrato? ¿las cifras cuadran?
-	$(PY) tools/verificar_bd.py --url http://localhost:8081
+	$(PY) tools/verificar_bd.py --url $(URL)
 comparar:     ## v1 contra v2 sobre la misma base
-	$(PY) tools/comparar_v1_v2.py --v1 http://localhost:8080 --v2 http://localhost:8081
+	$(PY) tools/comparar_v1_v2.py --v1 http://localhost:8080 --v2 $(URL)
 bench:
-	$(PY) tools/benchmark.py --url http://localhost:8081
+	$(PY) tools/benchmark.py --url $(URL)
 api-doc:
 	PYTHONPATH=. $(PY) tools/gen_api_doc.py

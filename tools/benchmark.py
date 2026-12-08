@@ -4,11 +4,14 @@
 import argparse
 import base64
 import json
+import os
 import sys
 import threading
 import time
 import urllib.error
 import urllib.request
+
+PUERTO = os.environ.get("PUERTO", "8081")   # sin --url: PUERTO del entorno o 8081 (make pasa --url con el del .env)
 
 PANORAMA = ["/api/salud", "/api/fechas?limite=400", "/api/overview", "/api/tendencia-rango?granularidad=dia"]
 ENDPOINTS = ["/api/salud", "/api/overview", "/api/kpi", "/api/cola?limite=5000", "/api/equipos?filtro=sin_epdr", "/api/diferencias", "/api/higiene",
@@ -39,7 +42,7 @@ def pct(xs, p):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--url", default="http://localhost:8081")
+    ap.add_argument("--url", default=f"http://localhost:{PUERTO}")
     ap.add_argument("--auth")
     ap.add_argument("--n", type=int, default=30)
     ap.add_argument("--usuarios", type=int, default=20)

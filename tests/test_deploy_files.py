@@ -212,3 +212,14 @@ def test_la_imagen_del_dashboard_importa_todos_sus_modulos(tmp_path):
 def test_las_herramientas_compilan(script):
     """make verificar/bench/comparar no tienen pruebas propias: al menos que no fallen al arrancar (P2-11 rompio verificar_bd)."""
     compile((RAIZ / "tools" / script).read_text(encoding="utf-8"), script, "exec")
+
+
+def test_make_y_tools_usan_el_puerto_del_env():
+    """P3-19: el .env usa PUERTO=8083 y make verificar/bench apuntaban a 8081 fijo."""
+    mk = (RAIZ / "Makefile").read_text(encoding="utf-8")
+    assert re.search(r"^PUERTO \?= .*\.env", mk, re.M), "el Makefile debe leer PUERTO del .env"
+    for receta in ("verificar", "bench", "comparar"):
+        cuerpo = re.search(rf"^{receta}:.*\n\t(.*)", mk, re.M).group(1)
+        assert "$(URL)" in cuerpo and "8081" not in cuerpo, receta
+    for f in ("verificar_bd.py", "benchmark.py", "comparar_v1_v2.py"):
+        assert 'os.environ.get("PUERTO", "8081")' in (RAIZ / "tools" / f).read_text(encoding="utf-8"), f

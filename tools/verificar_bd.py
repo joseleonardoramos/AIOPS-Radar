@@ -9,8 +9,11 @@ Codigo de salida: 0 todo bien · 1 hay algo que corregir · 2 no se pudo verific
 import argparse
 import base64
 import json
+import os
 import sys
 import urllib.request
+
+PUERTO = os.environ.get("PUERTO", "8081")   # sin --url: PUERTO del entorno o 8081 (make pasa --url con el del .env)
 
 
 def _get(url, auth):
@@ -60,7 +63,7 @@ def imprimir(salud, d):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--url", default="http://localhost:8081")
+    ap.add_argument("--url", default=f"http://localhost:{PUERTO}")
     ap.add_argument("--auth", help="usuario:clave si el dashboard tiene AUTH_BASIC")
     ap.add_argument("--directo", action="store_true")
     a = ap.parse_args()

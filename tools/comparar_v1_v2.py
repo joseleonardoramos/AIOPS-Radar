@@ -8,8 +8,11 @@ Codigo de salida: 0 sin diferencias reales · 1 hay diferencias.
 import argparse
 import base64
 import json
+import os
 import sys
 import urllib.request
+
+PUERTO = os.environ.get("PUERTO", "8081")   # sin --url: PUERTO del entorno o 8081 (make pasa --url con el del .env)
 
 
 def get(base, path, auth=None):
@@ -55,7 +58,7 @@ def diff(a, b):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--v1", default="http://localhost:8080")
-    ap.add_argument("--v2", default="http://localhost:8081")
+    ap.add_argument("--v2", default=f"http://localhost:{PUERTO}")
     ap.add_argument("--auth1")
     ap.add_argument("--auth2")
     a = ap.parse_args()
