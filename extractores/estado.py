@@ -5,6 +5,7 @@ import tempfile
 
 NOMBRE_ULTIMA = "ultima_corrida.json"
 NOMBRE_HISTORIAL = "corridas.jsonl"
+HISTORIAL_MAX_BYTES = 5 * 1024 * 1024   # ~5 MB: miles de corridas; al pasarlo se guarda una sola copia (.1)
 
 
 def escribir_estado(carpeta, datos):
@@ -20,7 +21,10 @@ def escribir_estado(carpeta, datos):
         if os.path.exists(tmp):
             os.unlink(tmp)
         raise
-    with open(os.path.join(carpeta, NOMBRE_HISTORIAL), "a", encoding="utf-8") as fh:
+    historial = os.path.join(carpeta, NOMBRE_HISTORIAL)
+    if os.path.exists(historial) and os.path.getsize(historial) > HISTORIAL_MAX_BYTES:
+        os.replace(historial, historial + ".1")
+    with open(historial, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(datos, ensure_ascii=False, default=str) + "\n")
     return destino
 

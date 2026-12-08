@@ -173,7 +173,6 @@ DESCONOCIDO (ver `DECISIONES_PARCHES.md`).
 ├── extractores/  main · programador · guardia · estado · http_util · config · normalizar · conciliar
 │                 cargar_sql · fuente_admanager · fuente_patchmanager · fuente_epdr · fuente_entra_mfa
 │                 fuente_metodos_mfa · mfa_main · mfa_sql · sql_util · prueba_conciliacion
-│                 programador.py.bk ← respaldo suelto, eliminar
 ├── app/          run · main · config · db · middleware · routes · mfa_routes · service · repo · schemas
 │   └── demo/     mundo.py · parches.py · mfa.py (pasan por el pipeline real) · seed.py · views_sqlite.sql
 ├── frontend/     build.py · src/{index.template.html, css/, js/00-core … 05-main}
@@ -362,7 +361,7 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 20. ~~Cadena ODBC común en `extractores/sql_util.py`~~ **Hecho** (rama `fase-p3-20-odbc`): conciliación, MFA y parches conectan con `sql_util.conectar(app)` (variables `SQL_*`, comillas limpiadas como `config._env`); `ConfigSQL` se retiró. La conciliación ahora escapa la clave y respeta `SQL_PUERTO`, `SQL_ENCRYPT` y `SQL_TRUST_CERT`, como ya hacían MFA y parches. **Validado en `catsrvdkrdvm03` (2026-12-08):** conciliación con 319 filas, CARGADA. El dashboard conserva la suya en `app/db.py` (su imagen no lleva `extractores/`).
 21. ~~`docker-compose.hosts.yml` con `COMPLETA_LA_IP_AQUI`; dashboard sin `extra_hosts`~~ **Hecho** (rama `fase-p3-21-hosts`): el dashboard lleva en el compose el mismo `extra_hosts` de `catsrvdev01` que `x-pipeline` y `docker-compose.hosts.yml` se retiró. Si cambia la IP del SQL, se cambia en los dos sitios del compose (una prueba exige que coincidan).
 22. ~~Orden SQL~~ **Hecho** (ya en `desplegar.sh/.ps1` desde E0; `test_desplegar_incluye_mfa_en_su_orden` lo exige): 00, 01, 02, 03, 10, 05, 06, 08, 09, 04; el 07 se corre aparte con `svc_aiops_lectura` (10 antes de 05, 08 y 09: sus vistas leen `vw_excepcion`).
-23. Limpieza: `programador.py.bk`, comentarios de parche en HTML, footer sin MFA, vistas sobrantes de
+23. Limpieza. **Hecho en parte** (rama `fase-p3-23-limpieza`): `programador.py.bk` borrado; `corridas.jsonl` rota a `.1` al pasar 5 MB (`estado.HISTORIAL_MAX_BYTES`); `_bool`/`_int` limpian comillas vía `_env`; `necesita_todas` quitada; `tools/benchmark.py` escribe el JSON en UTF-8. Pendiente: comentarios de parche en HTML, footer sin MFA, vistas sobrantes de
     v1 (`vw_fechas_disponibles`, `vw_trayectoria_equipo`, `vw_compliance_semanal`,
     `vw_compliance_mensual`, `vw_equipos_reincidentes`), `TOP 100 PERCENT … ORDER BY`, rotación de
     `corridas.jsonl`, `_bool`/`_int` sin limpiar comillas, variable `necesita_todas`, codificación en

@@ -17,12 +17,12 @@ def _env(nombre: str, obligatorio: bool = True, defecto: str = "") -> str:
     return valor
 
 def _bool(nombre: str, defecto: str = "false") -> bool:
-    return os.getenv(nombre, defecto).strip().lower() in ("true", "1", "yes", "si")
+    return _env(nombre, False, defecto).lower() in ("true", "1", "yes", "si")
 
 
 def _int(nombre: str, defecto: int) -> int:
     try:
-        return int(os.getenv(nombre, str(defecto)))
+        return int(_env(nombre, False, str(defecto)))
     except ValueError:
         return defecto
 

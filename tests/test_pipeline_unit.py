@@ -300,3 +300,24 @@ def test_ejecutar_pipeline_real_corta_una_corrida_colgada(tmp_path, monkeypatch)
     inicio = time.time()
     codigo, cola = programador.ejecutar_pipeline(cfg)
     assert codigo == 124 and time.time() - inicio < 30 and any("cortada" in l for l in cola)
+
+
+def test_el_historial_de_corridas_rota_al_pasar_el_limite(tmp_path, monkeypatch):
+    """P3-23: corridas.jsonl crecia sin limite (4 corridas/dia). Al pasar el tope se mueve a .1 y empieza otro."""
+    monkeypatch.setattr(estado, "HISTORIAL_MAX_BYTES", 200)
+    for n in range(10):
+        estado.escribir_estado(str(tmp_path), {"estado": "OK", "n": n, "relleno": "x" * 40})
+    actual = (tmp_path / estado.NOMBRE_HISTORIAL).read_text(encoding="utf-8").splitlines()
+    viejo = (tmp_path / (estado.NOMBRE_HISTORIAL + ".1")).read_text(encoding="utf-8").splitlines()
+    assert json.loads(actual[-1])["n"] == 9 and len(actual) < 10 and viejo
+    assert not (tmp_path / (estado.NOMBRE_HISTORIAL + ".2")).exists()
+
+
+def test_bool_e_int_limpian_comillas_como_env(monkeypatch):
+    """P3-23: env_file conserva las comillas; _env las limpiaba pero _bool e _int no ("true" entre comillas daba False)."""
+    import config
+    monkeypatch.setenv("X_BOOL", '"true"')
+    monkeypatch.setenv("X_INT", "'45'")
+    assert config._bool("X_BOOL") is True and config._int("X_INT", 7) == 45
+    monkeypatch.setenv("X_INT", "no")
+    assert config._int("X_INT", 7) == 7

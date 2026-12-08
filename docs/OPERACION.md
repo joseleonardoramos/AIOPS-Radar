@@ -4,7 +4,7 @@
 | Para | Comando |
 |---|---|
 | Una corrida manual completa | `docker compose run --rm conciliacion --modo completo` (agrega `--forzar` solo si la guardia la rechazo y **sabes** que el resultado es correcto) |
-| Ver por que fallo la ultima | `cat salida/ultima_corrida.json` · historial: `salida/corridas.jsonl` · el dashboard lo muestra en un banner |
+| Ver por que fallo la ultima | `cat salida/ultima_corrida.json` · historial: `salida/corridas.jsonl` (al pasar 5 MB se mueve a `corridas.jsonl.1`) · el dashboard lo muestra en un banner |
 | Logs | `docker compose logs -f programador` · `docker compose logs -f dashboard` (incluye quien exporto que) |
 | Estado | `curl localhost:8081/healthz` · `/readyz` (toca la BD) · `/api/salud` · `/api/consistencia` |
 | Verificar la BD | `python tools/verificar_bd.py --url http://localhost:8081` |

@@ -200,7 +200,6 @@ def main():
     errores = {}
     eq_ad, eq_pmp, eq_epdr = [], [], []
 
-    necesita_todas = not args.solo
     if args.solo in (None, "ad"):
         eq_ad, errores["ad"] = extraer(
             "ADManager", lambda: ExtractorADManager(cfg["admanager"]))

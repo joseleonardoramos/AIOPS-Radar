@@ -79,7 +79,8 @@ def main():
     res["carga"] = {"usuarios": a.usuarios, "peticiones": len(lat), "segundos": dur, "errores": errs[0], "p50": pct(lat, 50), "p95": pct(lat, 95)}
     print(f"\n{a.usuarios} usuarios abriendo el panorama a la vez: {len(lat)} peticiones en {dur:.2f}s p50={res['carga']['p50']:.0f} ms p95={res['carga']['p95']:.0f} ms errores={errs[0]}")
     if a.json:
-        json.dump(res, open(a.json, "w"), indent=1)
+        with open(a.json, "w", encoding="utf-8") as fh:
+            json.dump(res, fh, indent=1, ensure_ascii=False)
     return 1 if errs[0] else 0
 
 
