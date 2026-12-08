@@ -6,6 +6,7 @@ Usa la misma conexion de solo lectura del dashboard (request.app.state.svc.repo.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
 from collections import Counter
 from typing import Literal, Optional
@@ -52,6 +53,21 @@ def _kpi(r: dict) -> dict:
     return out
 
 
+def _corrida(request: Request) -> Optional[dict]:
+    """Como salio la ultima carga MFA por tenant (la escribe mfa_main.py). Solo estado y motivo: las cifras salen de SQL."""
+    svc = getattr(request.app.state, "svc", None)
+    salida = getattr(request.app.state, "mfa_salida", None) or (svc.cfg.pipeline_salida if svc else None)
+    try:
+        with open(os.path.join(salida, "ultima_corrida_mfa.json"), encoding="utf-8") as fh:
+            d = json.load(fh)
+        ts = d["tenants"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return {"fecha": d.get("fecha"), "fin": d.get("fin"),
+            "tenants": [{"tenant": k, "nombre": v.get("nombre"), "estado": v.get("estado"), "motivo": v.get("motivo")}
+                        for k, v in sorted(ts.items())]}
+
+
 def _fechas(db, s) -> list[str]:
     return [str(r["snapshot_date"])[:10] for r in db.query(
         f"SELECT DISTINCT snapshot_date FROM {s}vw_mfa_kpi ORDER BY snapshot_date DESC")]
@@ -92,7 +108,7 @@ def resumen(request: Request, fecha: Optional[dt.date] = None):
         k["meta_pct"] = META
         k["brecha_a_meta"] = max(0, -(-int(k["en_alcance"] * META) // 100) - k["cumplen"])
         tenants.append(k)
-    return {"fecha": f, "es_ultimo": f == _fechas(db, s)[0], "meta_pct": META, "tenants": tenants}
+    return {"fecha": f, "es_ultimo": f == _fechas(db, s)[0], "meta_pct": META, "tenants": tenants, "corrida": _corrida(request)}
 
 
 FILTROS = Literal["sin_mfa", "cumplen", "alcance", "admins_sin_mfa", "registrado_sin_fuerte", "sin_datos",

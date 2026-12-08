@@ -14,11 +14,13 @@ from __future__ import annotations
 
 import argparse
 import csv
+import datetime as dt
 import json
 import logging
 import os
 import sys
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -171,6 +173,7 @@ def main(argv=None, conectar=None, graph_factory=Graph) -> int:
             r.update(estado="ERROR", motivo=f"{type(e).__name__}: {str(e)[:300]}"); log.exception("[%s] fallo", t["nombre"])
     if conn is not None:
         conn.close()
+    resultado["fin"] = dt.datetime.now(ZoneInfo(os.environ.get("TZ", "America/Santo_Domingo"))).isoformat(timespec="seconds")
     (salida / "ultima_corrida_mfa.json").write_text(json.dumps(resultado, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(resultado, ensure_ascii=False))
     return 0 if ok == len(tenants) else (2 if ok else 3)

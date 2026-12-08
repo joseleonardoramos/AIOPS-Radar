@@ -775,8 +775,17 @@
     render(d) {
       setHTML($('#mfa-fecha'), d.es_ultimo ? html`Snapshot del <b>${fmtFecha(d.fecha, 'larga')}</b>`
         : html`Viendo el <b>${fmtFecha(d.fecha, 'larga')}</b> <button class="boton" type="button" data-action="mfa-hoy">Ir al último</button>`);
-      if (!d.tenants.length) { setHTML($('#mfa-contenido'), '<div class="vacio">Sin tenants en este snapshot</div>'); return; }
-      setHTML($('#mfa-contenido'), html`<div class="grid g2">${d.tenants.map(t => this.tarjeta(t))}</div>`);
+      if (!d.tenants.length) { setHTML($('#mfa-contenido'), html`${this.corrida(d)}<div class="vacio">Sin tenants en este snapshot</div>`); return; }
+      setHTML($('#mfa-contenido'), html`${this.corrida(d)}<div class="grid g2">${d.tenants.map(t => this.tarjeta(t))}</div>`);
+    },
+    /* P2-13: como salio la ultima carga MFA (salida/ultima_corrida_mfa.json). Un tenant que no publico se avisa con su motivo. */
+    corrida(d) {
+      const c = d.corrida; if (!c) return '';
+      const hora = c.fin ? String(c.fin).slice(11, 16) : '', cuando = html`${fmtFecha(c.fecha, 'media')}${hora ? ' ' + hora : ''}`;
+      const malos = c.tenants.filter(x => x.estado !== 'OK' && x.estado !== 'DIAGNOSTICO');
+      if (!malos.length) return html`<p class="nota-vista">Última carga MFA: ${cuando} · todos los tenants publicados.</p>`;
+      return html`${malos.map(x => html`<div class="aviso alerta" role="alert"><span><b>${x.nombre || x.tenant}: la carga MFA del ${cuando} no se publicó (${x.estado}).</b>
+        ${x.motivo || 'Sin motivo registrado.'} Sus cifras siguen siendo las del último snapshot publicado. Revisa salida/ultima_corrida_mfa.json y el log del programador.</span></div>`)}`;
     },
     chip(t, n, filtro, texto, tono) {
       if (n == null) return '';

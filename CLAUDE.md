@@ -343,7 +343,7 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 10. Módulo de parches (`docs/PARCHES_*`): implementado en fases 1–8 e integrado en `main`; falta validación real en `catsrvdev01` (`PMP_PATCH_AUTHTOKEN`).
 11. ~~MFA en `desplegar.sh/.ps1`, contrato, `/api/diagnostico`, `tools/verificar_bd.py`~~ **Hecho** (rama `fase-p2-11-mfa-despliegue`): `CONTRATO_MFA` en `mfa_routes.py`, en 07 y en el diagnóstico (sin desplegar no es error; desplegado incompleto sí).
 12. ~~`META_MFA` y `SQL_SCHEMA` al servicio dashboard del compose~~ **Hecho** (misma rama).
-13. Estado MFA por tenant en el dashboard (`ultima_corrida_mfa.json`).
+13. ~~Estado MFA por tenant en el dashboard~~ **Hecho** (rama `fase-p2-13-estado-mfa`): `/api/mfa/resumen` trae `corrida` (estado y motivo por tenant de `ultima_corrida_mfa.json`, que ahora anota `fin`); la pestaña avisa del tenant que no publicó.
 14. `tests/fakes/entra.py` y suite `test_mfa_*`.
 15. MFA en el modo demo.
 16. Frontend MFA: `NO_CUMPLEN_SOLOS` con TAP; texto neutral de "Cumple"; fecha y versión de datos.
