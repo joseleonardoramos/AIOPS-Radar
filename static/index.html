@@ -27,7 +27,6 @@
   <button role="tab" data-action="vista" data-vista="trayectoria" aria-selected="false">Trayectoria</button>
   <button role="tab" data-action="vista" data-vista="diferencias" aria-selected="false">Diferencias de inventario</button>
   <button role="tab" data-action="vista" data-vista="higiene" aria-selected="false">Higiene de AD</button>
-  <!-- 1) En <nav>, después de "Higiene de AD": -->
   <button role="tab" data-action="vista" data-vista="mfa" aria-selected="false">MFA</button>
   <button role="tab" data-action="vista" data-vista="parches" aria-selected="false">Parches</button>
   <button role="tab" data-action="vista" data-vista="excepciones" aria-selected="false">Excepciones</button>
@@ -101,7 +100,6 @@
   <div class="tarjeta"><h3>Objetos candidatos a limpieza</h3><div class="aviso info"><span>Estos equipos están <b>fuera del indicador de compliance</b> a propósito: no son incumplimiento, son higiene de Active Directory. Depurarlos sube el indicador sin instalar un solo agente.</span></div><div id="error-higiene"></div><div id="grid-higiene"></div></div>
 </section>
 
-<!-- 2) Dentro de <main>, después de la sección vista-higiene: -->
 <section class="vista" id="vista-mfa" role="tabpanel">
   <div class="tarjeta" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
     <div><h3 style="margin:0 0 4px">Cumplimiento MFA por tenant</h3>
@@ -112,6 +110,7 @@
     <div class="contador" id="mfa-fecha"></div>
   </div>
   <div id="mfa-contenido"></div>
+  <footer class="pie-vista">Fuente: vw_mfa_kpi y vw_mfa_detalle (Microsoft Graph y ADManager Plus) · Denominador: usuarios habilitados, no invitados, activos en AD y dentro de la OU de su tenant.</footer>
 </section>
 
 <section class="vista" id="vista-parches" role="tabpanel">

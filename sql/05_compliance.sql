@@ -257,10 +257,11 @@ GO
 
 /* ---------------------------------------------------------------------
    VISTA 6 - Cola de trabajo priorizada.
-   Lo que el equipo de soporte abre cada manana.
+   Lo que el equipo de soporte abre cada manana. Una vista no garantiza orden: al consultarla,
+   ORDER BY severidad, dias_incumpliendo DESC, host.
    --------------------------------------------------------------------- */
 CREATE OR ALTER VIEW dbo.vw_compliance_cola_trabajo AS
-SELECT TOP 100 PERCENT
+SELECT
     a.severidad,
     CASE a.severidad
         WHEN 1 THEN 'CRITICO'
@@ -272,8 +273,7 @@ SELECT TOP 100 PERCENT
     a.host, a.tipo_equipo, a.asignado_a, a.ad_ou,
     a.motivo_incumplimiento, a.accion,
     a.dias_incumpliendo, a.rango_antiguedad
-FROM dbo.vw_compliance_antiguedad a
-ORDER BY a.severidad, a.dias_incumpliendo DESC, a.host;
+FROM dbo.vw_compliance_antiguedad a;
 GO
 
 /* ---------------------------------------------------------------------

@@ -230,3 +230,27 @@ def test_make_y_tools_usan_el_puerto_del_env():
         assert "$(URL)" in cuerpo and "8081" not in cuerpo, receta
     for f in ("verificar_bd.py", "benchmark.py", "comparar_v1_v2.py"):
         assert 'os.environ.get("PUERTO", "8081")' in (RAIZ / "tools" / f).read_text(encoding="utf-8"), f
+
+
+VISTAS_V1 = ("vw_fechas_disponibles", "vw_trayectoria_equipo", "vw_compliance_semanal", "vw_compliance_mensual", "vw_equipos_reincidentes")
+
+
+def test_las_vistas_de_la_v1_se_retiran_al_desplegar():
+    """P3-23: la v1 (8080) esta apagada; sus vistas no se crean y el despliegue las borra si quedan en AIOPS."""
+    sql = "\n".join(f.read_text(encoding="utf-8") for f in sorted((RAIZ / "sql").glob("0*.sql")))
+    for v in VISTAS_V1:
+        assert re.search(rf"DROP VIEW IF EXISTS[^;]*dbo\.{v}\b", sql), v
+        assert not re.search(rf"CREATE (OR ALTER )?VIEW dbo\.{v}\b", sql), v
+
+
+def test_ninguna_vista_finge_un_orden_con_top_100_percent():
+    """P3-23: SQL Server ignora el ORDER BY de una vista con TOP 100 PERCENT; el orden va en la consulta."""
+    for f in (RAIZ / "sql").glob("*.sql"):
+        assert "TOP 100 PERCENT" not in f.read_text(encoding="utf-8"), f.name
+
+
+def test_la_plantilla_no_tiene_instrucciones_de_parche_y_mfa_tiene_su_pie():
+    html = (RAIZ / "frontend" / "src" / "index.template.html").read_text(encoding="utf-8")
+    assert "<!-- 1)" not in html and "<!-- 2)" not in html
+    mfa = html.split('id="vista-mfa"', 1)[1].split("</section>", 1)[0]
+    assert 'class="pie-vista"' in mfa and "vw_mfa_kpi" in mfa

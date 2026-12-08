@@ -158,6 +158,11 @@ GO
 PRINT 'Vistas creadas o actualizadas.';
 GO
 
+/* Vistas de la v1 (8080, apagada): ya no se crean; se borran si quedaron en AIOPS. */
+DROP VIEW IF EXISTS dbo.vw_fechas_disponibles, dbo.vw_trayectoria_equipo, dbo.vw_compliance_semanal,
+                    dbo.vw_compliance_mensual, dbo.vw_equipos_reincidentes;
+GO
+
 SELECT name AS vista, modify_date AS modificada
 FROM sys.views WHERE name LIKE 'vw_%' ORDER BY name;
 GO
