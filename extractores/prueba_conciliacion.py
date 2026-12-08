@@ -18,13 +18,11 @@ from config import ConfigUmbrales
 
 UMBRALES = ConfigUmbrales(dias_inactivo_ad=90, dias_agente_mudo=30,
                           excluir_servidores=False,
-                          excluir_deshabilitados=False,
                           ou_excluidas=[], ou_incluidas=[])
 
 OU_FILTRO = ["DESKTOP COMPUTERS", "SERVERS", "LAPTOP COMPUTERS"]
 UMBRALES_FILTRO = ConfigUmbrales(dias_inactivo_ad=90, dias_agente_mudo=30,
                                  excluir_servidores=False,
-                                 excluir_deshabilitados=False,
                                  ou_excluidas=[], ou_incluidas=OU_FILTRO)
 
 CASOS_HOST = [

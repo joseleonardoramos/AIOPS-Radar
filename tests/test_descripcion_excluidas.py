@@ -4,7 +4,7 @@ from config import ConfigUmbrales
 
 
 def umbrales(**kw):
-    base = dict(dias_inactivo_ad=90, dias_agente_mudo=30, excluir_servidores=False, excluir_deshabilitados=True,
+    base = dict(dias_inactivo_ad=90, dias_agente_mudo=30, excluir_servidores=False,
                 ou_excluidas=[], ou_incluidas=["SERVERS"])
     base.update(kw)
     return ConfigUmbrales(**base)

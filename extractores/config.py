@@ -79,7 +79,6 @@ class ConfigUmbrales:
     dias_inactivo_ad: int           # sobre esto, objeto AD = fantasma
     dias_agente_mudo: int           # sobre esto, agente no cuenta como cobertura
     excluir_servidores: bool
-    excluir_deshabilitados: bool    # objetos Disabled fuera del KPI
     ou_excluidas: list = field(default_factory=list)
     # Lista blanca. Si esta definida, SOLO estas OUs entran al reporte.
     ou_incluidas: list = field(default_factory=list)
@@ -190,7 +189,6 @@ def cargar():
             dias_inactivo_ad=_int("UMBRAL_DIAS_INACTIVO_AD", 90),
             dias_agente_mudo=_int("UMBRAL_DIAS_AGENTE_MUDO", 30),
             excluir_servidores=_bool("EXCLUIR_SERVIDORES"),
-            excluir_deshabilitados=_bool("EXCLUIR_DESHABILITADOS", "true"),
             ou_excluidas=_lista_ous("OU_EXCLUIDAS"),
             ou_incluidas=_lista_ous("OU_INCLUIDAS"),
             umbral_caida_pct=float(_int("UMBRAL_CAIDA_PCT", 30)),

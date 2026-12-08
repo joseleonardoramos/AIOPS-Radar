@@ -99,7 +99,7 @@ def test_deduplicar_conserva_orden_y_registros_sin_host():
 
 def test_el_orden_de_la_api_ya_no_cambia_el_estado_del_equipo():
     """Antes: [instalado, desinstalado-viejo] -> AGENTE_FALLIDO y al reves -> COMPLETO (mismo equipo)."""
-    u = ConfigUmbrales(90, 30, False, False, [], [])
+    u = ConfigUmbrales(90, 30, False, [], [])
     a = {"host": "LAPTOPCAT1", "habilitado": True, "dias_sin_logon": 1, "nunca_logon": False, "sin_logon_esperado": False, "ou": "Laptop Computers/X",
          "tipo_equipo": "Laptop", "distinguished_name": ""}
     e = {"host": "LAPTOPCAT1", "dias_sin_ver": 1, "tipo_equipo": "Laptop", "ou_epdr": "Laptop Computers/X"}
@@ -116,7 +116,7 @@ def test_el_orden_de_la_api_ya_no_cambia_el_estado_del_equipo():
 @pytest.mark.parametrize("ou_epdr", ["", "Computers/Sin OU", "Servers Deshabilitados/X"])
 def test_equipo_con_agente_sin_ad_es_no_gobernado_aunque_su_ou_no_pase_los_filtros(ou_epdr):
     """Las listas de OU solo filtran objetos de AD: un agente sin AD nunca se descarta en silencio."""
-    u = ConfigUmbrales(90, 30, False, True, ["SERVERS DESHABILITADOS"], ["DESKTOP COMPUTERS", "SERVERS", "LAPTOP COMPUTERS"])
+    u = ConfigUmbrales(90, 30, False, ["SERVERS DESHABILITADOS"], ["DESKTOP COMPUTERS", "SERVERS", "LAPTOP COMPUTERS"])
     e = {"host": "PCDESCONOCIDO", "dias_sin_ver": 1, "tipo_equipo": "Laptop", "ou_epdr": ou_epdr}
     filas, desc = conciliar.conciliar([], [], [e], u, fecha="2026-12-07")
     assert [(f["host"], f["estado"], f["en_ad"], f["critico"]) for f in filas] == [("PCDESCONOCIDO", "NO_GOBERNADO", False, True)]
@@ -124,11 +124,23 @@ def test_equipo_con_agente_sin_ad_es_no_gobernado_aunque_su_ou_no_pase_los_filtr
 
 
 def test_los_filtros_de_ou_siguen_aplicando_a_los_equipos_de_ad():
-    u = ConfigUmbrales(90, 30, False, True, ["SERVERS DESHABILITADOS"], ["DESKTOP COMPUTERS", "SERVERS", "LAPTOP COMPUTERS"])
+    u = ConfigUmbrales(90, 30, False, ["SERVERS DESHABILITADOS"], ["DESKTOP COMPUTERS", "SERVERS", "LAPTOP COMPUTERS"])
     base = {"habilitado": True, "dias_sin_logon": 1, "nunca_logon": False, "sin_logon_esperado": False, "tipo_equipo": "Servidor", "distinguished_name": ""}
     fuera, excluido = dict(base, host="PCCOMPUTERS", ou="Computers"), dict(base, host="CATSRVOLD", ou="Servers/Servers Deshabilitados")
     filas, desc = conciliar.conciliar([fuera, excluido], [], [], u, fecha="2026-12-07")
     assert filas == [] and (desc["fuera_de_ou"], desc["ou_excluida"]) == (1, 1)
+
+
+# ------------------------------------------------------------------ deshabilitados en AD (CLAUDE.md §10 P1-8)
+def test_equipo_deshabilitado_en_ad_no_se_descarta_queda_fuera_del_kpi():
+    """Antes EXCLUIR_DESHABILITADOS=true lo tiraba entero: con agente activo desaparecia y la higiene no lo veia."""
+    u = ConfigUmbrales(90, 30, False, [], ["LAPTOP COMPUTERS"])
+    a = {"host": "LAPTOPCAT7", "habilitado": False, "dias_sin_logon": 200, "nunca_logon": False, "sin_logon_esperado": False,
+         "ou": "Laptop Computers", "tipo_equipo": "Laptop", "distinguished_name": ""}
+    e = {"host": "LAPTOPCAT7", "dias_sin_ver": 1, "tipo_equipo": "Laptop", "ou_epdr": "Laptop Computers"}
+    filas, desc = conciliar.conciliar([a], [], [e], u, fecha="2026-12-08")
+    assert [(f["host"], f["en_ad"], f["ad_vigente"]) for f in filas] == [("LAPTOPCAT7", True, False)]   # fuera del denominador
+    assert "deshabilitado" not in desc
 
 
 # ------------------------------------------------------------------ secretos (defecto 5)
@@ -156,13 +168,13 @@ def test_snapshot_usa_la_fecha_local_no_la_utc(monkeypatch):
         def now(cls, tz=None):
             return cls(2026, 10, 23, 1, 30, tzinfo=dt.timezone.utc).astimezone(tz)
     monkeypatch.setattr(conciliar, "datetime", Falso)
-    u = ConfigUmbrales(90, 30, False, False, [], [])
+    u = ConfigUmbrales(90, 30, False, [], [])
     assert conciliar.fecha_snapshot(u) == "2026-10-22"
     assert Falso.now(dt.timezone.utc).date().isoformat() == "2026-10-23"          # lo que daba el codigo original
 
 
 def test_fecha_snapshot_zona_invalida_cae_a_utc():
-    assert conciliar.fecha_snapshot(ConfigUmbrales(90, 30, False, False, [], [], zona_horaria="No/Existe"))
+    assert conciliar.fecha_snapshot(ConfigUmbrales(90, 30, False, [], [], zona_horaria="No/Existe"))
 
 
 # ------------------------------------------------------------------ reintentos HTTP

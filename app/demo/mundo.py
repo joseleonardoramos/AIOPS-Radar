@@ -54,7 +54,7 @@ FUERA = [
 ]
 SIN_AD = [("CATSRVWEB01", "Servidor", 1, 1), ("CATSRVDMZ01", "Servidor", 0, 1)]      # host, tipo, en SoM, en EPDR
 TIPO_EPDR = {"Desktop": 1, "Laptop": 2, "Servidor": 3}
-UMBRALES = SimpleNamespace(ou_incluidas=[], ou_excluidas=[], excluir_deshabilitados=True, excluir_servidores=False,
+UMBRALES = SimpleNamespace(ou_incluidas=[], ou_excluidas=[], excluir_servidores=False,
                            dias_agente_mudo=30, dias_inactivo_ad=90, zona_horaria="America/Santo_Domingo")
 
 
