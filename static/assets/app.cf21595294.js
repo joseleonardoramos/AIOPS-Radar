@@ -790,7 +790,9 @@
       const c = d.corrida; if (!c) return '';
       const hora = c.fin ? String(c.fin).slice(11, 16) : '', cuando = html`${fmtFecha(c.fecha, 'media')}${hora ? ' ' + hora : ''}`;
       const malos = c.tenants.filter(x => x.estado !== 'OK' && x.estado !== 'DIAGNOSTICO');
-      if (!malos.length) return html`<p class="nota-vista">Última carga MFA: ${cuando} · todos los tenants publicados.</p>`;
+      /* Solo trae los tenants de ESA corrida (--tenant carga uno): se nombran, para no dar por recargado a otro */
+      const nombres = c.tenants.map(x => x.nombre || x.tenant).join(', ');
+      if (!malos.length) return html`<p class="nota-vista">Última carga MFA: ${cuando} · ${c.tenants.length === 1 ? 'publicado' : 'publicados'}: ${nombres}.</p>`;
       return html`${malos.map(x => html`<div class="aviso alerta" role="alert"><span><b>${x.nombre || x.tenant}: la carga MFA del ${cuando} no se publicó (${x.estado}).</b>
         ${x.motivo || 'Sin motivo registrado.'} Sus cifras siguen siendo las del último snapshot publicado. Revisa salida/ultima_corrida_mfa.json y el log del programador.</span></div>`)}`;
     },

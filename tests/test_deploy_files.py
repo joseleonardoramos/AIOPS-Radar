@@ -206,3 +206,9 @@ def test_la_imagen_del_dashboard_importa_todos_sus_modulos(tmp_path):
               "[importlib.import_module('app.' + m.name) for m in pkgutil.iter_modules(app.__path__) if m.name != 'demo']")
     r = subprocess.run([sys.executable, "-c", codigo], cwd=str(tmp_path), capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-800:]
+
+
+@pytest.mark.parametrize("script", sorted(p.name for p in (RAIZ / "tools").glob("*.py")))
+def test_las_herramientas_compilan(script):
+    """make verificar/bench/comparar no tienen pruebas propias: al menos que no fallen al arrancar (P2-11 rompio verificar_bd)."""
+    compile((RAIZ / "tools" / script).read_text(encoding="utf-8"), script, "exec")
