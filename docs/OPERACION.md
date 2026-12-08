@@ -26,6 +26,7 @@ Codigos de `parches_main.py`: `0` cargado · `1` extraccion · `3` guardia · `4
 | `HTTPError 401… not authorized to perform this operation in the domain` (ADManager) | El token es valido pero la delegacion no cubre ese dominio | Delegation > Help Desk Delegation: rol *All Computers Report* sobre `elcatador.local` |
 | `Login failed for user` | Clave mal puesta (docker compose v1 conserva las comillas del `.env`) | Quita las comillas o usa compose v2 |
 | Dashboard: «Falta un objeto en la base de datos» | No se ejecutaron `05_compliance.sql` / `06_estado_pipeline.sql` | `sql/desplegar.sh` |
+| Dashboard: «Falta una columna esperada» en todas las pestañas tras actualizar | La imagen nueva lee `vw_estado_pipeline.ultima_carga` y no se re-ejecuto `06_estado_pipeline.sql` | Ejecuta `06` y luego `07` en `catsrvdev01` **antes** de desplegar el dashboard |
 | Dashboard: «Permiso denegado» | `svc_aiops_lectura` sin `SELECT` en una vista | `07_verificar_contrato.sql` dice cual |
 | Banner amarillo «Los datos no cuadran entre si» | Dos vistas SQL dicen cosas distintas | `/api/consistencia` indica la comprobacion; se corrige la **vista** |
 | `PermissionError` al escribir `salida/` | El dueño de `./salida` no es el del contenedor | `./ejecutar.sh preparar` o `PIPELINE_USER=0` |

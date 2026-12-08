@@ -16,6 +16,7 @@ INSERT INTO @esperadas (vista, columna) VALUES
     ('vw_estado_pipeline', 'ultimo'),
     ('vw_estado_pipeline', 'dias_historico'),
     ('vw_estado_pipeline', 'filas_totales'),
+    ('vw_estado_pipeline', 'ultima_carga'),
     ('vw_compliance_detalle', 'snapshot_date'),
     ('vw_compliance_detalle', 'host'),
     ('vw_compliance_detalle', 'tipo_equipo'),

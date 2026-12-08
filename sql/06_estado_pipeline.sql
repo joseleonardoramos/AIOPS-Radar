@@ -13,7 +13,8 @@ CREATE OR ALTER VIEW dbo.vw_estado_pipeline AS
 SELECT
     MAX(snapshot_date)            AS ultimo,
     COUNT(DISTINCT snapshot_date) AS dias_historico,
-    COUNT(*)                      AS filas_totales
+    COUNT(*)                      AS filas_totales,
+    MAX(cargado_en)               AS ultima_carga     -- cambia con una segunda carga del mismo dia
 FROM dbo.inventario_conciliado;
 GO
 IF EXISTS (SELECT 1 FROM sys.database_principals WHERE name = 'svc_aiops_lectura')
@@ -24,5 +25,5 @@ END
 GO
 PRINT 'Vista vw_estado_pipeline creada o actualizada.';
 GO
-SELECT ultimo, dias_historico, filas_totales FROM dbo.vw_estado_pipeline;
+SELECT ultimo, dias_historico, filas_totales, ultima_carga FROM dbo.vw_estado_pipeline;
 GO

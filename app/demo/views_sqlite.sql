@@ -43,7 +43,7 @@ SELECT e.id, e.tipo_objeto, e.clave, e.tenant, e.afecta, e.clasificacion, e.moti
 FROM excepcion e;
 
 CREATE VIEW vw_estado_pipeline AS
-SELECT MAX(snapshot_date) AS ultimo, COUNT(DISTINCT snapshot_date) AS dias_historico, COUNT(*) AS filas_totales FROM inventario_conciliado;
+SELECT MAX(snapshot_date) AS ultimo, COUNT(DISTINCT snapshot_date) AS dias_historico, COUNT(*) AS filas_totales, MAX(cargado_en) AS ultima_carga FROM inventario_conciliado;
 
 CREATE VIEW vw_compliance_detalle AS
 SELECT i.snapshot_date, i.host, i.tipo_equipo, i.ad_ou, i.ad_descripcion AS asignado_a, i.ad_so, i.estado, i.accion,

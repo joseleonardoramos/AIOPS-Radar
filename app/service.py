@@ -137,10 +137,11 @@ class Version:
     filas: int
     dias: int
     excepciones: Optional[str] = None     # huella de vw_excepcion: una excepcion nueva cambia los KPI del dia
+    carga: Optional[str] = None           # MAX(cargado_en): una segunda carga del mismo dia cambia la version
 
     @property
     def tag(self) -> str:
-        return f"{self.ultimo}:{self.filas}:{self.excepciones}"
+        return f"{self.ultimo}:{self.filas}:{self.carga}:{self.excepciones}"
 
 
 class Compliance:
@@ -161,7 +162,7 @@ class Compliance:
             if force or self._ver is None or now - self._ver_at > self.cfg.version_ttl:
                 row = self.repo.estado() or {}
                 v = Version(iso(row.get("ultimo")), int(row.get("filas_totales") or 0), int(row.get("dias_historico") or 0),
-                            self.repo.huella_excepciones())
+                            self.repo.huella_excepciones(), str(row.get("ultima_carga") or "") or None)
                 if self._ver is not None and v.tag != self._ver.tag:
                     self.cache.clear()                      # llego un snapshot nuevo (o se recargo el dia)
                 self._ver, self._ver_at = v, now
@@ -187,7 +188,7 @@ class Compliance:
         v = self.version(force=True)
         hoy = self.hoy()
         base = {"modo_demo": self.cfg.modo_demo, "servidor_sql": self.cfg.servidor_publico,
-                "consultado": self._now().isoformat(timespec="seconds"), "pipeline": self.pipeline()}
+                "consultado": self._now().isoformat(timespec="seconds"), "pipeline": self.pipeline(), "version_datos": v.tag}
         if not v.ultimo:
             return {**base, "ultimo_snapshot": None, "fresco": False, "mensaje": "Sin datos. El pipeline no ha corrido.",
                     "dias_historico": 0, "filas_totales": 0}

@@ -922,7 +922,7 @@
     },
   };
   async function poll() {
-    try { const s = await Data.salud(); Status.render(s); const prev = store.get().snapshot; if (s.ultimo_snapshot !== prev) { if (prev) Api.invalidate(); store.set({ snapshot: s.ultimo_snapshot }); } return s; }
+    try { const s = await Data.salud(); Status.render(s); const prev = store.get().snapshot, ver = s.version_datos || s.ultimo_snapshot; if (ver !== prev) { if (prev) Api.invalidate(); store.set({ snapshot: ver }); } return s; }
     catch (e) { Status.offline(e); return null; }
   }
   async function refresh() {
@@ -992,7 +992,7 @@
       if (e.key === 'ArrowDown') { (items[i + 1] || items[i]).focus(); e.preventDefault(); } else if (e.key === 'ArrowUp') { (i > 0 ? items[i - 1] : $('#busca-equipo')).focus(); e.preventDefault(); }
     }
   });
-  let lastPoll = Date.now();      /* sondeo ligero: solo con la pestaña visible; recarga datos unicamente si cambio el snapshot */
+  let lastPoll = Date.now();      /* sondeo ligero: solo con la pestaña visible; recarga datos unicamente si cambio la version de datos (carga nueva, aunque sea del mismo dia, o excepcion) */
   setInterval(() => { if (!document.hidden) { lastPoll = Date.now(); poll(); } }, CFG.POLL_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastPoll > CFG.POLL_MS / 2) { lastPoll = Date.now(); poll(); } });
   window.addEventListener('pagehide', () => Api.cancelAll());

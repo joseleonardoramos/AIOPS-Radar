@@ -18,7 +18,7 @@ OU_COLS = ("snapshot_date", "ou_raiz", "en_alcance", "cumplen", "incumplen", "co
 MOTIVOS_COLS = ("snapshot_date", "motivo_incumplimiento", "severidad", "equipos", "pct_del_total")
 DIF_COLS = ("snapshot_date", "total_hosts_unicos", "en_ad", "en_patch_manager", "en_epdr", "en_las_tres", "ad_sin_patch",
             "ad_sin_epdr", "patch_sin_ad", "epdr_sin_ad", "patch_sin_agente_real")
-ESTADO_COLS = ("ultimo", "dias_historico", "filas_totales")
+ESTADO_COLS = ("ultimo", "dias_historico", "filas_totales", "ultima_carga")
 PARCHES_ESTADO_COLS = ("ultimo_snapshot", "dias_historico", "ultima_carga")
 PARCHES_DETALLE_COLS = ("snapshot_date", "host", "resource_id", "tipo_equipo", "en_ad", "ad_vigente", "es_legacy", "legacy_motivo",
                         "sistema_operativo", "ultimo_escaneo", "dias_sin_escaneo", "escaneo_estado", "salud_pmp", "estado_parches",
@@ -67,7 +67,7 @@ class Repo:
         return self.db.query(f"SELECT {', '.join(cols[1:])} FROM {self._v(vista)} WHERE snapshot_date = ?", (fecha,))
 
     def estado(self) -> dict | None:
-        rows = self.db.query(f"SELECT ultimo, dias_historico, filas_totales FROM {self._v('vw_estado_pipeline')}")
+        rows = self.db.query(f"SELECT {', '.join(ESTADO_COLS)} FROM {self._v('vw_estado_pipeline')}")
         return rows[0] if rows else None
 
     def kpi_serie(self) -> list[dict]:

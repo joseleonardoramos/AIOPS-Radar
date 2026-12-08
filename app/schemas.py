@@ -20,6 +20,7 @@ class Salud(_M):
     servidor_sql: str = ""
     consultado: str = ""
     pipeline: Optional[dict] = None
+    version_datos: str = ""          # cambia con cada carga (aunque sea del mismo dia) y con cada excepcion
 
 
 class Kpi(_M):

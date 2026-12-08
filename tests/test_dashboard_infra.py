@@ -163,6 +163,21 @@ def test_exportar_csv_con_bom_auditoria_y_proteccion_de_formulas(caplog):
     assert c.get("/api/exportar/secretos").status_code == 404 and c.get("/api/exportar/higiene").status_code == 200
 
 
+# ------------------------------------------------------------------ P0-2: una segunda carga del mismo dia cambia la version
+def test_recargar_el_mismo_dia_con_las_mismas_filas_cambia_la_version_y_salud():
+    from conftest import make_stack
+    cfg, factory, _, svc = make_stack()
+    c = TestClient(create_app(cfg, svc))
+    antes = c.get("/api/salud").json()
+    assert antes["version_datos"] == svc.version().tag
+    factory.master.execute("UPDATE inventario_conciliado SET cargado_en = '2099-01-01 06:00:00' WHERE snapshot_date = ?",
+                           (factory.hoy.isoformat(),))   # misma fecha y mismas filas: solo cambia la hora de carga
+    factory.master.commit()
+    despues = c.get("/api/salud").json()
+    assert despues["ultimo_snapshot"] == antes["ultimo_snapshot"] and despues["filas_totales"] == antes["filas_totales"]
+    assert despues["version_datos"] != antes["version_datos"]
+
+
 # ------------------------------------------------------------------ excepciones E2: la version de datos las incluye
 def test_la_version_cambia_al_crear_una_excepcion():
     from conftest import make_stack
