@@ -59,8 +59,9 @@ CAMPOS = ",".join([
     "DESCRIPTION", "OBJECT_GUID", "SID_STRING", "DEPARTMENT",
 ])
 
-# Cuentas que legitimamente nunca hacen logon: no son objetos muertos.
-# Confirmado: AZUREADSSOACC, CATSRVWEB01, CATSRVDMZ01, CATSRVDMZ02
+# Cuentas que legitimamente nunca hacen logon: no son objetos muertos. La marca las deja VIGENTES (cuentan en el
+# KPI y deben cumplir), no las excluye. Servidores de la DMZ, fuera del dominio pero con objeto en AD (docs/DECISIONES.md P1-9).
+# Confirmado (snapshot 2026-12-08): AZUREADSSOACC, CATSRVWEB01, CATSRVDMZ01, CATSRVDMZ02, CATSRVOS01 (letra O, OU Servers/Preproduccion)
 SIN_LOGON_ESPERADO = re.compile(r"^(AZUREADSSOACC|.*DMZ\d*|.*WEB\d*|.*OS01\d*)$", re.IGNORECASE)
 
 

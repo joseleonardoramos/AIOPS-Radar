@@ -321,3 +321,14 @@ def test_bool_e_int_limpian_comillas_como_env(monkeypatch):
     assert config._bool("X_BOOL") is True and config._int("X_INT", 7) == 45
     monkeypatch.setenv("X_INT", "no")
     assert config._int("X_INT", 7) == 7
+
+
+@pytest.mark.parametrize("host,esperado", [
+    ("AZUREADSSOACC", True), ("CATSRVDMZ01", True), ("CATSRVDMZ02", True), ("CATSRVWEB01", True), ("CATSRVOS01", True),
+    ("CATSRVPS01", False), ("CATSRVCDDPS01", False), ("CATSRVWMS01", False), ("CATSRVWSUS01", False), ("LAPTOPCAT50", False),
+])
+def test_sin_logon_esperado_cubre_la_dmz_y_nada_mas(host, esperado):
+    """P1-9 (snapshot real 2026-12-08): servidores de la DMZ fuera del dominio, con objeto en AD que no hace logon.
+    La marca los deja vigentes (cuentan en el KPI y deben cumplir); no los saca del indicador."""
+    from fuente_admanager import SIN_LOGON_ESPERADO
+    assert bool(SIN_LOGON_ESPERADO.match(host)) is esperado
