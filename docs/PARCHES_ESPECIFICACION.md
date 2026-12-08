@@ -211,7 +211,8 @@ Agregar vistas a `07_verificar_contrato.sql`, `app/repo.py` (`CONTRATO`), `test_
 - Salidas: 0 ok · 1 extracción · 3 guardia · 4 carga · 5 sin snapshot de compliance del día.
 
 **Guardia:** no publicar si lo descargado < `totalRecords`; si los equipos con datos caen más de
-`UMBRAL_CAIDA_PCT`; o si `DESCONOCIDO` supera `PARCHES_MAX_DESCONOCIDO_PCT` cuando el día anterior no.
+`UMBRAL_CAIDA_PCT`; o si `DESCONOCIDO` **entre los equipos con agente** supera `PARCHES_MAX_DESCONOCIDO_PCT` cuando el día anterior no
+(los vigentes sin agente siguen DESCONOCIDO en el indicador pero no cuentan para la guardia: `DECISIONES_PARCHES.md` P-22).
 
 ## 7. API (solo lectura)
 

@@ -26,10 +26,11 @@
 | P-19 | 2026-12-04 | Estados de parches sin color (símbolo + texto) hasta aprobar §3 de la identidad visual | La paleta de estado no está aprobada | Rojo y ámbar en barras y fichas |
 | P-20 | 2026-12-04 | En móvil se ocultan las fichas de estado; el porcentaje de cada tipo sigue abriendo el listado | Pantalla estrecha; las cifras y la tendencia van primero | Fichas también en móvil |
 | P-21 | 2026-12-04 | Escaneo con más de 7 días (`PARCHES_ESCANEO_DIAS_MAX=7`) cuenta como DESCONOCIDO | Decisión del usuario tras revisar 14 portátiles apagados o fuera de red | Plazo mayor (p. ej. 30 días) |
+| P-22 | 2026-12-08 | La guardia de DESCONOCIDO (`PARCHES_MAX_DESCONOCIDO_PCT=20`) cuenta solo los equipos **con agente** de Patch Manager: `desconocidos_con_agente / (con_datos + desconocidos_con_agente)`. Los vigentes sin agente siguen DESCONOCIDO y restan en el indicador (P-12) | Primera carga real (2026-12-08): 57 de 310 DESCONOCIDO (18,4 %, a un paso del límite), de los cuales 38 no tienen agente (despliegue pendiente, ya visible en compliance: p. ej. `LAPTOPCAT212`–`237` y el servidor `CATSRVPR05`), 15 con escaneo de más de 7 días y 4 sin escaneo. La guardia vigila fallos de extracción; contados así son 19 de 272 (7 %) | Contar todos: la entrega de 3 o 4 portátiles sin agente bloquearía la publicación |
 
 ## Pendiente de decisión
 
-* **Guardia `PARCHES_MAX_DESCONOCIDO_PCT=20`:** sin validar con datos reales. En el demo hay muchos vigentes sin datos; en producción el número puede pasar del 20 % y bloquear la carga.
-* **Token `PMP_PATCH_AUTHTOKEN`:** lo pone el usuario en `.env`. Sin él, parches no corre.
+* ~~Guardia `PARCHES_MAX_DESCONOCIDO_PCT=20` sin validar~~ Resuelto en P-22 con la primera carga real.
+* ~~Token `PMP_PATCH_AUTHTOKEN`~~ Configurado; primera carga real OK el 2026-12-08 (273 de 273 equipos de Patch Manager, 315 cargados, 4175 pendientes).
 * **Identidad §3 y §4:** colores de estado y tipografía de marca pendientes de aprobación.
 * **Distribución real:** metas y plazos (30/60 y 50/90 días) son supuestos hasta ver la distribución real de endpoints y servidores en `catsrvdev01`.

@@ -70,10 +70,11 @@ def metricas_previas(conn, fecha: str) -> dict | None:
     if previa is None:
         return None
     cur.execute("SELECT SUM(CASE WHEN estado_parches IN ('AL_DIA', 'ATRASADO', 'MUY_ATRASADO') THEN 1 ELSE 0 END), "
-                "SUM(CASE WHEN estado_parches = 'DESCONOCIDO' THEN 1 ELSE 0 END) "
+                "SUM(CASE WHEN estado_parches = 'DESCONOCIDO' THEN 1 ELSE 0 END), "
+                "SUM(CASE WHEN estado_parches = 'DESCONOCIDO' AND resource_id <> '' THEN 1 ELSE 0 END) "
                 "FROM parches_equipo WHERE snapshot_date = ? AND ad_vigente = 1 AND es_legacy = 0", (previa,))
-    con, des = cur.fetchone()
-    return {"con_datos": int(con or 0), "desconocidos": int(des or 0)}
+    con, des, des_agente = cur.fetchone()
+    return {"con_datos": int(con or 0), "desconocidos": int(des or 0), "desconocidos_con_agente": int(des_agente or 0)}
 
 
 def cargar(conn, fecha: str, equipos: list[dict], pendientes: list[dict], retencion_dias: int) -> tuple[int, int]:

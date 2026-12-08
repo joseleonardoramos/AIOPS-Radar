@@ -134,13 +134,15 @@ def metricas(equipos: list[dict]) -> dict:
     """Vigentes en AD, sin legacy: los que deciden el indicador (los demas quedan en el detalle)."""
     base = [e for e in equipos if e["ad_vigente"] and not e["es_legacy"]]
     con = sum(1 for e in base if e["estado_parches"] in ("AL_DIA", "ATRASADO", "MUY_ATRASADO"))
-    des = sum(1 for e in base if e["estado_parches"] == "DESCONOCIDO")
-    return {"con_datos": con, "desconocidos": des}
+    des = [e for e in base if e["estado_parches"] == "DESCONOCIDO"]
+    return {"con_datos": con, "desconocidos": len(des), "desconocidos_con_agente": sum(1 for e in des if e["resource_id"])}
 
 
 def _pct_desconocido(m: dict) -> float | None:
-    base = m["con_datos"] + m["desconocidos"]
-    return 100.0 * m["desconocidos"] / base if base else None
+    """Solo equipos con agente: los vigentes sin agente son despliegue pendiente (restan en el indicador, P-12),
+    no un fallo de la extraccion, que es lo que vigila la guardia (P-22)."""
+    base = m["con_datos"] + m["desconocidos_con_agente"]
+    return 100.0 * m["desconocidos_con_agente"] / base if base else None
 
 
 def guardia(extraccion: dict, actual: dict, previo: dict | None, cfg, umbral_caida_pct: float) -> list[str]:
@@ -162,7 +164,7 @@ def guardia(extraccion: dict, actual: dict, previo: dict | None, cfg, umbral_cai
     pct = _pct_desconocido(actual)
     pct_previo = _pct_desconocido(previo) if previo else None
     if pct is not None and pct > cfg.max_desconocido_pct and (pct_previo is None or pct_previo <= cfg.max_desconocido_pct):
-        motivos.append(f"{pct:.0f}% de los equipos vigentes quedo DESCONOCIDO (limite {cfg.max_desconocido_pct:.0f}%)")
+        motivos.append(f"{pct:.0f}% de los equipos vigentes con agente quedo DESCONOCIDO (limite {cfg.max_desconocido_pct:.0f}%)")
     return motivos
 
 

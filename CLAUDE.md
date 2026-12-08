@@ -114,8 +114,8 @@ programador; acepta `MFA_<CLAVE>_CLIENT_SECRET_FILE`.
 Especificación cerrada en `docs/PARCHES_ESPECIFICACION.md`, plan en
 `docs/PARCHES_PLAN_IMPLEMENTACION.md`, decisiones en `docs/DECISIONES_PARCHES.md`. Resumen:
 acumulativos de Windows, estado por lo pendiente, 30 días endpoints / 50 días servidores, legacy
-aparte, interruptor de .NET. Pendiente: `PMP_PATCH_AUTHTOKEN`, distribución real y la guardia de
-DESCONOCIDO (ver `DECISIONES_PARCHES.md`).
+aparte, interruptor de .NET. Primera carga real el 2026-12-08; la guardia de DESCONOCIDO cuenta solo equipos con
+agente (`DECISIONES_PARCHES.md` P-22).
 
 ---
 
@@ -339,7 +339,7 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 9. ~~`SIN_LOGON_ESPERADO` incluye `.*OS01\d*` sin documentar~~ **Hecho** (rama `fase-p1-9-sin-logon`, `docs/DECISIONES.md` P1-9): servidores de la DMZ fuera del dominio con objeto en AD (CATSRVOS01, con letra O, en `Servers/Preproduccion`; DMZ01, DMZ02, WEB01). La marca los deja vigentes, dentro del KPI; una prueba fija los nombres reales. Un servidor nuevo de la DMZ con otro nombre hay que agregarlo al patrón.
 
 ### P2 — Parches y MFA como módulos de primera clase
-10. Módulo de parches (`docs/PARCHES_*`): implementado en fases 1–8 e integrado en `main`; falta validación real en `catsrvdev01` (`PMP_PATCH_AUTHTOKEN`).
+10. Módulo de parches (`docs/PARCHES_*`): implementado en fases 1–8 e integrado en `main`. **Primera carga real (2026-12-08):** código 0, 273 de 273 equipos de Patch Manager, 315 cargados (vigentes no legacy: 247 al día, 4 atrasados, 2 muy atrasados, 57 DESCONOCIDO = 38 sin agente + 15 escaneo > 7 días + 4 sin escaneo). La guardia de DESCONOCIDO cuenta solo equipos con agente (rama `fase-p2-10-guardia-desconocido`, P-22). Falta: comparar la pestaña Parches con estas cifras.
 11. ~~MFA en `desplegar.sh/.ps1`, contrato, `/api/diagnostico`, `tools/verificar_bd.py`~~ **Hecho** (rama `fase-p2-11-mfa-despliegue`): `CONTRATO_MFA` en `mfa_routes.py`, en 07 y en el diagnóstico (sin desplegar no es error; desplegado incompleto sí).
 12. ~~`META_MFA` y `SQL_SCHEMA` al servicio dashboard del compose~~ **Hecho** (misma rama).
 13. ~~Estado MFA por tenant en el dashboard~~ **Hecho** (rama `fase-p2-13-estado-mfa`): `/api/mfa/resumen` trae `corrida` (estado y motivo por tenant de `ultima_corrida_mfa.json`, que ahora anota `fin`); la pestaña avisa del tenant que no publicó.

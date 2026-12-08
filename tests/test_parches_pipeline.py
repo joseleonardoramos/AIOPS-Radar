@@ -205,29 +205,61 @@ def test_dos_registros_con_el_mismo_host_no_rompen_la_carga_y_gana_el_escaneo_ma
 
 # ---------- guardia ----------
 def _actual(con, des):
-    return {"con_datos": con, "desconocidos": des}
+    return {"con_datos": con, "desconocidos": des, "desconocidos_con_agente": des}
 
 
 def test_guardia_caida_mayor_al_umbral_bloquea():
     ext = {"descargados": 100, "total_declarado": 100}
-    motivos = pm.guardia(ext, _actual(60, 0), {"con_datos": 100, "desconocidos": 0}, cfg(), 30)
+    motivos = pm.guardia(ext, _actual(60, 0), _actual(100, 0), cfg(), 30)
     assert any("cayeron" in m for m in motivos)
 
 
 def test_guardia_caida_pequena_pasa():
     ext = {"descargados": 100, "total_declarado": 100}
-    assert pm.guardia(ext, _actual(95, 0), {"con_datos": 100, "desconocidos": 0}, cfg(), 30) == []
+    assert pm.guardia(ext, _actual(95, 0), _actual(100, 0), cfg(), 30) == []
 
 
 def test_guardia_desconocido_que_sube_bloquea_si_el_dia_anterior_no_lo_superaba():
     ext = {"descargados": 100, "total_declarado": 100}
-    motivos = pm.guardia(ext, _actual(50, 50), {"con_datos": 90, "desconocidos": 10}, cfg(), 30)
+    motivos = pm.guardia(ext, _actual(50, 50), _actual(90, 10), cfg(), 30)
     assert any("DESCONOCIDO" in m for m in motivos)
 
 
 def test_guardia_sin_total_declarado_bloquea():
     motivos = pm.guardia({"descargados": 5, "total_declarado": None}, _actual(5, 0), None, cfg(), 30)
     assert any("no informo el total" in m for m in motivos)
+
+
+def _sin_agente_y_viejo(db, fecha):
+    """Forma del primer dia real (2026-12-08): vigentes sin agente de Patch Manager y un agente con escaneo viejo."""
+    filas = [(f"PCOK{i}", "Laptop", True, True, "Windows 11") for i in range(8)]
+    filas += [(f"PCNUEVO{i}", "Laptop", True, True, "Windows 11") for i in range(4)] + [("PCVIEJO", "Laptop", True, True, "Windows 11")]
+    compliance(db, fecha, filas)
+    eqs = [equipo(i, f"PCOK{i}", [cruda_parche("1", dias=5)]) for i in range(8)]
+    eqs.append(equipo(99, "PCVIEJO", [cruda_parche("1", dias=5)], escaneo_dias=40))
+    return pm.construir(extraccion(eqs), ps.compliance_del_dia(db, fecha), HOY, cfg())
+
+
+def test_guardia_no_cuenta_desconocidos_sin_agente(db):
+    """P2-10: 4 vigentes sin agente + 1 agente viejo = 5 de 13 DESCONOCIDO (38%). Los sin agente son despliegue pendiente
+    (compliance ya los marca), no un fallo de extraccion: la guardia mide 1 de 9 con agente (11%) y publica."""
+    m = pm.metricas(_sin_agente_y_viejo(db, HOY.isoformat())["equipos"])
+    assert m["desconocidos"] == 5 and m["desconocidos_con_agente"] == 1
+    assert pm.guardia({"descargados": 9, "total_declarado": 9}, m, None, cfg(), 30) == []
+
+
+def test_guardia_bloquea_si_los_agentes_dejan_de_dar_datos():
+    motivos = pm.guardia({"descargados": 100, "total_declarado": 100},
+                         {"con_datos": 70, "desconocidos": 40, "desconocidos_con_agente": 30}, None, cfg(), 30)
+    assert any("con agente" in m for m in motivos)
+
+
+def test_metricas_previas_traen_desconocidos_con_agente(db):
+    fecha = HOY.isoformat()
+    f = _sin_agente_y_viejo(db, fecha)
+    ps.cargar(db, fecha, f["equipos"], f["pendientes"], 90)
+    previo = ps.metricas_previas(db, (HOY + dt.timedelta(days=1)).isoformat())
+    assert previo == {"con_datos": 8, "desconocidos": 5, "desconocidos_con_agente": 1}
 
 
 def test_carga_correcta_devuelve_0_y_deja_estado(db, tmp_path, monkeypatch):
