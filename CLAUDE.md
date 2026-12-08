@@ -362,7 +362,7 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 21. ~~`docker-compose.hosts.yml` con `COMPLETA_LA_IP_AQUI`; dashboard sin `extra_hosts`~~ **Hecho** (rama `fase-p3-21-hosts`): el dashboard lleva en el compose el mismo `extra_hosts` de `catsrvdev01` que `x-pipeline` y `docker-compose.hosts.yml` se retiró. Si cambia la IP del SQL, se cambia en los dos sitios del compose (una prueba exige que coincidan).
 22. ~~Orden SQL~~ **Hecho** (ya en `desplegar.sh/.ps1` desde E0; `test_desplegar_incluye_mfa_en_su_orden` lo exige): 00, 01, 02, 03, 10, 05, 06, 08, 09, 04; el 07 se corre aparte con `svc_aiops_lectura` (10 antes de 05, 08 y 09: sus vistas leen `vw_excepcion`).
 23. ~~Limpieza~~ **Hecho** (ramas `fase-p3-23-limpieza` y `-2`): `programador.py.bk` borrado; `corridas.jsonl` rota a `.1` al pasar 5 MB (`estado.HISTORIAL_MAX_BYTES`); `_bool`/`_int` limpian comillas vía `_env`; `necesita_todas` quitada; `tools/benchmark.py` escribe el JSON en UTF-8; `02_vistas.sql` borra las vistas de la v1 (`vw_fechas_disponibles`, `vw_trayectoria_equipo`, `vw_compliance_semanal`, `vw_compliance_mensual`, `vw_equipos_reincidentes`; la v1 del 8080 está apagada desde 2026-12-08); `vw_compliance_cola_trabajo` sin `TOP 100 PERCENT … ORDER BY` (el orden va en la consulta); la plantilla sin comentarios de parche y la pestaña MFA con su pie de fuente.
-24. `make api-doc`.
+24. ~~`make api-doc`~~ **Hecho** (rama `fase-p3-24-api-doc`): `docs/API.md` ya estaba al día; `tools/gen_api_doc.py` expone `generar()` (sin comillas anidadas en f-strings, que exigían Python 3.12) y `test_api_md_esta_al_dia_con_los_endpoints` falla si un endpoint cambia sin regenerarlo.
 
 ### Criterios de aceptación P0 + P1
 - `make test`, `make e2e`, `make verificar` sin fallos.

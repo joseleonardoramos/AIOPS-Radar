@@ -254,3 +254,10 @@ def test_la_plantilla_no_tiene_instrucciones_de_parche_y_mfa_tiene_su_pie():
     assert "<!-- 1)" not in html and "<!-- 2)" not in html
     mfa = html.split('id="vista-mfa"', 1)[1].split("</section>", 1)[0]
     assert 'class="pie-vista"' in mfa and "vw_mfa_kpi" in mfa
+
+
+def test_api_md_esta_al_dia_con_los_endpoints(monkeypatch):
+    """P3-24: docs/API.md es GENERADO; si un endpoint cambia y nadie corre make api-doc, esta prueba lo avisa."""
+    monkeypatch.syspath_prepend(str(RAIZ / "tools"))
+    import gen_api_doc
+    assert gen_api_doc.generar() == (RAIZ / "docs" / "API.md").read_text(encoding="utf-8"), "corre: make api-doc"
