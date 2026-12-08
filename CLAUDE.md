@@ -363,9 +363,7 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 22. ~~Orden SQL~~ **Hecho** (ya en `desplegar.sh/.ps1` desde E0; `test_desplegar_incluye_mfa_en_su_orden` lo exige): 00, 01, 02, 03, 10, 05, 06, 08, 09, 04; el 07 se corre aparte con `svc_aiops_lectura` (10 antes de 05, 08 y 09: sus vistas leen `vw_excepcion`).
 23. Limpieza. **Hecho en parte** (rama `fase-p3-23-limpieza`): `programador.py.bk` borrado; `corridas.jsonl` rota a `.1` al pasar 5 MB (`estado.HISTORIAL_MAX_BYTES`); `_bool`/`_int` limpian comillas vía `_env`; `necesita_todas` quitada; `tools/benchmark.py` escribe el JSON en UTF-8. Pendiente: comentarios de parche en HTML, footer sin MFA, vistas sobrantes de
     v1 (`vw_fechas_disponibles`, `vw_trayectoria_equipo`, `vw_compliance_semanal`,
-    `vw_compliance_mensual`, `vw_equipos_reincidentes`), `TOP 100 PERCENT … ORDER BY`, rotación de
-    `corridas.jsonl`, `_bool`/`_int` sin limpiar comillas, variable `necesita_todas`, codificación en
-    `tools/benchmark.py`.
+    `vw_compliance_mensual`, `vw_equipos_reincidentes`), `TOP 100 PERCENT … ORDER BY`.
 24. `make api-doc`.
 
 ### Criterios de aceptación P0 + P1
