@@ -18,6 +18,7 @@ cp .env.ejemplo .env && nano .env      # tu .env actual sirve: solo agrega DASH_
 ```
 `SQL_CLAVE` = clave de **carga** (`svc_aiops_carga`) · `DASH_SQL_CLAVE` = clave de **lectura** (`svc_aiops_lectura`).
 Parches: `PMP_PATCH_AUTHTOKEN` es una clave **nueva**, de solo lectura, del modulo de parches de Patch Manager. **Pendiente**: la pone el usuario en `.env`. Sin ella, `PROGRAMADOR_PARCHES=auto` no corre parches (compliance sigue funcionando).
+MFA: un registro de aplicacion por tenant con permisos de **aplicacion** `User.Read.All`, `UserAuthenticationMethod.Read.All`, `Policy.Read.All` y `MailboxSettings.Read` (+ `RoleManagement.Read.Directory` opcional), con consentimiento de administrador. En `.env`: `MFA_TENANTS=catador,bona` y un bloque `MFA_<CLAVE>_TENANT_ID/CLIENT_ID/CLIENT_SECRET` por tenant. Con `MFA_TENANTS` vacio, MFA no corre. Ver `MFA.md`.
 
 ## 3. Comprobar las fuentes, sin tocar la base
 ```bash
@@ -39,6 +40,12 @@ Carga de parches, a mano (despues de la conciliacion del dia):
 ```bash
 docker compose run --rm --entrypoint python conciliacion extractores/parches_main.py
 cat salida/ultima_corrida_parches.json  # codigo 0 cargado · 3 guardia · 4 carga · 5 falta la conciliacion del dia
+```
+Carga de MFA, a mano (primero sin base, despues real):
+```bash
+docker compose run --rm --entrypoint python conciliacion extractores/mfa_main.py --modo diagnostico
+docker compose run --rm --entrypoint python conciliacion extractores/mfa_main.py
+cat salida/ultima_corrida_mfa.json      # estado por tenant: OK · ABORTADO (guardia, con motivo) · ERROR
 ```
 Antes de comunicar el indicador de parches: revisa la distribucion real de endpoints y servidores en la pestaña Parches (las metas y los plazos son supuestos hasta verla).
 

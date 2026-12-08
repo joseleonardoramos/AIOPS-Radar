@@ -40,10 +40,12 @@ El dashboard no recibe `ADM_*`, `PMP_*` ni `EPDR_*` (una prueba lo exige), corre
 
 **Parches** (despues de la conciliacion, mismo programador): si `PROGRAMADOR_PARCHES` lo permite, `parches_main.py` extrae Patch Manager con `PMP_PATCH_AUTHTOKEN` (clave propia, solo lectura), aplica las reglas de `parches_reglas.py`, pasa su **propia guardia** (caida o mas de `PARCHES_MAX_DESCONOCIDO_PCT` de equipos vigentes en DESCONOCIDO) y carga `parches_equipo` y `parches_pendientes` en una transaccion por dia, con retencion `PARCHES_RETENCION_DIAS`. Tiene su propio tope de tiempo y su estado en `salida/ultima_corrida_parches.json`. Si parches falla, la conciliacion ya quedo publicada y no se reintenta.
 
+**MFA** (despues de la conciliacion, en la primera hora de `PROGRAMADOR_HORA`): `mfa_main.py` lee los usuarios de AD por ADManager y, por cada tenant de `MFA_TENANTS`, los usuarios y metodos de Microsoft Graph; cruza Entra con AD, pasa su **propia guardia** y carga `mfa_usuarios` en una transaccion por tenant y dia. Si un tenant falla, los demas se publican igual. Estado en `salida/ultima_corrida_mfa.json`; la pestaña MFA lo muestra. El dashboard tampoco recibe los secretos `MFA_*`. Detalle en `MFA.md`.
+
 ## Decisiones
 
 * **La regla de negocio vive en un solo lugar de cada capa**: la clasificacion por equipo en `conciliar.py`; el indicador de compliance en `05_compliance.sql`. El dashboard no recalcula el KPI: lo **contrasta** (`/api/consistencia`, 15 comprobaciones).
 * **Guardia antes de borrar.** El patron «borra el dia e inserta» es correcto *si* los datos son buenos; la guardia lo hace seguro.
-* **Parches no bloquea compliance.** Cada modulo tiene su proceso, su guardia y su estado: una falla de parches no revierte ni retrasa la carga de equipos.
+* **Parches y MFA no bloquean compliance.** Cada modulo tiene su proceso, su guardia y su estado: una falla de parches no revierte ni retrasa la carga de equipos.
 * **Un solo repositorio, dos imagenes** (`--target pipeline` / `dashboard`): se construyen con el mismo Dockerfile pero no comparten dependencias ni secretos.
 * **Pruebas contra el codigo de produccion, no contra maquetas**: el `pyodbc` de prueba ejecuta el SQL real de `cargar_sql.py` y rechaza textos largos como SQL Server; el SQL de SQLite se **valida contra el T-SQL real** con un parser (`test_sql_contract.py`), de modo que no pueden desviarse.

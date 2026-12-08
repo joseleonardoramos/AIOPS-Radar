@@ -9,11 +9,14 @@
 | Estado | `curl localhost:8081/healthz` · `/readyz` (toca la BD) · `/api/salud` · `/api/consistencia` |
 | Verificar la BD | `python tools/verificar_bd.py --url http://localhost:8081` |
 | Carga de parches a mano | `docker compose run --rm --entrypoint python conciliacion extractores/parches_main.py` · estado: `salida/ultima_corrida_parches.json` (`--forzar` solo con el mismo criterio que la guardia) |
+| Carga de MFA a mano | `docker compose run --rm --entrypoint python conciliacion extractores/mfa_main.py` (`--tenant bona` para uno solo) · estado: `salida/ultima_corrida_mfa.json` · ver `MFA.md` |
 | Medir | `python tools/benchmark.py --url http://localhost:8081` |
 | Pruebas | `./ejecutar.sh prueba` (las 45 originales) · `./ejecutar.sh tests` (toda la suite) |
 
 ## Codigos de salida de `main.py`
 `0` ok · `1` fuente fallo (`--solo`) · `3` la guardia rechazo la carga (**la base no se modifico**) · `4` fallo la carga a SQL (rollback hecho).
+
+Codigos de `mfa_main.py`: `0` todos los tenants cargados · `2` alguno fallo (los demas si se cargaron) · `3` ninguno.
 
 Codigos de `parches_main.py`: `0` cargado · `1` extraccion · `3` guardia · `4` carga · `5` no hay snapshot de compliance del dia (corre primero la conciliacion).
 
@@ -34,6 +37,9 @@ Codigos de `parches_main.py`: `0` cargado · `1` extraccion · `3` guardia · `4
 | Pestaña Parches: «Aun no hay datos de parches» | Parches nunca corrio (falta `PMP_PATCH_AUTHTOKEN` o `PROGRAMADOR_PARCHES=false`) | Pon el token en `.env` y corre la carga manual de parches |
 | Pestaña Parches: error al cargar o «Falta un objeto» | No se ejecuto `09_parches.sql` | `sql/desplegar.sh` |
 | `parches_main` codigo 3: «…quedo DESCONOCIDO (limite 20%)» | Muchos vigentes en AD sin agente de parches o sin escaneo reciente | Revisa la lista «sin datos» de la pestaña antes de tocar nada. Si el numero es real, decide tu si subes `PARCHES_MAX_DESCONOCIDO_PCT` o usas `--forzar` una vez |
+| Pestaña MFA: aviso rojo «la carga MFA … no se publico (ABORTADO)» | La guardia MFA rechazo ese tenant; el motivo sale en el aviso | «sin estado MFA por usuario» → falta `Policy.Read.All`; «sin tipo de buzon» → falta `MailboxSettings.Read`; «cayeron de X a Y» → mira si cambio el alcance en AD o si hay **dos programadores** contra la misma base. Corregido, `mfa_main.py --tenant <clave>` |
+| Pestaña MFA: todos los tenants en `ERROR` con «ADManager…» | ADManager fallo o devolvio 0 usuarios para `ADM_DOMINIOS_USUARIOS` | Revisa el token y las columnas activas de la API de usuarios en ADManager (CLAUDE §7) |
+| Pestaña MFA: «Falta un objeto» o MFA no aparece en `/api/diagnostico` | No se ejecuto `08_mfa.sql` | Ejecuta `08` y luego `07` |
 | `parches_main` codigo 5 | La conciliacion de hoy no cargo | Corre primero `--modo completo` |
 
 ## Acceso
