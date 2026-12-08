@@ -185,7 +185,61 @@ INSERT INTO @esperadas (vista, columna) VALUES
     ('vw_excepcion', 'revocado_en'),
     ('vw_excepcion', 'hasta_efectiva'),
     ('vw_excepcion', 'estado'),
-    ('vw_excepcion', 'ultimo_cambio');
+    ('vw_excepcion', 'ultimo_cambio'),
+    -- MFA (08_mfa.sql)
+    ('vw_mfa_kpi', 'snapshot_date'),
+    ('vw_mfa_kpi', 'tenant'),
+    ('vw_mfa_kpi', 'tenant_nombre'),
+    ('vw_mfa_kpi', 'total_usuarios'),
+    ('vw_mfa_kpi', 'invitados'),
+    ('vw_mfa_kpi', 'deshabilitados'),
+    ('vw_mfa_kpi', 'en_alcance'),
+    ('vw_mfa_kpi', 'cumplen'),
+    ('vw_mfa_kpi', 'sin_mfa'),
+    ('vw_mfa_kpi', 'registrados'),
+    ('vw_mfa_kpi', 'admins'),
+    ('vw_mfa_kpi', 'admins_sin_mfa'),
+    ('vw_mfa_kpi', 'sin_contrasena'),
+    ('vw_mfa_kpi', 'solo_nube'),
+    ('vw_mfa_kpi', 'solo_nube_con_licencia'),
+    ('vw_mfa_kpi', 'solo_nube_con_mfa'),
+    ('vw_mfa_kpi', 'solo_nube_sin_mfa'),
+    ('vw_mfa_kpi', 'solo_nube_mfa_pct'),
+    ('vw_mfa_kpi', 'sin_mfa_sin_metodo'),
+    ('vw_mfa_kpi', 'sin_mfa_sin_registrar'),
+    ('vw_mfa_kpi', 'sin_mfa_estado_off'),
+    ('vw_mfa_kpi', 'solo_nube_sin_metodo'),
+    ('vw_mfa_kpi', 'solo_nube_sin_registrar'),
+    ('vw_mfa_kpi', 'solo_nube_estado_off'),
+    ('vw_mfa_kpi', 'buzones_no_personales'),
+    ('vw_mfa_kpi', 'compliance_pct'),
+    ('vw_mfa_detalle', 'snapshot_date'),
+    ('vw_mfa_detalle', 'tenant'),
+    ('vw_mfa_detalle', 'tenant_nombre'),
+    ('vw_mfa_detalle', 'upn'),
+    ('vw_mfa_detalle', 'nombre'),
+    ('vw_mfa_detalle', 'tipo_usuario'),
+    ('vw_mfa_detalle', 'habilitado'),
+    ('vw_mfa_detalle', 'sincronizado_ad'),
+    ('vw_mfa_detalle', 'es_admin'),
+    ('vw_mfa_detalle', 'mfa_registrado'),
+    ('vw_mfa_detalle', 'mfa_capaz'),
+    ('vw_mfa_detalle', 'sin_contrasena'),
+    ('vw_mfa_detalle', 'metodo_predeterminado'),
+    ('vw_mfa_detalle', 'metodos'),
+    ('vw_mfa_detalle', 'sin_datos_registro'),
+    ('vw_mfa_detalle', 'en_alcance'),
+    ('vw_mfa_detalle', 'cumple'),
+    ('vw_mfa_detalle', 'motivo'),
+    ('vw_mfa_detalle', 'alcance_ad'),
+    ('vw_mfa_detalle', 'con_licencia'),
+    ('vw_mfa_detalle', 'creado_en'),
+    ('vw_mfa_detalle', 'mfa_ok'),
+    ('vw_mfa_detalle', 'cargo'),
+    ('vw_mfa_detalle', 'departamento'),
+    ('vw_mfa_detalle', 'causa_sin_mfa'),
+    ('vw_mfa_detalle', 'tipo_buzon'),
+    ('vw_mfa_detalle', 'buzon_no_personal');
 
 DECLARE @res TABLE (vista sysname, estado varchar(16), detalle nvarchar(400));
 DECLARE @vista sysname, @estado varchar(16), @detalle nvarchar(400), @sql nvarchar(400);
@@ -200,7 +254,10 @@ BEGIN
     IF OBJECT_ID('dbo.' + @vista, 'V') IS NULL
     BEGIN
         SET @estado = 'FALTA';
-        SET @detalle = 'La vista no existe: ejecuta sql/05_compliance.sql y sql/06_estado_pipeline.sql';
+        SET @detalle = CASE WHEN @vista LIKE 'vw[_]mfa[_]%' THEN 'La vista no existe: ejecuta sql/08_mfa.sql'
+                            WHEN @vista LIKE 'vw[_]parches[_]%' THEN 'La vista no existe: ejecuta sql/09_parches.sql'
+                            WHEN @vista = 'vw_excepcion' THEN 'La vista no existe: ejecuta sql/10_excepciones.sql'
+                            ELSE 'La vista no existe: ejecuta sql/05_compliance.sql y sql/06_estado_pipeline.sql' END;
     END
     ELSE
     BEGIN

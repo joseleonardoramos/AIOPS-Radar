@@ -172,6 +172,20 @@ def test_el_dashboard_recibe_la_gestion_de_excepciones_apagada_por_defecto():
     assert env["CONFIAR_CABECERAS_PROXY"] == "${CONFIAR_CABECERAS_PROXY:-false}"
 
 
+@pytest.mark.parametrize("script", ["desplegar.sh", "desplegar.ps1"])
+def test_desplegar_incluye_mfa_en_su_orden(script):
+    """P2-11: orden de CLAUDE.md §10 P3-22: 10 antes de 05, 08 y 09 (sus vistas leen vw_excepcion)."""
+    t = (RAIZ / "sql" / script).read_text(encoding="utf-8")
+    pos = {f: t.find(f) for f in ("10_excepciones", "05_compliance", "06_estado_pipeline", "08_mfa", "09_parches")}
+    assert -1 not in pos.values() and pos["10_excepciones"] < pos["05_compliance"] < pos["06_estado_pipeline"] < pos["08_mfa"] < pos["09_parches"]
+
+
+def test_el_dashboard_recibe_meta_mfa_y_el_esquema():
+    """P2-12: el dashboard no usa env_file; lo que no esta en environment no llega (mfa_routes lee META_MFA y SQL_SCHEMA)."""
+    env = compose()["services"]["dashboard"]["environment"]
+    assert env["META_MFA"].startswith("${META_MFA") and env["SQL_SCHEMA"].startswith("${SQL_SCHEMA")
+
+
 def test_el_dashboard_recibe_version_ttl():
     """Con varios workers, VERSION_TTL marca cuanto tarda una excepcion nueva en verse en todos (docs/OPERACION.md)."""
     assert compose()["services"]["dashboard"]["environment"]["VERSION_TTL"] == "${VERSION_TTL:-30}"

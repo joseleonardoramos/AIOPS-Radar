@@ -8,7 +8,7 @@ Set-Location $PSScriptRoot
 $auth = if ($Usuario) { @("-U", $Usuario, "-P", $Clave) } else { @("-E") }
 $archivos = @("00_crear_bd", "01_tabla", "02_vistas")
 if ($IncluirUsuarios) { $archivos += "03_usuarios" }            # antes de 05: ahi se conceden los permisos de lectura
-$archivos += @("10_excepciones", "05_compliance", "06_estado_pipeline", "09_parches", "04_verificar")   # 10 antes de 05/08/09: sus vistas lo leen. 08 (MFA) aun no esta en este script
+$archivos += @("10_excepciones", "05_compliance", "06_estado_pipeline", "08_mfa", "09_parches", "04_verificar")   # 10 antes de 05/08/09: sus vistas lo leen
 foreach ($f in $archivos) {
     Write-Host "=== $f.sql ==="
     & sqlcmd -S $Servidor @auth -b -i "$f.sql"

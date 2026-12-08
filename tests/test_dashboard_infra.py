@@ -32,6 +32,18 @@ def test_diagnostico_ok_y_detecta_una_vista_rota():
     assert d["ok"] is False and [v["vista"] for v in d["vistas"] if not v["ok"]] == ["vw_diferencias_inventario"]
 
 
+def test_diagnostico_incluye_mfa_sin_desplegar_no_es_error_desplegado_incompleto_si():
+    """P2-11: el demo y las pruebas no tienen 08_mfa.sql; en produccion una vista MFA rota tiene que verse."""
+    cfg, factory, db, svc = make_stack()
+    c = TestClient(create_app(cfg, svc))
+    d = c.get("/api/diagnostico").json()
+    assert d["ok"] and d["mfa"]["desplegado"] is False and {v["vista"] for v in d["mfa"]["vistas"]} == {"vw_mfa_kpi", "vw_mfa_detalle"}
+    factory.master.execute("CREATE VIEW vw_mfa_kpi AS SELECT '2026-12-08' AS snapshot_date, 'elcatador' AS tenant")
+    d = c.get("/api/diagnostico").json()
+    assert d["mfa"]["desplegado"] and d["mfa"]["ok"] is False and d["ok"] is False
+    assert "compliance_pct" in next(v for v in d["mfa"]["vistas"] if v["vista"] == "vw_mfa_kpi")["faltan"]
+
+
 def test_single_flight_y_cache_por_fecha():
     cfg, factory, db, svc = make_stack()
     c = TestClient(create_app(cfg, svc))

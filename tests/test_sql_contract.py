@@ -8,6 +8,7 @@ import pytest
 
 import cargar_sql
 from app.demo import seed
+from app.mfa_routes import CONTRATO_MFA
 from app.repo import CONTRATO
 
 SQL = Path(__file__).resolve().parent.parent / "sql"
@@ -89,8 +90,20 @@ def test_el_contrato_del_dashboard_esta_cubierto_por_las_vistas_reales():
 def test_07_verificar_esta_sincronizado_con_el_contrato():
     sql = (SQL / "07_verificar_contrato.sql").read_text(encoding="utf-8")
     pares = set(re.findall(r"\('(\w+)', '(\w+)'\)", sql))
-    assert pares == {(v, c) for v, cols in CONTRATO.items() for c in cols}
+    assert pares == {(v, c) for v, cols in {**CONTRATO, **CONTRATO_MFA}.items() for c in cols}
     assert not re.search(r"(?i)\b(DROP|DELETE|UPDATE|INSERT\s+INTO\s+dbo|ALTER\s+TABLE|TRUNCATE|CREATE\s+(TABLE|VIEW|LOGIN))\b", sql), "07 debe ser solo lectura"
+
+
+def test_el_contrato_mfa_esta_cubierto_por_08_y_lectura_puede_leerlo():
+    sql = (SQL / "08_mfa.sql").read_text(encoding="utf-8")
+    reales = {}
+    for lote in lotes("08_mfa.sql"):
+        m = re.search(r"CREATE OR ALTER VIEW dbo\.(\w+)\s+AS(.*)", lote, re.S | re.I)
+        if m:
+            reales[m.group(1)] = sqlglot.parse_one(m.group(2), read="tsql").named_selects
+    for vista, cols in CONTRATO_MFA.items():
+        assert not set(cols) - set(reales[vista]), (vista, set(cols) - set(reales[vista]))
+        assert f"GRANT SELECT ON dbo.{vista}" in sql, vista
 
 
 def test_el_dashboard_nunca_consulta_la_tabla_base():

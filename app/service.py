@@ -561,19 +561,28 @@ class Compliance:
         return {"fecha": fecha, "es_ultimo": fecha == self.ultima_fecha(), "kpi": self.kpi(fecha), "por_tipo": self.por_tipo(fecha),
                 "por_ou": self.por_ou(fecha), "motivos": self.motivos(fecha), "antiguedad": self.antiguedad(fecha), "alertas": cons["alertas"]}
 
-    def diagnostico(self) -> dict:
+    def _probar_vistas(self, contrato: dict) -> list[dict]:
         objetos = []
-        for vista, cols in CONTRATO.items():
-            faltan = []
+        for vista, cols in contrato.items():
+            faltan, existe = [], True
             for c in cols:
                 err = self.repo.probar_columna(vista, c)
                 if err:
                     faltan.append(c)
                     if "Falta un objeto" in err:
-                        faltan = list(cols)
+                        faltan, existe = list(cols), False
                         break
-            objetos.append({"vista": vista, "ok": not faltan, "faltan": faltan})
-        res: dict[str, Any] = {"vistas": objetos, "ok": all(o["ok"] for o in objetos), "consistencia": None, "antiguedad": None}
+            objetos.append({"vista": vista, "ok": not faltan, "faltan": faltan, "existe": existe})
+        return objetos
+
+    def diagnostico(self) -> dict:
+        from .mfa_routes import CONTRATO_MFA
+        objetos = self._probar_vistas(CONTRATO)
+        mfa = self._probar_vistas(CONTRATO_MFA)
+        # MFA sin desplegar (demo, 08_mfa.sql sin ejecutar) no es un error; desplegado e incompleto, si
+        res_mfa = {"desplegado": any(v["existe"] for v in mfa), "ok": all(v["ok"] for v in mfa), "vistas": mfa}
+        res: dict[str, Any] = {"vistas": objetos, "ok": all(o["ok"] for o in objetos) and (res_mfa["ok"] or not res_mfa["desplegado"]),
+                               "mfa": res_mfa, "consistencia": None, "antiguedad": None}
         ultimo = self.ultima_fecha() if res["ok"] else None
         if ultimo:
             cons = self.consistencia(ultimo)

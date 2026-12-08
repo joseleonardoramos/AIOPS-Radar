@@ -38,6 +38,12 @@ def imprimir(salud, d):
     print("\nVistas que la app necesita")
     for v in d["vistas"]:
         print(f"  {'✓' if v['ok'] else '✗'} {v['vista']}" + ("" if v["ok"] else f"   faltan: {', '.join(v['faltan'])}"))
+    m = d.get("mfa")
+    if m:
+        print("
+Vistas MFA (sql/08_mfa.sql)" + ("" if m["desplegado"] else ": no desplegadas"))
+        for v in m["vistas"] if m["desplegado"] else []:
+            print(f"  {'✓' if v['ok'] else '✗'} {v['vista']}" + ("" if v["ok"] else f"   faltan: {', '.join(v['faltan'])}"))
     if d.get("consistencia"):
         c = d["consistencia"]
         print(f"\nConsistencia al {c['fecha']}: {sum(x['ok'] for x in c['checks'])}/{len(c['checks'])} comprobaciones")

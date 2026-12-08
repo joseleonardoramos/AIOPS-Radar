@@ -11,7 +11,7 @@ if [ -n "${SQL_ADMIN_USUARIO:-}" ]; then AUTH=(-U "$SQL_ADMIN_USUARIO" -P "${SQL
 
 ARCHIVOS=(00_crear_bd 01_tabla 02_vistas)
 [ "${INCLUIR_USUARIOS:-0}" = "1" ] && ARCHIVOS+=(03_usuarios)      # antes de 05: ahi se conceden los permisos de lectura
-ARCHIVOS+=(10_excepciones 05_compliance 06_estado_pipeline 09_parches 04_verificar)   # 10 antes de 05/08/09: sus vistas lo leen. 08 (MFA) aun no esta en este script
+ARCHIVOS+=(10_excepciones 05_compliance 06_estado_pipeline 08_mfa 09_parches 04_verificar)   # 10 antes de 05/08/09: sus vistas lo leen
 
 for f in "${ARCHIVOS[@]}"; do
   echo "=== $f.sql ==="

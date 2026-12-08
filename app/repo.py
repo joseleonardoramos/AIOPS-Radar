@@ -118,7 +118,8 @@ class Repo:
 
     def probar_columna(self, vista: str, columna: str) -> str | None:
         """None si existe; el mensaje (ya sanitizado) si falla. Solo acepta nombres del CONTRATO."""
-        if vista not in CONTRATO or columna not in CONTRATO[vista]:
+        from .mfa_routes import CONTRATO_MFA
+        if columna not in {**CONTRATO, **CONTRATO_MFA}.get(vista, ()):
             raise ValueError("objeto fuera del contrato")
         try:
             self.db.query(f"SELECT {columna} FROM {self._v(vista)} WHERE 1 = 0")
