@@ -175,7 +175,7 @@ DESCONOCIDO (ver `DECISIONES_PARCHES.md`).
 │                 fuente_metodos_mfa · mfa_main · mfa_sql · prueba_conciliacion
 │                 programador.py.bk ← respaldo suelto, eliminar
 ├── app/          run · main · config · db · middleware · routes · mfa_routes · service · repo · schemas
-│   └── demo/     mundo.py (pasa por el pipeline real) · seed.py · views_sqlite.sql (sin MFA)
+│   └── demo/     mundo.py · parches.py · mfa.py (pasan por el pipeline real) · seed.py · views_sqlite.sql
 ├── frontend/     build.py · src/{index.template.html, css/, js/00-core … 05-main}
 ├── static/       GENERADO
 ├── sql/          00 … 08 · 90_OPCIONAL_rendimiento · desplegar.sh · desplegar.ps1
@@ -344,8 +344,8 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 11. ~~MFA en `desplegar.sh/.ps1`, contrato, `/api/diagnostico`, `tools/verificar_bd.py`~~ **Hecho** (rama `fase-p2-11-mfa-despliegue`): `CONTRATO_MFA` en `mfa_routes.py`, en 07 y en el diagnóstico (sin desplegar no es error; desplegado incompleto sí).
 12. ~~`META_MFA` y `SQL_SCHEMA` al servicio dashboard del compose~~ **Hecho** (misma rama).
 13. ~~Estado MFA por tenant en el dashboard~~ **Hecho** (rama `fase-p2-13-estado-mfa`): `/api/mfa/resumen` trae `corrida` (estado y motivo por tenant de `ultima_corrida_mfa.json`, que ahora anota `fin`); la pestaña avisa del tenant que no publicó.
-14. `tests/fakes/entra.py` y suite `test_mfa_*`.
-15. MFA en el modo demo.
+14. ~~Datos falsos de Graph y suite `test_mfa_*`~~ **Hecho** (rama `fase-p2-15-mfa-demo`): las respuestas crudas de Graph y de ADManager usuarios se fabrican en `app/demo/mfa.py` (no hizo falta `tests/fakes/entra.py`); `tests/test_mfa_demo.py` cruza KPI y drill-down.
+15. ~~MFA en el modo demo~~ **Hecho** (misma rama): 14 días por tenant (El Catador 90 usuarios, Bona 45) pasados por `consolidar`, `aplicar_alcance` y `mfa_sql.cargar` reales; `views_sqlite.sql` emula `vw_mfa_detalle` y `vw_mfa_kpi`; `mfa_routes._schema` usa el esquema del servicio ("" en el demo).
 16. Frontend MFA: `NO_CUMPLEN_SOLOS` con TAP; texto neutral de "Cumple"; fecha y versión de datos.
 17. PIM elegibles probablemente no aparecen en `admins()` (*inferencia*).
 18. `docs/MFA.md` y MFA en `ARQUITECTURA`, `DESPLIEGUE`, `OPERACION`.

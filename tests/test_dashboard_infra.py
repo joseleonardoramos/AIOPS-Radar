@@ -36,6 +36,8 @@ def test_diagnostico_incluye_mfa_sin_desplegar_no_es_error_desplegado_incompleto
     """P2-11: el demo y las pruebas no tienen 08_mfa.sql; en produccion una vista MFA rota tiene que verse."""
     cfg, factory, db, svc = make_stack()
     c = TestClient(create_app(cfg, svc))
+    factory.master.execute("DROP VIEW vw_mfa_kpi")                     # el demo trae MFA (P2-15): se simula 08 sin ejecutar
+    factory.master.execute("DROP VIEW vw_mfa_detalle")
     d = c.get("/api/diagnostico").json()
     assert d["ok"] and d["mfa"]["desplegado"] is False and {v["vista"] for v in d["mfa"]["vistas"]} == {"vw_mfa_kpi", "vw_mfa_detalle"}
     factory.master.execute("CREATE VIEW vw_mfa_kpi AS SELECT '2026-12-08' AS snapshot_date, 'elcatador' AS tenant")

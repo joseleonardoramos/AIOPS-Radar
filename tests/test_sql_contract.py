@@ -30,7 +30,7 @@ def columnas_tabla():
 def columnas_de_vistas():
     """{vista: [columnas]} que producen las vistas T-SQL REALES de 05, 06 y 09, leidas con un parser de T-SQL."""
     out = {}
-    for archivo in ("05_compliance.sql", "06_estado_pipeline.sql", "09_parches.sql", "10_excepciones.sql"):
+    for archivo in ("05_compliance.sql", "06_estado_pipeline.sql", "08_mfa.sql", "09_parches.sql", "10_excepciones.sql"):
         for lote in lotes(archivo):
             m = re.search(r"CREATE OR ALTER VIEW dbo\.(\w+)\s+AS(.*)", lote, re.S | re.I)
             if m:

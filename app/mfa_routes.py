@@ -42,7 +42,9 @@ def _db(request: Request):
 
 
 def _schema(request: Request) -> str:
-    return getattr(request.app.state, "mfa_schema", S)
+    """Como parches_routes: el del servicio ("" en el demo, SQL_SCHEMA en produccion); S solo en pruebas sin servicio."""
+    svc = getattr(request.app.state, "svc", None)
+    return getattr(request.app.state, "mfa_schema", None) or (svc.repo.s if svc is not None else S)
 
 
 def _kpi(r: dict) -> dict:

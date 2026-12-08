@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import mundo, parches
+from . import mfa, mundo, parches
 
 SQL = Path(__file__).with_name("views_sqlite.sql")
 
@@ -32,6 +32,7 @@ def build(conn: sqlite3.Connection, hoy: dt.date, dias: int = mundo.DIAS) -> int
     n = insertar(conn, mundo.filas_historicas(hoy, dias))
     parches.build(conn, hoy, min(dias, parches.DIAS_PARCHES))             # necesita el inventario de esos dias
     excepciones(conn, hoy)
+    mfa.build(conn, hoy, min(dias, mfa.DIAS_MFA))
     return n
 
 

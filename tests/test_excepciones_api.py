@@ -109,7 +109,9 @@ def test_drill_de_excluidos_coincide_con_el_contador(conn):
 def test_drill_valida_el_indicador(conn):
     c = cliente(conn)
     assert c.get("/api/excepciones/excluidos", params={"afecta": "x"}).status_code == 422
-    assert c.get("/api/excepciones/excluidos", params={"afecta": "mfa"}).status_code == 503   # sin vistas MFA en el demo
+    assert c.get("/api/excepciones/excluidos", params={"afecta": "mfa"}).status_code == 200   # el demo ya trae MFA
+    conn.execute("DROP VIEW vw_mfa_kpi"); conn.execute("DROP VIEW vw_mfa_detalle")
+    assert c.get("/api/excepciones/excluidos", params={"afecta": "mfa"}).status_code == 503   # MFA sin desplegar
 
 
 def test_sin_tabla_de_excepciones_responde_503():
