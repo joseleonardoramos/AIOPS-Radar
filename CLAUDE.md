@@ -329,7 +329,7 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 3. **Secretos:** rotar los expuestos (Entra ID, WatchGuard, ADManager, Patch Manager); clave SoM solo
    Read; soporte `*_FILE` en `config.py` para todas las credenciales.
 4. **Login** (§9.1): última fase, usuarios locales.
-5. **KPI duplicado:** `workflow_3_reporte.json` usa `vw_kpi_cobertura` (`02_vistas.sql`) y consulta la
+5. **Hecho en código** (rama `fase-p0-5-n8n-reporte`): el workflow 3 lee `vw_compliance_kpi`, `vw_compliance_por_tipo`, `vw_compliance_motivos` y `vw_estado_pipeline` (más `vw_delta_diario` para los cambios), corre a las 06:30 y su alerta apunta al programador. Falta reimportarlo en n8n y comparar un correo con el dashboard. Texto original: **KPI duplicado:** `workflow_3_reporte.json` usa `vw_kpi_cobertura` (`02_vistas.sql`) y consulta la
    tabla base. Migrar a `vw_compliance_kpi`, `vw_compliance_por_tipo`, `vw_estado_pipeline`; mover a
    06:30; actualizar su mensaje de diagnóstico; ajustar `test_deploy_files.py`.
 

@@ -14,7 +14,7 @@ flowchart LR
   L -->|svc_aiops_carga| T[(AIOPS.inventario_conciliado)]
   T --> V[vw_* · 02 / 05 / 06]
   V -->|svc_aiops_lectura| API[Contenedor dashboard<br/>FastAPI · solo lectura]
-  V -->|svc_aiops_lectura| N8[n8n 06:00 · Power BI]
+  V -->|svc_aiops_lectura| N8[n8n 06:30 · Power BI]
   PIPE -. salida/ultima_corrida.json .-> API
   API --> UI[Navegador<br/>7 vistas · todo clicable]
 ```
@@ -36,7 +36,7 @@ El dashboard no recibe `ADM_*`, `PMP_*` ni `EPDR_*` (una prueba lo exige), corre
 3. Deduplica, concilia y **la guardia decide**. Si no pasa: codigo 3, la base queda intacta y el motivo queda en `ultima_corrida.json`. El programador reintenta (2 veces, 15 min).
 4. Si pasa: una transaccion `DELETE` del dia + `INSERT` (idempotente; nunca borra otros dias). Error → rollback, codigo 4.
 5. El dashboard consulta `vw_estado_pipeline` cada 30 s; si cambio el snapshot descarta su cache. El navegador revalida con ETag y recibe `304` si no hay nada nuevo.
-6. 06:00 n8n (workflow 3) lee las vistas y avisa solo si hay cambios.
+6. 06:30 n8n (workflow 3) lee las mismas vistas que el dashboard (`vw_compliance_kpi`, `vw_compliance_por_tipo`, `vw_compliance_motivos`, `vw_estado_pipeline`) y avisa solo si hay cambios.
 
 **Parches** (despues de la conciliacion, mismo programador): si `PROGRAMADOR_PARCHES` lo permite, `parches_main.py` extrae Patch Manager con `PMP_PATCH_AUTHTOKEN` (clave propia, solo lectura), aplica las reglas de `parches_reglas.py`, pasa su **propia guardia** (caida o mas de `PARCHES_MAX_DESCONOCIDO_PCT` de equipos vigentes en DESCONOCIDO) y carga `parches_equipo` y `parches_pendientes` en una transaccion por dia, con retencion `PARCHES_RETENCION_DIAS`. Tiene su propio tope de tiempo y su estado en `salida/ultima_corrida_parches.json`. Si parches falla, la conciliacion ya quedo publicada y no se reintenta.
 

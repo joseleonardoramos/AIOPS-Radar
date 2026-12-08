@@ -1,5 +1,5 @@
 {
-  "name": "AIOps 3 - Reporte diario de cobertura (lee SQL)",
+  "name": "AIOps 3 - Reporte diario de compliance (lee las vistas del dashboard)",
   "nodes": [
     {
       "parameters": {
@@ -7,13 +7,13 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "0 6 * * 1-5"
+              "expression": "30 6 * * 1-5"
             }
           ]
         }
       },
-      "id": "programado-0600",
-      "name": "Programado 06:00",
+      "id": "programado-0630",
+      "name": "Programado 06:30",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -24,7 +24,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT TOP 2 snapshot_date, total_equipos, base_activa_ad, con_cobertura,\n       cobertura_pct, criticos, sin_epdr, sin_parches, sin_ambos,\n       agentes_fallidos, agentes_mudos, no_gobernados, fantasmas_ad\nFROM dbo.vw_kpi_cobertura ORDER BY snapshot_date DESC;"
+        "query": "SELECT TOP 2 snapshot_date, equipos_en_alcance, cumplen, incumplen, compliance_pct,\n       proteccion_pct, parches_pct, no_gobernados, excluidos_por_excepcion\nFROM dbo.vw_compliance_kpi ORDER BY snapshot_date DESC;"
       },
       "id": "sql---kpi-hoy-y-ayer",
       "name": "SQL - KPI hoy y ayer",
@@ -52,10 +52,24 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT tipo_equipo, total, completos, criticos, cobertura_pct\nFROM dbo.vw_kpi_por_tipo\nWHERE snapshot_date = (SELECT MAX(snapshot_date) FROM dbo.inventario_conciliado)\nORDER BY total DESC;"
+        "query": "SELECT m.motivo_incumplimiento, m.equipos\nFROM dbo.vw_compliance_motivos m\nJOIN dbo.vw_estado_pipeline e ON m.snapshot_date = e.ultimo\nORDER BY m.severidad, m.equipos DESC;"
+      },
+      "id": "sql-motivos",
+      "name": "SQL - Motivos",
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        -400,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT t.tipo_equipo, t.en_alcance, t.cumplen, t.incumplen, t.compliance_pct\nFROM dbo.vw_compliance_por_tipo t\nJOIN dbo.vw_estado_pipeline e ON t.snapshot_date = e.ultimo\nORDER BY t.en_alcance DESC;"
       },
       "id": "sql---cobertura-por-tipo",
-      "name": "SQL - Cobertura por tipo",
+      "name": "SQL - Compliance por tipo",
       "type": "n8n-nodes-base.microsoftSql",
       "typeVersion": 1.1,
       "position": [
@@ -65,7 +79,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Une las 3 consultas SQL y construye los mensajes de Teams y correo.\nconst kpis  = $('SQL - KPI hoy y ayer').all().map(i => i.json);\nconst delta = $('SQL - Delta vs ayer').all().map(i => i.json).filter(r => r && r.host);\nconst tipos = $('SQL - Cobertura por tipo').all().map(i => i.json).filter(r => r && r.tipo_equipo);\n\nconst hoy  = kpis[0] || {};\nconst ayer = kpis[1] || null;\n\n// ---------- Control de frescura ----------\n// Si el snapshot no es de hoy, el job de las 02:00 fallo.\nconst fechaSnap = hoy.snapshot_date ? String(hoy.snapshot_date).slice(0, 10) : null;\nconst fechaHoy  = new Date().toISOString().slice(0, 10);\nconst datosFrescos = fechaSnap === fechaHoy;\n\n// ---------- Variacion del KPI ----------\nconst cobHoy  = Number(hoy.cobertura_pct || 0);\nconst cobAyer = ayer ? Number(ayer.cobertura_pct || 0) : null;\nconst variacion = cobAyer !== null ? +(cobHoy - cobAyer).toFixed(2) : null;\n\nlet flecha = '';\nif (variacion !== null) {\n  if (variacion > 0.01)       flecha = `▲ +${variacion} pts`;\n  else if (variacion < -0.01) flecha = `▼ ${variacion} pts`;\n  else                        flecha = '= sin cambio';\n}\n\n// ---------- Agrupar el delta ----------\nconst g = { DEGRADADO: [], NUEVO: [], DESAPARECIDO: [], REMEDIADO: [], CAMBIO: [] };\nfor (const r of delta) (g[r.tipo_cambio] || g.CAMBIO).push(r);\n\nconst etiqueta = r => `${r.host}` +\n  (r.ad_descripcion ? ` (${r.ad_descripcion})` : '') +\n  (r.estado_hoy ? ` — ${r.estado_hoy}` : '');\n\nfunction bloque(titulo, filas, limite = 10) {\n  if (!filas.length) return '';\n  const lista = filas.slice(0, limite).map(r => `- ${etiqueta(r)}`).join('\\n');\n  const extra = filas.length > limite ? `\\n_...y ${filas.length - limite} más_` : '';\n  return `\\n\\n**${titulo}** (${filas.length})\\n${lista}${extra}`;\n}\n\nconst tablaTipos = tipos\n  .map(t => `| ${t.tipo_equipo} | ${t.total} | ${t.completos} | ${t.criticos} | ${t.cobertura_pct}% |`)\n  .join('\\n');\n\n// ---------- Mensaje Teams (markdown) ----------\nconst mensajeTeams =\n`**Cobertura de controles — ${fechaSnap || 'sin datos'}**\n\n**${cobHoy}%** de cobertura completa ${flecha}\n${hoy.con_cobertura || 0} de ${hoy.base_activa_ad || 0} equipos activos · **${hoy.criticos || 0} críticos**\n\n| Tipo | Total | Completos | Críticos | Cobertura |\n|---|---|---|---|---|\n${tablaTipos}\n\n**Desglose de críticos**\n- Sin EPDR: ${hoy.sin_epdr || 0}\n- Sin parches: ${hoy.sin_parches || 0}\n- Sin ningún agente: ${hoy.sin_ambos || 0}\n- Agente fallido: ${hoy.agentes_fallidos || 0}\n- Agente mudo: ${hoy.agentes_mudos || 0}\n- Fuera del dominio: ${hoy.no_gobernados || 0}` +\nbloque('Degradados desde ayer', g.DEGRADADO) +\nbloque('Equipos nuevos', g.NUEVO) +\nbloque('Desaparecidos', g.DESAPARECIDO) +\nbloque('Remediados', g.REMEDIADO) +\n(delta.length === 0 ? '\\n\\n_Sin cambios respecto a ayer._' : '');\n\n// ---------- Mensaje correo (HTML) ----------\nfunction filasHtml(filas, limite = 15) {\n  return filas.slice(0, limite).map(r => `\n    <tr>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${r.host}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${r.tipo_equipo || ''}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${r.ad_descripcion || ''}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${r.estado_ayer || '—'} → <b>${r.estado_hoy || '—'}</b></td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${r.accion || ''}</td>\n    </tr>`).join('');\n}\n\nfunction seccionHtml(titulo, filas, color) {\n  if (!filas.length) return '';\n  const extra = filas.length > 15\n    ? `<p style=\"color:#666;font-size:12px\">...y ${filas.length - 15} más. Ver Power BI.</p>` : '';\n  return `\n  <h3 style=\"color:${color};margin:20px 0 6px\">${titulo} (${filas.length})</h3>\n  <table style=\"border-collapse:collapse;width:100%;font-size:13px\">\n    <tr style=\"background:#f5f5f5\">\n      <th style=\"padding:6px 10px;text-align:left\">Equipo</th>\n      <th style=\"padding:6px 10px;text-align:left\">Tipo</th>\n      <th style=\"padding:6px 10px;text-align:left\">Asignado a</th>\n      <th style=\"padding:6px 10px;text-align:left\">Cambio</th>\n      <th style=\"padding:6px 10px;text-align:left\">Acción</th>\n    </tr>${filasHtml(filas)}\n  </table>${extra}`;\n}\n\nconst colorKpi = cobHoy >= 98 ? '#107c10' : (cobHoy >= 90 ? '#c19c00' : '#a4262c');\n\nconst mensajeCorreo = `\n<div style=\"font-family:Segoe UI,Arial,sans-serif;max-width:900px;color:#222\">\n  <h2 style=\"margin-bottom:4px\">Cobertura de controles — ${fechaSnap || 'sin datos'}</h2>\n  <p style=\"color:#666;margin-top:0;font-size:13px\">\n    Conciliación Active Directory · Patch Manager Plus · WatchGuard EPDR\n  </p>\n  <div style=\"background:#fafafa;border-left:4px solid ${colorKpi};padding:14px 18px;margin:16px 0\">\n    <div style=\"font-size:34px;font-weight:600;color:${colorKpi}\">${cobHoy}%</div>\n    <div style=\"color:#666;font-size:13px\">\n      ${hoy.con_cobertura || 0} de ${hoy.base_activa_ad || 0} equipos activos\n      ${flecha ? ` &nbsp;·&nbsp; ${flecha} vs. ayer` : ''}\n    </div>\n    <div style=\"margin-top:8px;font-size:14px\"><b>${hoy.criticos || 0}</b> equipos requieren atención</div>\n  </div>\n  <h3 style=\"margin:20px 0 6px\">Cobertura por tipo</h3>\n  <table style=\"border-collapse:collapse;width:100%;font-size:13px\">\n    <tr style=\"background:#f5f5f5\">\n      <th style=\"padding:6px 10px;text-align:left\">Tipo</th>\n      <th style=\"padding:6px 10px;text-align:right\">Total</th>\n      <th style=\"padding:6px 10px;text-align:right\">Completos</th>\n      <th style=\"padding:6px 10px;text-align:right\">Críticos</th>\n      <th style=\"padding:6px 10px;text-align:right\">Cobertura</th>\n    </tr>\n    ${tipos.map(t => `\n    <tr>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${t.tipo_equipo}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee;text-align:right\">${t.total}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee;text-align:right\">${t.completos}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee;text-align:right\">${t.criticos}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee;text-align:right\"><b>${t.cobertura_pct}%</b></td>\n    </tr>`).join('')}\n  </table>\n  ${seccionHtml('Degradados desde ayer', g.DEGRADADO, '#a4262c')}\n  ${seccionHtml('Equipos nuevos', g.NUEVO, '#0078d4')}\n  ${seccionHtml('Desaparecidos', g.DESAPARECIDO, '#8a8886')}\n  ${seccionHtml('Remediados', g.REMEDIADO, '#107c10')}\n  ${delta.length === 0 ? '<p style=\"color:#107c10;margin-top:20px\">Sin cambios respecto a ayer.</p>' : ''}\n  <p style=\"color:#888;font-size:11px;margin-top:28px;border-top:1px solid #eee;padding-top:10px\">\n    Generado automáticamente. Detalle completo en Power BI.\n  </p>\n</div>`;\n\n// Solo se notifica si hay algo que decir\nconst hayCambios = g.DEGRADADO.length > 0 || g.NUEVO.length > 0 ||\n                   g.DESAPARECIDO.length > 0 || g.REMEDIADO.length > 0;\n\nreturn [{ json: {\n  snapshot_date: fechaSnap,\n  datos_frescos: datosFrescos,\n  cobertura_pct: cobHoy,\n  variacion,\n  criticos: hoy.criticos || 0,\n  base_activa_ad: hoy.base_activa_ad || 0,\n  total_cambios: delta.length,\n  degradados: g.DEGRADADO.length,\n  nuevos: g.NUEVO.length,\n  remediados: g.REMEDIADO.length,\n  hay_cambios: hayCambios,\n  asunto: `[TI] Cobertura de controles ${cobHoy}% — ${hoy.criticos || 0} equipos críticos (${fechaSnap})`,\n  mensaje_teams: mensajeTeams,\n  mensaje_correo: mensajeCorreo,\n}}];\n"
+        "jsCode": "// Une las consultas SQL y construye los mensajes de Teams y correo.\n// P0-5: mismas vistas que el dashboard (vw_compliance_*), asi correo = dashboard = API.\nconst kpis    = $('SQL - KPI hoy y ayer').all().map(i => i.json).filter(r => r && r.snapshot_date);\nconst delta   = $('SQL - Delta vs ayer').all().map(i => i.json).filter(r => r && r.host);\nconst motivos = $('SQL - Motivos').all().map(i => i.json).filter(r => r && r.motivo_incumplimiento);\nconst tipos   = $('SQL - Compliance por tipo').all().map(i => i.json).filter(r => r && r.tipo_equipo);\n\nconst hoy  = kpis[0] || {};\nconst ayer = kpis[1] || null;\n\n// ---------- Control de frescura (fecha local, como el pipeline) ----------\nconst fechaSnap = hoy.snapshot_date ? String(hoy.snapshot_date).slice(0, 10) : null;\nconst fechaHoy  = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Santo_Domingo' });\nconst datosFrescos = fechaSnap === fechaHoy;\n\n// ---------- Variacion del KPI ----------\nconst pctHoy  = Number(hoy.compliance_pct || 0);\nconst pctAyer = ayer ? Number(ayer.compliance_pct || 0) : null;\nconst variacion = pctAyer !== null ? +(pctHoy - pctAyer).toFixed(2) : null;\n\nlet flecha = '';\nif (variacion !== null) {\n  if (variacion > 0.01)       flecha = `▲ +${variacion} pts`;\n  else if (variacion < -0.01) flecha = `▼ ${variacion} pts`;\n  else                        flecha = '= sin cambio';\n}\n\nconst incumplen = Number(hoy.incumplen || 0);\nconst contexto = `Fuera del dominio (no gobernados): ${hoy.no_gobernados || 0} · Excluidos por excepción: ${hoy.excluidos_por_excepcion || 0}`;\n\n// ---------- Agrupar el delta ----------\nconst g = { DEGRADADO: [], NUEVO: [], DESAPARECIDO: [], REMEDIADO: [], CAMBIO: [] };\nfor (const r of delta) (g[r.tipo_cambio] || g.CAMBIO).push(r);\n\nconst etiqueta = r => `${r.host}` +\n  (r.ad_descripcion ? ` (${r.ad_descripcion})` : '') +\n  (r.estado_hoy ? ` — ${r.estado_hoy}` : '');\n\nfunction bloque(titulo, filas, limite = 10) {\n  if (!filas.length) return '';\n  const lista = filas.slice(0, limite).map(r => `- ${etiqueta(r)}`).join('\\n');\n  const extra = filas.length > limite ? `\\n_...y ${filas.length - limite} más_` : '';\n  return `\\n\\n**${titulo}** (${filas.length})\\n${lista}${extra}`;\n}\n\nconst tablaTipos = tipos\n  .map(t => `| ${t.tipo_equipo} | ${t.en_alcance} | ${t.cumplen} | ${t.incumplen} | ${t.compliance_pct}% |`)\n  .join('\\n');\nconst listaMotivos = motivos.map(m => `- ${m.motivo_incumplimiento}: ${m.equipos}`).join('\\n') || '- Ninguno';\n\n// ---------- Mensaje Teams (markdown) ----------\nconst mensajeTeams =\n`**Compliance de equipos — ${fechaSnap || 'sin datos'}**\n\n**${pctHoy}%** de compliance ${flecha}\n${hoy.cumplen || 0} de ${hoy.equipos_en_alcance || 0} equipos en alcance · **${incumplen} incumplen**\n${contexto}\n\n| Tipo | En alcance | Cumplen | Incumplen | Compliance |\n|---|---|---|---|---|\n${tablaTipos}\n\n**Por qué incumplen**\n${listaMotivos}` +\nbloque('Degradados desde ayer', g.DEGRADADO) +\nbloque('Equipos nuevos', g.NUEVO) +\nbloque('Desaparecidos', g.DESAPARECIDO) +\nbloque('Remediados', g.REMEDIADO) +\n(delta.length === 0 ? '\\n\\n_Sin cambios respecto a ayer._' : '');\n\n// ---------- Mensaje correo (HTML) ----------\nfunction filasHtml(filas, limite = 15) {\n  return filas.slice(0, limite).map(r => `\n    <tr>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${r.host}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${r.tipo_equipo || ''}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${r.ad_descripcion || ''}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${r.estado_ayer || '—'} → <b>${r.estado_hoy || '—'}</b></td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${r.accion || ''}</td>\n    </tr>`).join('');\n}\n\nfunction seccionHtml(titulo, filas, color) {\n  if (!filas.length) return '';\n  const extra = filas.length > 15\n    ? `<p style=\"color:#666;font-size:12px\">...y ${filas.length - 15} más. Ver el dashboard AIOPS-Radar.</p>` : '';\n  return `\n  <h3 style=\"color:${color};margin:20px 0 6px\">${titulo} (${filas.length})</h3>\n  <table style=\"border-collapse:collapse;width:100%;font-size:13px\">\n    <tr style=\"background:#f5f5f5\">\n      <th style=\"padding:6px 10px;text-align:left\">Equipo</th>\n      <th style=\"padding:6px 10px;text-align:left\">Tipo</th>\n      <th style=\"padding:6px 10px;text-align:left\">Asignado a</th>\n      <th style=\"padding:6px 10px;text-align:left\">Cambio</th>\n      <th style=\"padding:6px 10px;text-align:left\">Acción</th>\n    </tr>${filasHtml(filas)}\n  </table>${extra}`;\n}\n\nconst colorKpi = pctHoy >= 98 ? '#107c10' : (pctHoy >= 90 ? '#c19c00' : '#a4262c');\n\nconst mensajeCorreo = `\n<div style=\"font-family:Segoe UI,Arial,sans-serif;max-width:900px;color:#222\">\n  <h2 style=\"margin-bottom:4px\">Compliance de equipos — ${fechaSnap || 'sin datos'}</h2>\n  <p style=\"color:#666;margin-top:0;font-size:13px\">\n    AIOPS-Radar · Active Directory · Patch Manager Plus · WatchGuard EPDR\n  </p>\n  <div style=\"background:#fafafa;border-left:4px solid ${colorKpi};padding:14px 18px;margin:16px 0\">\n    <div style=\"font-size:34px;font-weight:600;color:${colorKpi}\">${pctHoy}%</div>\n    <div style=\"color:#666;font-size:13px\">\n      ${hoy.cumplen || 0} de ${hoy.equipos_en_alcance || 0} equipos en alcance\n      ${flecha ? ` &nbsp;·&nbsp; ${flecha} vs. ayer` : ''}\n    </div>\n    <div style=\"margin-top:8px;font-size:14px\"><b>${incumplen}</b> equipos incumplen</div>\n    <div style=\"margin-top:4px;color:#666;font-size:12px\">${contexto}</div>\n  </div>\n  <h3 style=\"margin:20px 0 6px\">Compliance por tipo</h3>\n  <table style=\"border-collapse:collapse;width:100%;font-size:13px\">\n    <tr style=\"background:#f5f5f5\">\n      <th style=\"padding:6px 10px;text-align:left\">Tipo</th>\n      <th style=\"padding:6px 10px;text-align:right\">En alcance</th>\n      <th style=\"padding:6px 10px;text-align:right\">Cumplen</th>\n      <th style=\"padding:6px 10px;text-align:right\">Incumplen</th>\n      <th style=\"padding:6px 10px;text-align:right\">Compliance</th>\n    </tr>\n    ${tipos.map(t => `\n    <tr>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${t.tipo_equipo}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee;text-align:right\">${t.en_alcance}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee;text-align:right\">${t.cumplen}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee;text-align:right\">${t.incumplen}</td>\n      <td style=\"padding:6px 10px;border-bottom:1px solid #eee;text-align:right\"><b>${t.compliance_pct}%</b></td>\n    </tr>`).join('')}\n  </table>\n  <h3 style=\"margin:20px 0 6px\">Por qué incumplen</h3>\n  <ul style=\"font-size:13px;margin-top:0\">${motivos.map(m => `<li>${m.motivo_incumplimiento}: <b>${m.equipos}</b></li>`).join('') || '<li>Ninguno</li>'}</ul>\n  ${seccionHtml('Degradados desde ayer', g.DEGRADADO, '#a4262c')}\n  ${seccionHtml('Equipos nuevos', g.NUEVO, '#0078d4')}\n  ${seccionHtml('Desaparecidos', g.DESAPARECIDO, '#8a8886')}\n  ${seccionHtml('Remediados', g.REMEDIADO, '#107c10')}\n  ${delta.length === 0 ? '<p style=\"color:#107c10;margin-top:20px\">Sin cambios respecto a ayer.</p>' : ''}\n  <p style=\"color:#888;font-size:11px;margin-top:28px;border-top:1px solid #eee;padding-top:10px\">\n    Generado automáticamente. Mismas cifras que el dashboard AIOPS-Radar.\n  </p>\n</div>`;\n\n// Solo se notifica si hay algo que decir\nconst hayCambios = g.DEGRADADO.length > 0 || g.NUEVO.length > 0 ||\n                   g.DESAPARECIDO.length > 0 || g.REMEDIADO.length > 0;\n\nreturn [{ json: {\n  snapshot_date: fechaSnap,\n  datos_frescos: datosFrescos,\n  compliance_pct: pctHoy,\n  variacion,\n  incumplen,\n  equipos_en_alcance: hoy.equipos_en_alcance || 0,\n  total_cambios: delta.length,\n  degradados: g.DEGRADADO.length,\n  nuevos: g.NUEVO.length,\n  remediados: g.REMEDIADO.length,\n  hay_cambios: hayCambios,\n  asunto: `[TI] Compliance de equipos ${pctHoy}% — ${incumplen} incumplen (${fechaSnap})`,\n  mensaje_teams: mensajeTeams,\n  mensaje_correo: mensajeCorreo,\n}}];\n"
       },
       "id": "armar-reporte",
       "name": "Armar reporte",
@@ -181,7 +195,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\nconst j = $input.first().json;\nreturn [{ json: {\n  asunto: '[TI] ALERTA: la conciliacion no se ejecuto hoy',\n  mensaje_teams:\n    `**Pipeline de conciliacion sin datos de hoy**\\n\\n` +\n    `Ultimo snapshot en SQL Server: **${j.snapshot_date || 'ninguno'}**\\n` +\n    `Esperado: **${new Date().toISOString().slice(0,10)}**\\n\\n` +\n    `El job de las 02:00 no corrio o fallo. Revisar:\\n` +\n    `- \\`/var/log/aiops.log\\` en el host\\n` +\n    `- \\`docker compose run --rm conciliacion --modo completo\\`\\n` +\n    `- Credenciales de ADManager, Patch Manager y WatchGuard`,\n}}];\n"
+        "jsCode": "\nconst j = $input.first().json;\nreturn [{ json: {\n  asunto: '[TI] ALERTA: la conciliacion no cargo hoy',\n  mensaje_teams:\n    `**AIOPS-Radar sin datos de hoy**\\n\\n` +\n    `Ultimo snapshot en SQL Server: **${j.snapshot_date || 'ninguno'}**\\n` +\n    `Esperado: **${new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Santo_Domingo' })}**\\n\\n` +\n    `Ninguna corrida del programador cargo hoy (o la guardia la rechazo). Revisar en el host Docker:\\n` +\n    `- \\`docker compose ps\\` (¿esta vivo \\`aiops-radar-programador\\`?)\\n` +\n    `- \\`docker compose logs --tail 200 programador\\`\\n` +\n    `- \\`salida/ultima_corrida.json\\` (estado y motivos de la guardia)\\n` +\n    `- Corrida manual: \\`docker compose run --rm conciliacion --modo completo\\``,\n}}];\n"
       },
       "id": "preparar-alerta",
       "name": "Preparar alerta",
@@ -210,7 +224,7 @@
     }
   ],
   "connections": {
-    "Programado 06:00": {
+    "Programado 06:30": {
       "main": [
         [
           {
@@ -224,14 +238,19 @@
             "index": 0
           },
           {
-            "node": "SQL - Cobertura por tipo",
+            "node": "SQL - Motivos",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "SQL - Compliance por tipo",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "SQL - Cobertura por tipo": {
+    "SQL - Compliance por tipo": {
       "main": [
         [
           {

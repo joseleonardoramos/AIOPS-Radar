@@ -103,11 +103,23 @@ def test_los_workflows_de_n8n_son_json_valido_y_solo_cambia_el_tag_de_la_imagen(
     for f in ("workflow_1_simple.json", "workflow_3_reporte.json"):
         d = json.loads((RAIZ / "n8n" / f).read_text(encoding="utf-8"))
         assert d["nodes"] and d["connections"]
-    # el workflow 3 lee las vistas de 02_vistas.sql: siguen existiendo
-    sql02 = (RAIZ / "sql" / "02_vistas.sql").read_text(encoding="utf-8")
-    wf3 = (RAIZ / "n8n" / "workflow_3_reporte.json").read_text(encoding="utf-8")
-    for vista in set(re.findall(r"dbo\.(vw_\w+)", wf3)):
-        assert f"dbo.{vista}" in sql02, vista
+
+
+def test_el_reporte_de_n8n_usa_las_mismas_vistas_que_el_dashboard():
+    """P0-5: correo = dashboard. Nada de vw_kpi_* de v1 ni de la tabla base (svc_aiops_lectura no la ve)."""
+    from app.repo import CONTRATO
+    wf = json.loads((RAIZ / "n8n" / "workflow_3_reporte.json").read_text(encoding="utf-8"))
+    sql = " ".join(n["parameters"].get("query", "") for n in wf["nodes"])
+    vistas = set(re.findall(r"dbo\.(vw_\w+)", sql))
+    assert {"vw_compliance_kpi", "vw_compliance_por_tipo", "vw_estado_pipeline"} <= vistas
+    assert "inventario_conciliado" not in sql and not vistas & {"vw_kpi_cobertura", "vw_kpi_por_tipo"}
+    sql03 = (RAIZ / "sql" / "03_usuarios.sql").read_text(encoding="utf-8")
+    for v in vistas:   # o esta en el contrato del dashboard, o svc_aiops_lectura tiene SELECT
+        assert v in CONTRATO or f"dbo.{v}" in sql03, v
+    cron = next(n for n in wf["nodes"] if n["type"].endswith("scheduleTrigger"))
+    assert cron["parameters"]["rule"]["interval"][0]["expression"] == "30 6 * * 1-5"   # tras la corrida de las 06:00
+    alerta = next(n for n in wf["nodes"] if n["name"] == "Preparar alerta")["parameters"]["jsCode"]
+    assert "/var/log/aiops.log" not in alerta and "programador" in alerta
 
 
 def test_requirements_cubren_lo_que_importa_el_codigo():
