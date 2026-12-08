@@ -214,6 +214,7 @@ INSERT INTO @esperadas (vista, columna) VALUES
     ('vw_mfa_kpi', 'buzones_no_personales'),
     ('vw_mfa_kpi', 'compliance_pct'),
     ('vw_mfa_detalle', 'snapshot_date'),
+    ('vw_mfa_detalle', 'cargado_en'),
     ('vw_mfa_detalle', 'tenant'),
     ('vw_mfa_detalle', 'tenant_nombre'),
     ('vw_mfa_detalle', 'upn'),

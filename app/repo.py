@@ -116,6 +116,15 @@ class Repo:
         self._huella_rota = False
         return f"{r['n']}:{r['u']}"
 
+    def huella_mfa(self) -> str | None:
+        """Hora de la ultima carga MFA del ultimo dia: MFA carga aparte y se puede repetir por tenant. None sin 08_mfa.sql."""
+        v = self._v("vw_mfa_detalle")
+        try:
+            u = self.db.query(f"SELECT MAX(cargado_en) AS u FROM {v} WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM {v})")[0]["u"]
+        except DbError:
+            return None                      # MFA sin desplegar es normal (demo viejo, 08 sin ejecutar); el diagnostico lo dice
+        return str(u) if u is not None else None
+
     def probar_columna(self, vista: str, columna: str) -> str | None:
         """None si existe; el mensaje (ya sanitizado) si falla. Solo acepta nombres del CONTRATO."""
         from .mfa_routes import CONTRATO_MFA

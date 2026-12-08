@@ -30,7 +30,7 @@ INT_K = ("total_usuarios", "invitados", "deshabilitados", "en_alcance", "cumplen
          "solo_nube_sin_metodo", "solo_nube_sin_registrar", "solo_nube_estado_off", "buzones_no_personales")
 #: vistas MFA -> columnas que usa la pestana (lo verifican /api/diagnostico, tools/verificar_bd.py y sql/07_verificar_contrato.sql)
 CONTRATO_MFA = {"vw_mfa_kpi": tuple(c.strip() for c in KPI_COLS.split(",")),
-                "vw_mfa_detalle": ("snapshot_date",) + tuple(c.strip() for c in DET_COLS.split(","))}
+                "vw_mfa_detalle": ("snapshot_date", "cargado_en") + tuple(c.strip() for c in DET_COLS.split(","))}
 CAUSAS = ("sin_metodo", "sin_registrar", "estado_off")
 BOOL_K = ("habilitado", "sincronizado_ad", "es_admin", "mfa_registrado", "mfa_capaz", "sin_contrasena", "sin_datos_registro",
           "en_alcance", "cumple", "con_licencia", "mfa_ok", "buzon_no_personal")

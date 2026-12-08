@@ -14,7 +14,11 @@
     mobilePhone: 'SMS / llamada', alternateMobilePhone: 'Teléfono alterno', officePhone: 'Teléfono de oficina', email: 'Correo',
     securityQuestion: 'Preguntas de seguridad', temporaryAccessPass: 'Acceso temporal (TAP)', macOsSecureEnclaveKey: 'Llave macOS',
   };
-  const DEBILES = new Set(['mobilePhone', 'alternateMobilePhone', 'officePhone', 'email', 'securityQuestion']);
+  /* Como extractores/fuente_metodos_mfa.py: correo, TAP y preguntas nunca hacen cumplir (CLAUDE §3.2); el telefono cuenta pero es debil.
+     shortcut: refleja el MFA_METODOS_VALIDOS por defecto; si el .env lo cambia, estas marcas no lo siguen. */
+  const NO_CUENTAN = new Set(['email', 'temporaryAccessPass', 'securityQuestion']);
+  const DEBILES = new Set(['mobilePhone', 'alternateMobilePhone', 'officePhone']);
+  const marca = m => NO_CUENTAN.has(m) ? ' (no cuenta)' : DEBILES.has(m) ? ' (débil)' : '';
   const nombreMetodo = m => METODOS[m] || m;
   const si = v => v ? raw('<span style="color:var(--verde)">✓</span>') : raw('<span style="color:var(--rojo)">✗</span>');
 
@@ -92,10 +96,11 @@
       return html`${malos.map(x => html`<div class="aviso alerta" role="alert"><span><b>${x.nombre || x.tenant}: la carga MFA del ${cuando} no se publicó (${x.estado}).</b>
         ${x.motivo || 'Sin motivo registrado.'} Sus cifras siguen siendo las del último snapshot publicado. Revisa salida/ultima_corrida_mfa.json y el log del programador.</span></div>`)}`;
     },
-    chip(t, n, filtro, texto, tono) {
+    /* En cero el chip dice el hecho en positivo (textoCero): "✓ administradores sin MFA" se leia al reves */
+    chip(t, n, filtro, texto, tono, textoCero) {
       if (n == null) return '';
       return html`<button type="button" class="chip ${tono}" data-action="mfa-drill" data-tenant="${t.tenant}" data-filtro="${filtro}"
-        ${n ? '' : 'disabled'}>${n ? raw(`<b>${esc(fmtN(n))}</b> ${esc(texto)} ${ico('chevron-right')}`) : raw(`${ico('check')} ${esc(texto.replace(/^sin /, 'todos con '))}`)}</button>`;
+        ${n ? '' : 'disabled'}>${n ? raw(`<b>${esc(fmtN(n))}</b> ${esc(texto)} ${ico('chevron-right')}`) : raw(`${ico('check')} ${esc(textoCero)}`)}</button>`;
     },
     /* Filas de causa: cada una abre su lista; en cero quedan visibles pero inactivas */
     causas(t, pre, filtro) {
@@ -107,9 +112,9 @@
       const p = t.compliance_pct ?? 0, meta = t.meta_pct, est = tone(p, meta), d = t.delta_pct;
       const delta = d == null ? '' : d > 0.004 ? html`<span class="sube">+${fmtPct(d)} pts vs snapshot anterior</span>`
         : d < -0.004 ? html`<span class="baja">${fmtPct(d)} pts vs snapshot anterior</span>` : html`<span class="igual">Sin cambio vs snapshot anterior</span>`;
-      const fuertes = t.metodos.filter(m => !DEBILES.has(m.metodo)), max = Math.max(1, ...t.metodos.map(m => m.usuarios));
+      const fuertes = t.metodos.filter(m => !marca(m.metodo)), max = Math.max(1, ...t.metodos.map(m => m.usuarios));
       const top = fuertes.length ? fuertes[0].metodo : null;                 /* el metodo fuerte mas usado lidera; debiles en ambar */
-      const colMetodo = m => DEBILES.has(m) ? 'var(--ambar)' : m === top ? 'var(--texto)' : 'rgba(74,79,79,.45)';
+      const colMetodo = m => marca(m) ? 'var(--ambar)' : m === top ? 'var(--texto)' : 'rgba(74,79,79,.45)';
       const link = (n, filtro) => html`<button type="button" class="num-btn" data-action="mfa-drill" data-tenant="${t.tenant}" data-filtro="${filtro}" ${n ? '' : 'disabled'}>${fmtN(n)}</button>`;
       return html`<section class="tarjeta" aria-label="${t.tenant_nombre}">
         <div class="tarjeta-cabecera"><h3 class="titulo-tarjeta">${t.tenant_nombre}</h3><span class="contador">Meta ${meta}%</span></div>
@@ -118,8 +123,8 @@
         <div class="barra-progreso" style="--meta:${meta}"><span style="width:${Math.min(100, p)}%;background:${toneVar(p, meta)}"></span></div>
         <div class="kpi-delta"><span class="etiqueta ${{ ok: 'e-ok', warn: 'e-alto', bad: 'e-critico' }[est]}">${{ ok: 'En meta', warn: 'Bajo la meta', bad: 'Lejos de la meta' }[est]}</span>${delta}</div>
         <div class="fila-chips">
-          ${this.chip(t, t.sin_mfa, 'sin_mfa', 'sin MFA', 'rojo')}
-          ${this.chip(t, t.admins_sin_mfa, 'admins_sin_mfa', 'administradores sin MFA', 'rojo')}
+          ${this.chip(t, t.sin_mfa, 'sin_mfa', 'sin MFA', 'rojo', 'todos con MFA')}
+          ${this.chip(t, t.admins_sin_mfa, 'admins_sin_mfa', 'administradores sin MFA', 'rojo', 'ningún administrador sin MFA')}
         </div>
         ${t.brecha_a_meta ? html`<div class="kpi-detalle">Faltan <b>${fmtN(t.brecha_a_meta)}</b> usuarios para la meta</div>` : ''}
         ${t.sin_mfa ? html`<div class="seccion"><h3>Sin MFA, por causa</h3>${this.causas(t, 'sin_mfa', 'sin_mfa_causa')}</div>` : ''}
@@ -132,7 +137,7 @@
           ${t.buzones_no_personales ? 'No son personas: bloquea su inicio de sesión en Entra.' : ''}</div></div>`}
         <div class="seccion"><h3>Métodos registrados · usuarios en alcance</h3>
         ${t.metodos.length ? t.metodos.map(m => html`<button type="button" class="pareto" data-action="mfa-drill" data-tenant="${t.tenant}" data-filtro="metodo" data-valor="${m.metodo}">
-            <div class="pareto-top"><span>${nombreMetodo(m.metodo)}${DEBILES.has(m.metodo) ? raw(' <small style="color:var(--gris)">(débil)</small>') : ''}</span><b>${fmtN(m.usuarios)}</b></div>
+            <div class="pareto-top"><span>${nombreMetodo(m.metodo)}${marca(m.metodo) ? html` <small style="color:var(--gris)">${marca(m.metodo).trim()}</small>` : ''}</span><b>${fmtN(m.usuarios)}</b></div>
             <div class="pareto-bar"><span style="width:${m.usuarios / max * 100}%;background:${colMetodo(m.metodo)}"></span></div></button>`)
           : html`<div class="vacio">Sin métodos registrados</div>`}</div>
         <div class="seccion"><h3>Tendencia</h3>

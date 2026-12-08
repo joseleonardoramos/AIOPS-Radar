@@ -19,7 +19,7 @@ TENANTS = (  # clave, nombre, sufijo UPN, OU de alcance (cruce_usuarios_ad.OUS),
     ("bona", "Bona", "bona.com.do", "OU=Bona SA,DC=bona,DC=com,DC=do", 45),
 )
 DEPARTAMENTOS = ("Ventas", "Finanzas", "Operaciones", "Logistica", "TI", "Recursos Humanos", None)
-FUERTES = (["microsoftAuthenticatorPush", "softwareOneTimePasscode"], ["microsoftAuthenticatorPush"], ["fido2", "windowsHelloForBusiness"])
+FUERTES = (["microsoftAuthenticatorPush", "softwareOneTimePasscode"], ["microsoftAuthenticatorPush"], ["fido2SecurityKey", "windowsHelloForBusiness"])
 
 
 def _h(*partes, mod: int) -> int:

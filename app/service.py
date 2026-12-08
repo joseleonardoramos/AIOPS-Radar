@@ -138,10 +138,11 @@ class Version:
     dias: int
     excepciones: Optional[str] = None     # huella de vw_excepcion: una excepcion nueva cambia los KPI del dia
     carga: Optional[str] = None           # MAX(cargado_en): una segunda carga del mismo dia cambia la version
+    mfa: Optional[str] = None             # ultima carga MFA: se repite por tenant sin tocar compliance (P2-16)
 
     @property
     def tag(self) -> str:
-        return f"{self.ultimo}:{self.filas}:{self.carga}:{self.excepciones}"
+        return f"{self.ultimo}:{self.filas}:{self.carga}:{self.excepciones}:{self.mfa}"
 
 
 class Compliance:
@@ -162,7 +163,7 @@ class Compliance:
             if force or self._ver is None or now - self._ver_at > self.cfg.version_ttl:
                 row = self.repo.estado() or {}
                 v = Version(iso(row.get("ultimo")), int(row.get("filas_totales") or 0), int(row.get("dias_historico") or 0),
-                            self.repo.huella_excepciones(), str(row.get("ultima_carga") or "") or None)
+                            self.repo.huella_excepciones(), str(row.get("ultima_carga") or "") or None, self.repo.huella_mfa())
                 if self._ver is not None and v.tag != self._ver.tag:
                     self.cache.clear()                      # llego un snapshot nuevo (o se recargo el dia)
                 self._ver, self._ver_at = v, now

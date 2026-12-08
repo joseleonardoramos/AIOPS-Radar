@@ -203,6 +203,26 @@ def test_la_version_cambia_al_crear_una_excepcion():
     assert svc.version(force=True).tag != antes
 
 
+def test_repetir_la_carga_mfa_cambia_la_version_de_datos():
+    """P2-16: MFA carga aparte (y se puede forzar por tenant). El navegador solo recarga la pestana si cambia version_datos."""
+    from conftest import make_stack
+    cfg, factory, _, svc = make_stack()
+    c = TestClient(create_app(cfg, svc))
+    antes = c.get("/api/salud").json()["version_datos"]
+    factory.master.execute("UPDATE mfa_usuarios SET cargado_en = '2099-01-01 06:00:00' WHERE tenant = 'bona' AND snapshot_date = ?",
+                           (factory.hoy.isoformat(),))   # se repite solo la carga MFA de Bona: compliance no cambia
+    factory.master.commit()
+    svc.version(force=True)
+    assert c.get("/api/salud").json()["version_datos"] != antes
+
+
+def test_sin_vistas_mfa_la_version_sigue_funcionando():
+    from conftest import make_stack
+    _, factory, _, svc = make_stack()
+    factory.master.execute("DROP VIEW vw_mfa_kpi"); factory.master.execute("DROP VIEW vw_mfa_detalle"); factory.master.commit()
+    assert svc.version(force=True).tag
+
+
 def test_sin_vw_excepcion_la_version_sigue_funcionando_y_avisa_una_vez(caplog):
     """Sin ultimo_cambio (10_excepciones.sql de E2 sin aplicar) el KPI no se refresca tras escribir: tiene que verse en el log."""
     from conftest import make_stack
