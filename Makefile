@@ -1,5 +1,6 @@
 .PHONY: frontend test e2e demo build up down logs job verificar comparar bench api-doc
-PY ?= python
+# python3 si existe (servidores Linux), si no python (Windows); se puede forzar: make verificar PY=...
+PY ?= $(shell command -v python3 >/dev/null 2>&1 && echo python3 || echo python)
 # Puerto del dashboard: solo la linea PUERTO del .env (como el compose); 8081 si no esta. tr deja solo los digitos (comillas, CR).
 PUERTO ?= $(or $(shell grep -E '^PUERTO=' .env 2>/dev/null | tail -1 | tr -dc '0-9'),8081)
 URL := http://localhost:$(PUERTO)
