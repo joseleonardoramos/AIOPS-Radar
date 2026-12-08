@@ -181,7 +181,7 @@ DESCONOCIDO (ver `DECISIONES_PARCHES.md`).
 ├── sql/          00 … 08 · 90_OPCIONAL_rendimiento · desplegar.sh · desplegar.ps1
 ├── tests/        fakes/fuentes.py (AD/PMP/EPDR, sin Graph) · shims/pyodbc.py · test_* · e2e/run_e2e.py
 ├── tools/        verificar_bd · comparar_v1_v2 · benchmark · gen_api_doc
-├── n8n/          workflow_1_simple.json · workflow_3_reporte.json
+├── n8n/          workflow_3_reporte.json (el workflow 1 se retiró)
 ├── docs/         API (GENERADO) · ARQUITECTURA · DESPLIEGUE · OPERACION · REVISION_DEL_CODIGO
 │                 RENOMBRADO_AIOPS_RADAR · PARCHES_ESPECIFICACION · PARCHES_PLAN_IMPLEMENTACION
 │                 DECISIONES_PARCHES
@@ -334,7 +334,7 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
    06:30; actualizar su mensaje de diagnóstico; ajustar `test_deploy_files.py`.
 
 ### P1 — Una sola verdad y excepciones
-6. Retirar `workflow_1_simple.json` (duplica al programador, ticket diario en Jira, no carga SQL).
+6. ~~Retirar `workflow_1_simple.json`~~ **Hecho** (rama `fase-p1-6-retirar-workflow1`): quitado del repositorio; falta desactivarlo en n8n. `--modo json` del pipeline se conserva.
 7. Excepciones gestionadas (§9.2) y validación de los objetos de clúster. **E0, E1 y E2 integradas en `main` (2026-12-07).** **E0**: `sql/10_excepciones.sql` (tabla `excepcion`, bitácora `excepcion_evento`, vista `vw_excepcion` con `estado` y `hasta_efectiva`), cruce por fecha con `OUTER APPLY` en `vw_compliance_detalle`, `vw_parches_detalle` y `vw_mfa_detalle` (columnas `excepcion_id`, `excepcion_clasificacion`) y `excluidos_por_excepcion` en los tres KPI; `vw_excepcion` en el contrato. **Validada en `catsrvdev01` (2026-12-07)** con alta y revocación de un equipo en alcance (KPI 307 → 306 → 307, sin tocar días previos); detalle en `docs/DISENO_EXCEPCIONES.md`. Alta y evento siempre en una transacción con `OUTPUT INSERTED.id` (nunca `SCOPE_IDENTITY()`). CATCLDB01 ya estaba fuera por AD no vigente; CATCLDEV y CATLISTDEV no aparecen en el snapshot actual: revisar. Sin probar: cruce en parches y MFA. **E1**: `app/excepciones_routes.py` (`GET /api/excepciones` y `/api/excepciones/excluidos`, cuyo criterio copia el de `excluidos_por_excepcion` de cada KPI), pestaña Excepciones (`07-excepciones.js`) con contador por indicador, drill-down y aviso `EXCEPCIONES_AVISO_PCT` (5 %), excepciones de ejemplo en el demo (fuera del indicador: no cambian las cifras); falta validarla contra SQL Server. **E2**: `app/gestion.py` (identidad, CSRF y reglas), `app/gestion_repo.py` (escritura atómica con `OUTPUT INSERTED.id`), `app/gestion_routes.py` (`/api/gestion/*`), formulario en `08-gestion.js`; variables `GESTION_SQL_USUARIO`, `GESTION_SQL_CLAVE` (el compose no pasa su `_FILE`), `GESTION_ADMINS`, `CONFIAR_CABECERAS_PROXY`; columna `excepcion.modificado_en` y `vw_excepcion.ultimo_cambio` (en el contrato y en la versión de datos). **Validada en `catsrvdev01` (2026-12-07)** desde `catsrvdkrdvm03:~/AIOPS-Radar`: alta, duplicado 409, extensión, revocación y KPI 307 → 306 → 307 en menos de 6 s; orden de despliegue 03 → 10 → 07 en `docs/OPERACION.md`. **Apagada** (`GESTION_SQL_USUARIO` vacío, `CONFIAR_CABECERAS_PROXY=false`) hasta el login de §9.1: sin identidad confiable no hay Admin. Sin probar: pantallas con datos reales y alta en parches y MFA.
 8. `EXCLUIR_DESHABILITADOS=true` impide que higiene muestre deshabilitados.
 9. `SIN_LOGON_ESPERADO` incluye `.*OS01\d*` sin documentar.

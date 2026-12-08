@@ -14,7 +14,7 @@ WatchGuard EPDR┘     (tu codigo)               (tus scripts 00–05 + 06)     
 | `extractores/` | **Tu pipeline**, con 5 correcciones (ver `docs/REVISION_DEL_CODIGO.md`) + guardia de carga, reintentos HTTP, estado de corrida y programador |
 | `sql/` | Tus scripts `00–05` sin cambios, `06_estado_pipeline.sql` (nueva vista), `07_verificar_contrato.sql`, `desplegar.sh/.ps1` |
 | `app/` · `frontend/` · `static/` | Dashboard: API FastAPI (solo lectura) + pantalla (sin frameworks) |
-| `n8n/` | Tus workflows 1 y 3 (workflow 1 apunta a la imagen `:2.0`) |
+| `n8n/` | Workflow 3: reporte diario (lee las vistas del dashboard). El workflow 1 se retiro: la programacion vive en `programador` |
 | `tests/` · `tools/` | 145 pruebas · verificador de BD, comparador con la v1, benchmark |
 | `docs/` | Revision del codigo, arquitectura, despliegue, operacion, contrato de la API |
 

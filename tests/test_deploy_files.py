@@ -68,11 +68,9 @@ def test_el_dashboard_no_recibe_ningun_secreto_de_las_fuentes():
     assert d["environment"]["SQL_USUARIO"].startswith("${DASH_SQL_USUARIO") and d["environment"]["SQL_CLAVE"].startswith("${DASH_SQL_CLAVE")
 
 
-def test_el_pipeline_y_el_programador_usan_la_misma_imagen_y_el_tag_que_espera_n8n():
+def test_el_pipeline_y_el_programador_usan_la_misma_imagen():
     c = compose()["services"]
     assert c["conciliacion"]["image"] == c["programador"]["image"] == "aiops-radar-pipeline:2.0"
-    wf = (RAIZ / "n8n" / "workflow_1_simple.json").read_text(encoding="utf-8")
-    assert "aiops-radar-pipeline:2.0 --modo json --silencioso" in wf
 
 
 def test_todas_las_variables_del_compose_estan_en_el_env_ejemplo():
@@ -99,10 +97,12 @@ def test_el_pipeline_y_el_dashboard_usan_usuarios_sql_distintos():
     assert e["SQL_USUARIO"] == "svc_aiops_carga" and e["DASH_SQL_USUARIO"] == "svc_aiops_lectura"
 
 
-def test_los_workflows_de_n8n_son_json_valido_y_solo_cambia_el_tag_de_la_imagen():
-    for f in ("workflow_1_simple.json", "workflow_3_reporte.json"):
-        d = json.loads((RAIZ / "n8n" / f).read_text(encoding="utf-8"))
-        assert d["nodes"] and d["connections"]
+def test_n8n_solo_trae_el_reporte_y_es_json_valido():
+    """P1-6: la programacion vive en el contenedor programador; n8n no ejecuta el pipeline (CLAUDE.md §4, principio 2)."""
+    assert sorted(f.name for f in (RAIZ / "n8n").glob("*.json")) == ["workflow_3_reporte.json"]
+    d = json.loads((RAIZ / "n8n" / "workflow_3_reporte.json").read_text(encoding="utf-8"))
+    assert d["nodes"] and d["connections"]
+    assert not [n["name"] for n in d["nodes"] if n["type"].endswith(("executeCommand", "ssh"))]   # no ejecuta el pipeline
 
 
 def test_el_reporte_de_n8n_usa_las_mismas_vistas_que_el_dashboard():

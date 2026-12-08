@@ -80,7 +80,7 @@ def test_la_fecha_del_snapshot_es_la_local(fuentes, bd, tmp_path):
 
 
 def test_modo_json_para_n8n_stdout_puro_y_no_toca_la_base(fuentes, bd, tmp_path):
-    """Contrato con workflow_1_simple.json: `--modo json --silencioso` -> JSON puro en stdout, nada en la BD."""
+    """`--modo json --silencioso` (diagnostico; lo usaba el workflow 1, ya retirado) -> JSON puro en stdout, nada en la BD."""
     f = fuentes()
     antes = contar(bd, "SELECT COUNT(*) FROM inventario_conciliado")
     codigo, out, err = correr_pipeline(f.env(), tmp_path / "salida", "--modo", "json", "--silencioso", db=bd)
