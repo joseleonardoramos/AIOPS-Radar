@@ -321,7 +321,7 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
    agente sin AD es `NO_GOBERNADO`, `en_ad=0`, crítico, fuera del KPI y visible en "Fuera de gobierno" (la vista,
    la API y la tarjeta ya existían). **Validado en `catsrvdkrdvm03` (2026-12-08):** filas 310 → 314, `NO_GOBERNADO` 6
    (4 rescatados: LAPTOPCAT139, 161, 50 y 91, con EPDR, sin PMP ni AD), equipos de AD 308 sin cambio.
-2. **Hecho en código** (rama `fase-p0-2-misma-fecha`): `vw_estado_pipeline.ultima_carga`, `Version.carga` en el ETag y `version_datos` en `/api/salud`, que el frontend compara en el sondeo. Falta validarlo en el servidor (re-ejecutar 06 y 07 antes del dashboard). Texto original: **Corridas del mismo día invisibles:** exponer `MAX(cargado_en) AS ultima_carga` en
+2. **Hecho en código** (rama `fase-p0-2-misma-fecha`): `vw_estado_pipeline.ultima_carga`, `Version.carga` en el ETag y `version_datos` en `/api/salud`, que el frontend compara en el sondeo. **Validado en `catsrvdkrdvm03` (2026-12-08):** dos cargas seguidas del mismo día, mismas filas, `version_datos` cambió (`ultima_carga` 14:03:44 → 14:05:38 UTC). Desplegar 06 y 07 antes del dashboard, y recrear también `programador` (`docker compose up -d`) al actualizar la imagen. El reloj de `catsrvdev01` va ~4 min atrasado (revisar NTP). Texto original: **Corridas del mismo día invisibles:** exponer `MAX(cargado_en) AS ultima_carga` en
    `vw_estado_pipeline` y usar `version_datos` en ETag y frontend (`05-main.js` compara solo la fecha).
    Cambiar juntos: `06_estado_pipeline.sql`, `repo.py`, `service.py`, `schemas.py`,
    `views_sqlite.sql`, `seed.py`, `05-main.js`, `07_verificar_contrato.sql`, `test_sql_contract.py`,
