@@ -221,7 +221,7 @@ Salud HTTP: `/healthz`, `/readyz`. Caché del dashboard: verifica versión cada 
 | Patch Manager Plus | `https://catsrvwsus01.elcatador.local:8443` → 192.168.69.92 (se llama WSUS01 pero es Patch Manager; los servidores se parchean por él) |
 | WatchGuard EPDR | `https://api.usa.cloud.watchguard.com` |
 | SQL Server | `catsrvdev01.elcatador.local` → 192.168.67.11 · base `AIOPS` |
-| Host Docker | `catsrvdkrdvm01` |
+| Host Docker | `catsrvdkrdvm03:~/AIOPS-Radar` (rama `main`) carga los datos desde 2026-12-08. En `catsrvdkrdvm01` corría la versión vieja en paralelo contra la misma `AIOPS` y se detuvo ese día: **un solo programador por base**; dos se sobrescriben en cada corrida (snapshots MFA del 06-12 al 08-12 sin `alcance_ad`) |
 | Tenants Entra ID | El Catador, Bona |
 | Dominios AD (ADManager `domains`) | El Catador: `elcatador.local` (sufijo UPN `elcatador.com`) · Bona: `bona.com.do` |
 | Zona horaria | `America/Santo_Domingo` |
