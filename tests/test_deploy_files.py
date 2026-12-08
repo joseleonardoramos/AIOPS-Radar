@@ -161,8 +161,15 @@ def test_ningun_servicio_apunta_el_servidor_sql_a_localhost_por_defecto():
             assert "127.0.0.1" not in h and "localhost" not in h, (nombre, h)
     for h in (comp.get("x-pipeline", {}).get("extra_hosts") or []):
         assert "127.0.0.1" not in h, h
-    hosts = yaml.safe_load((RAIZ / "docker-compose.hosts.yml").read_text(encoding="utf-8"))["services"]
-    assert set(hosts) == {"conciliacion", "programador", "dashboard"}
+
+
+def test_dashboard_y_pipeline_resuelven_sql_con_la_misma_ip():
+    """P3-21: el pipeline fija las IP con extra_hosts; el dashboard dependia del DNS de Docker y docker-compose.hosts.yml
+    tenia COMPLETA_LA_IP_AQUI. Ahora una sola fuente: el compose."""
+    comp = yaml.safe_load((RAIZ / "docker-compose.yml").read_text(encoding="utf-8"))
+    sql = [h for h in comp["x-pipeline"]["extra_hosts"] if h.startswith("catsrvdev01.")]
+    assert len(sql) == 1 and comp["services"]["dashboard"]["extra_hosts"] == sql
+    assert not (RAIZ / "docker-compose.hosts.yml").exists()
 
 
 def test_el_dashboard_recibe_la_gestion_de_excepciones_apagada_por_defecto():

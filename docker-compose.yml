@@ -96,7 +96,8 @@ services:
       TZ: America/Santo_Domingo
     volumes:
       - ./salida:/app/salida:ro               # solo para mostrar el resultado de la ultima corrida
-    # Si el contenedor no resuelve el nombre del servidor SQL: usa SQL_SERVIDOR=<ip> en el .env o docker-compose.hosts.yml
+    extra_hosts:                            # misma IP que x-pipeline: el DNS de Docker no resuelve elcatador.local
+      - "catsrvdev01.elcatador.local:192.168.67.11"
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

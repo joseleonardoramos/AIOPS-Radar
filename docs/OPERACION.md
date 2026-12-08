@@ -33,7 +33,7 @@ Codigos de `parches_main.py`: `0` cargado · `1` extraccion · `3` guardia · `4
 | Dashboard: «Permiso denegado» | `svc_aiops_lectura` sin `SELECT` en una vista | `07_verificar_contrato.sql` dice cual |
 | Banner amarillo «Los datos no cuadran entre si» | Dos vistas SQL dicen cosas distintas | `/api/consistencia` indica la comprobacion; se corrige la **vista** |
 | `PermissionError` al escribir `salida/` | El dueño de `./salida` no es el del contenedor | `./ejecutar.sh preparar` o `PIPELINE_USER=0` |
-| El contenedor no resuelve `elcatador.local` | DNS de Docker | `extra_hosts` con IPs (`docker-compose.hosts.yml`), `SQL_SERVIDOR=<ip>` en el `.env`, o `--network host` |
+| El contenedor no resuelve `elcatador.local` | DNS de Docker | `extra_hosts` con IPs (en `docker-compose.yml`), `SQL_SERVIDOR=<ip>` en el `.env`, o `--network host` |
 | Pestaña Parches: «Aun no hay datos de parches» | Parches nunca corrio (falta `PMP_PATCH_AUTHTOKEN` o `PROGRAMADOR_PARCHES=false`) | Pon el token en `.env` y corre la carga manual de parches |
 | Pestaña Parches: error al cargar o «Falta un objeto» | No se ejecuto `09_parches.sql` | `sql/desplegar.sh` |
 | `parches_main` codigo 3: «…quedo DESCONOCIDO (limite 20%)» | Muchos vigentes en AD sin agente de parches o sin escaneo reciente | Revisa la lista «sin datos» de la pestaña antes de tocar nada. Si el numero es real, decide tu si subes `PARCHES_MAX_DESCONOCIDO_PCT` o usas `--forzar` una vez |
