@@ -71,8 +71,8 @@ Apagada por defecto: sin `GESTION_SQL_USUARIO` los `POST /api/gestion/*` respond
       REVERT;
       ```
    Sintomas si falta un paso: 229 al crear (falta 10 tras 03); "Falta una columna esperada" al extender o revocar y el KPI que no cambia tras crear (falta el 10 de E2). En este ultimo caso el log del dashboard avisa una vez por worker: `Sin huella de vw_excepcion`.
-2. En el `.env`: `GESTION_SQL_USUARIO=svc_aiops_gestion`, `GESTION_SQL_CLAVE` (o `GESTION_SQL_CLAVE_FILE`, ver `DESPLIEGUE.md` §2), `GESTION_ADMINS=correo1,correo2` (minusculas), `CONFIAR_CABECERAS_PROXY=true` y `VERSION_TTL=5`: cada worker (2 por defecto) revisa la huella de las excepciones cada `VERSION_TTL` segundos, y solo el que atendio el alta la ve al instante; con 30 s la vista recargada puede seguir mostrando el KPI anterior medio minuto.
-3. Requisito: el dashboard detras de oauth2-proxy con `--set-xauthrequest`, que envia `X-Auth-Request-Email`, y sin acceso directo al puerto del contenedor. Con `CONFIAR_CABECERAS_PROXY=true` y el puerto expuesto, cualquiera podria hacerse pasar por un Admin.
+2. En el `.env`: `GESTION_SQL_USUARIO=svc_aiops_gestion`, `GESTION_SQL_CLAVE_FILE` (o `GESTION_SQL_CLAVE`, ver `DESPLIEGUE.md` §2) y `VERSION_TTL=5`: cada worker (2 por defecto) revisa la huella de las excepciones cada `VERSION_TTL` segundos, y solo el que atendio el alta la ve al instante; con 30 s la vista recargada puede seguir mostrando el KPI anterior medio minuto.
+3. Requisito: el login con LDAPS activo (`DESPLIEGUE.md`). Es Admin quien esta en el grupo `LDAP_GRUPO_ADMIN_DN`; `CONFIAR_CABECERAS_PROXY` se queda en `false` y `GESTION_ADMINS` no se usa. (Sin login, la identidad solo puede venir de un proxy que envie `X-Auth-Request-Email`, con `CONFIAR_CABECERAS_PROXY=true`, `GESTION_ADMINS` y el puerto del contenedor inaccesible salvo desde ese proxy.)
 4. `docker compose up -d dashboard` y comprueba `GET /api/gestion/yo` (`habilitada` y `admin` verdaderos para un Admin).
 Cada alta, extension o revocacion queda en `dbo.excepcion_evento` y en el log `compliance.access` (`gestion <accion> id= actor= rid=`). Nunca se borra una excepcion.
 
