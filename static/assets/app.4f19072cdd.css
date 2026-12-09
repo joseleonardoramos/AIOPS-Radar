@@ -100,6 +100,11 @@ footer{max-width:1500px;margin:0 auto;padding:0 32px 32px;font-size:var(--t12);c
 
 /* Fecha del snapshot: una fila ligera sobre el contenido, sin caja */
 .barra-fecha{display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+#dialogo-login{margin:auto;border:0;border-radius:var(--radio);padding:24px;background:var(--panel);color:var(--c-texto);box-shadow:0 12px 40px rgba(38,39,39,.3);width:min(380px,calc(100% - 32px))}
+#dialogo-login::backdrop{background:rgba(38,39,39,.55)}#dialogo-login h2{margin:0 0 16px;font-size:var(--t20)}
+.login-form{display:flex;flex-direction:column;gap:16px}.login-form label{display:flex;flex-direction:column;gap:4px;font-size:var(--t14);color:var(--gris)}
+.login-form input{font:inherit;color:var(--c-texto);padding:8px;border:1px solid var(--borde);border-radius:var(--radio-c);background:var(--panel)}
+.login-error{color:var(--rojo);font-size:var(--t14);min-height:1.3em;margin:0}.sesion{display:flex;align-items:center;gap:8px;font-size:var(--t14);color:var(--gris)}.sesion[hidden]{display:none}.sesion span,.sesion .boton{white-space:nowrap}
 .barra-fecha select{min-width:280px}.campo-busqueda{position:relative;flex:1;max-width:440px}.campo-busqueda input{width:100%}
 .sugerencias{position:absolute;top:100%;left:0;right:0;z-index:30;background:var(--panel);border:1px solid var(--borde);border-radius:0 0 var(--radio-c) var(--radio-c);max-height:320px;overflow-y:auto;box-shadow:0 4px 12px rgba(38,39,39,.12)}
 .sugerencia{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;padding:8px 12px;background:none;border:0;border-bottom:1px solid var(--linea);border-radius:0}.sugerencia:last-child{border-bottom:0}

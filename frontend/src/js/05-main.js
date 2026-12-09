@@ -103,6 +103,7 @@
       case 'host': { Modal.close(); const s = store.get(); if (s.vista === 'trayectoria' && s.host === d.host) Views.trayectoria.show(d.host); else store.set({ vista: 'trayectoria', host: d.host }); break; }
       case 'dia': Views.trayectoria.dia(Number(d.i)); break;
       case 'fecha': Modal.close(); Dates.go(d.fecha, true); break;
+      case 'logout': A.Login.salir(); break;
       case 'fecha-step': Dates.step(Number(d.step)); break;
       case 'fecha-hoy': Dates.go(Dates.list[0].snapshot_date); break;
       case 'retry': Views[d.view] && Views[d.view].activate(true); break;
@@ -137,7 +138,7 @@
   window.addEventListener('pagehide', () => Api.cancelAll());
 
   async function init() {
-    store.set(parseHash()); await poll(); await Dates.init(); await A.Gestion.cargar(); booting = false; showView(store.get().vista); writeHash(store.get());
+    await A.Login.requerir(); store.set(parseHash()); await poll(); await Dates.init(); await A.Gestion.cargar(); booting = false; showView(store.get().vista); writeHash(store.get());
   }
   A.start = init; A.debug = { store, Api, Dates };
   document.addEventListener('DOMContentLoaded', init);

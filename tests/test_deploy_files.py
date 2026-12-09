@@ -275,3 +275,11 @@ def test_los_secretos_pueden_venir_de_archivos_montados_en_solo_lectura():
         assert env[k] == "${%s:-}" % k, k
     for f in (".gitignore", ".dockerignore"):
         assert "secretos/" in (RAIZ / f).read_text(encoding="utf-8").splitlines(), f
+
+
+def test_la_plantilla_trae_el_dialogo_de_login():
+    html = (RAIZ / "frontend" / "src" / "index.template.html").read_text(encoding="utf-8")
+    assert '<dialog id="dialogo-login" aria-labelledby="login-titulo"' in html
+    assert re.search(r'<input[^>]*type="password"[^>]*autocomplete="current-password"', html) or re.search(r'<input[^>]*autocomplete="current-password"[^>]*type="password"', html)
+    assert 'id="login-error"' in html and 'role="alert"' in html
+    assert 'id="sesion-usuario"' in html and 'data-action="logout"' in html

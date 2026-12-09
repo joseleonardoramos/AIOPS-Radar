@@ -115,6 +115,7 @@
     async function fallo(r) {
       let d = `HTTP ${r.status}`;
       try { const j = (await r.json()).detail; d = Array.isArray(j) ? j.map(x => x.msg).join('; ') : j || d; } catch (_) { /* no JSON */ }
+      if (r.status === 401 && !r.url.endsWith('/api/login')) window.App.Login?.vencida(); // login activo y sesion vencida
       throw new ApiError(d, r.status);
     }
     /* Escritura (solo /api/gestion/*): sin cache; la cabecera X-AIOPS-Gestion y el JSON son la defensa CSRF que exige el servidor */
@@ -987,6 +988,7 @@
       case 'host': { Modal.close(); const s = store.get(); if (s.vista === 'trayectoria' && s.host === d.host) Views.trayectoria.show(d.host); else store.set({ vista: 'trayectoria', host: d.host }); break; }
       case 'dia': Views.trayectoria.dia(Number(d.i)); break;
       case 'fecha': Modal.close(); Dates.go(d.fecha, true); break;
+      case 'logout': A.Login.salir(); break;
       case 'fecha-step': Dates.step(Number(d.step)); break;
       case 'fecha-hoy': Dates.go(Dates.list[0].snapshot_date); break;
       case 'retry': Views[d.view] && Views[d.view].activate(true); break;
@@ -1021,7 +1023,7 @@
   window.addEventListener('pagehide', () => Api.cancelAll());
 
   async function init() {
-    store.set(parseHash()); await poll(); await Dates.init(); await A.Gestion.cargar(); booting = false; showView(store.get().vista); writeHash(store.get());
+    await A.Login.requerir(); store.set(parseHash()); await poll(); await Dates.init(); await A.Gestion.cargar(); booting = false; showView(store.get().vista); writeHash(store.get());
   }
   A.start = init; A.debug = { store, Api, Dates };
   document.addEventListener('DOMContentLoaded', init);
@@ -1385,4 +1387,51 @@
   document.addEventListener('submit', e => { const f = delForm(e); if (f) { e.preventDefault(); if (!f.querySelector('[type=submit]').disabled) Gestion.enviar(f); } });
 
   A.Gestion = Gestion;
+})(window.App);
+
+/* 09-login.js · login con usuario de AD: dialogo de entrada, usuario visible y cierre de sesion. Solo actua si /api/sesion dice login_habilitado. */
+(function (A) {
+  'use strict';
+  const { Api, $, setText } = A;
+
+  const Login = {
+    sesion: { login_habilitado: false, usuario: null, rol: null },
+    /* Resuelve cuando hay sesion (o el login esta apagado); si no, muestra el dialogo y espera al acierto. */
+    async requerir() {
+      try { this.sesion = await Api.get('/api/sesion', null, { force: true }); } catch (_) { return; } // sin API: lo avisa el sondeo
+      if (!this.sesion.login_habilitado) return;
+      if (!this.sesion.usuario) await this.pedir();
+      this.pintar();
+    },
+    pintar() {
+      $('#sesion').hidden = false;
+      setText($('#sesion-usuario'), `${this.sesion.usuario} · ${this.sesion.rol === 'admin' ? 'Admin' : 'Solo lectura'}`);
+    },
+    pedir() {
+      const dlg = $('#dialogo-login'), form = $('#login-form'), usuario = $('#login-usuario'), clave = $('#login-clave'),
+        error = $('#login-error'), boton = $('#login-entrar');
+      return new Promise(resolve => {
+        let listo = false;
+        // Escape no cierra mientras no haya sesion: Chrome no deja cancelar sin interaccion previa, asi que tambien se reabre.
+        dlg.addEventListener('cancel', e => e.preventDefault());
+        dlg.addEventListener('keydown', e => { if (e.key === 'Escape') e.preventDefault(); });
+        dlg.addEventListener('close', () => { if (!listo) dlg.showModal(); });
+        form.addEventListener('submit', async e => {
+          e.preventDefault(); setText(error, ''); boton.disabled = true;
+          try {
+            const r = await Api.post('/api/login', { usuario: usuario.value.trim(), clave: clave.value });
+            this.sesion = { login_habilitado: true, usuario: r.usuario, rol: r.rol };
+            clave.value = ''; listo = true; dlg.close(); resolve();
+          } catch (x) { setText(error, x.message); clave.value = ''; clave.focus(); } finally { boton.disabled = false; }
+        });
+        dlg.showModal(); usuario.focus();
+      });
+    },
+    async salir() {
+      try { await Api.post('/api/logout', {}); } catch (_) { /* 204 sin cuerpo: la cookie ya se borro */ } finally { location.reload(); }
+    },
+    /* Un 401 con el login activo = sesion vencida: se recarga y init vuelve a pedir la entrada. */
+    vencida() { if (this.sesion.login_habilitado) location.reload(); },
+  };
+  A.Login = Login;
 })(window.App);

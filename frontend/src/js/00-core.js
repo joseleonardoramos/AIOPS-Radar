@@ -115,6 +115,7 @@
     async function fallo(r) {
       let d = `HTTP ${r.status}`;
       try { const j = (await r.json()).detail; d = Array.isArray(j) ? j.map(x => x.msg).join('; ') : j || d; } catch (_) { /* no JSON */ }
+      if (r.status === 401 && !r.url.endsWith('/api/login')) window.App.Login?.vencida(); // login activo y sesion vencida
       throw new ApiError(d, r.status);
     }
     /* Escritura (solo /api/gestion/*): sin cache; la cabecera X-AIOPS-Gestion y el JSON son la defensa CSRF que exige el servidor */
