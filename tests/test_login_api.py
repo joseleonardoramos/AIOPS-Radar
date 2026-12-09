@@ -283,3 +283,11 @@ def test_modo_login_gana_a_basic(tmp_path):
     c = app_completa(tmp_path, AUTH_BASIC_USER="u", AUTH_BASIC_PASSWORD="p")
     b = {"Authorization": "Basic " + base64.b64encode(b"u:p").decode()}
     assert c.get("/api/kpi", headers=b).status_code == 401
+
+
+def test_el_usuario_con_saltos_de_linea_no_forja_lineas_en_el_log(caplog):
+    """Final: el nombre sin validar llega al log en los fallos; un salto de linea no puede fabricar una linea falsa."""
+    c = cliente(Falso())
+    with caplog.at_level(logging.DEBUG):
+        entrar(c, "x" + chr(10) + "login ok usuario=admin rol=admin", "mala")
+    assert caplog.records and not any(chr(10) in r.getMessage() for r in caplog.records)

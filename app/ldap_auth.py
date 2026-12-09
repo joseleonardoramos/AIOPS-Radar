@@ -39,12 +39,12 @@ def _fabrica_ldap3(s: Settings):
         import ssl
 
         from ldap3 import Connection, Server, Tls
-        from ldap3.core.exceptions import LDAPBindError, LDAPException, LDAPInvalidCredentialsError
-        tls = Tls(validate=ssl.CERT_REQUIRED, ca_certs_file=s.ldap_ca_file or None)
+        from ldap3.core.exceptions import LDAPBindError, LDAPException, LDAPInvalidCredentialsResult
         try:
+            tls = Tls(validate=ssl.CERT_REQUIRED, ca_certs_file=s.ldap_ca_file or None, valid_names=[servidor])  # valid_names: sin el, ldap3 no compara el nombre
             srv = Server(servidor, port=s.ldap_puerto, use_ssl=True, tls=tls, get_info="NO_INFO", connect_timeout=10)
             return Connection(srv, user=usuario_bind, password=clave, auto_bind=True, receive_timeout=10)
-        except (LDAPBindError, LDAPInvalidCredentialsError) as exc:
+        except (LDAPBindError, LDAPInvalidCredentialsResult) as exc:
             raise ErrorCredenciales() from exc
         except (LDAPException, OSError) as exc:
             raise ErrorRed(str(exc)) from exc
@@ -69,15 +69,17 @@ class Directorio:
                 log.warning("LDAP: %s no responde (%s)", servidor, exc)
                 continue
             try:
-                return self._rol(conn, upn)
+                return self._rol(conn, usuario, upn)
             finally:
                 conn.unbind()
         return ResultadoLogin(False, motivo="no_disponible")
 
-    def _rol(self, conn, upn: str) -> ResultadoLogin:
+    def _rol(self, conn, usuario: str, upn: str) -> ResultadoLogin:
         s = self.s
         nombre = upn.split("@")[0].lower()
-        if not conn.search(s.ldap_base_dn, f"(&(objectClass=user)(userPrincipalName={_escapar(upn)}))", attributes=["distinguishedName"]):
+        # Sin "@" se entro como usuario@dominio: AD lo acepta aunque el UPN de la cuenta sea otro (@elcatador.com), asi que se busca por nombre de cuenta.
+        buscar = f"userPrincipalName={_escapar(usuario)}" if "@" in usuario else f"sAMAccountName={_escapar(usuario)}"
+        if not conn.search(s.ldap_base_dn, f"(&(objectClass=user)({buscar}))", attributes=["distinguishedName"]):
             return ResultadoLogin(False, nombre, motivo="sin_permiso")
         dn = _escapar(conn.entries[0].entry_dn)
         for rol, grupo in (("admin", s.ldap_grupo_admin_dn), ("viewer", s.ldap_grupo_viewer_dn)):

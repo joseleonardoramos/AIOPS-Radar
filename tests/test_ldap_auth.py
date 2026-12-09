@@ -27,7 +27,7 @@ class Conn:
     def search(self, base, filtro, attributes=None):
         self.log.append(("search", base, filtro))
         self.entries = []
-        if "userPrincipalName" in filtro:
+        if "userPrincipalName" in filtro or "sAMAccountName" in filtro:
             self.entries = [Entrada(self.user_dn)] if self.user_dn else []
         elif CADENA in filtro and base in self.miembro_de and "\\5c" in filtro and "\\28" in filtro:
             self.entries = [Entrada(base)]
@@ -150,3 +150,66 @@ def test_se_cierra_la_conexion():
     f = Fabrica(miembro_de={VIEWER_DN})
     dir_(f).autenticar("jramos", "k")
     assert f.llamadas("unbind")
+
+
+def test_usuario_simple_se_busca_por_sam_account_name_y_no_por_upn():
+    """Final: la cuenta puede tener UPN @elcatador.com y entrar como jramos@elcatador.local; buscarla por ese UPN no la encontraria."""
+    f = Fabrica(miembro_de={ADMIN_DN})
+    r = dir_(f).autenticar("jramos", "k")
+    busqueda = [x for x in f.llamadas("search") if "objectClass=user" in x[2]][0]
+    assert r.ok and "sAMAccountName=jramos" in busqueda[2] and "userPrincipalName" not in busqueda[2]
+
+
+def test_sam_account_name_se_escapa_en_el_filtro():
+    f = Fabrica(miembro_de={ADMIN_DN})
+    dir_(f).autenticar("a.b-c", "k")
+    assert "sAMAccountName=a.b-c)" in [x for x in f.llamadas("search") if "objectClass=user" in x[2]][0][2]
+
+
+def test_la_fabrica_real_verifica_cadena_y_nombre_del_certificado(monkeypatch, tmp_path):
+    """Final: ldap3 solo compara el nombre del certificado si se le pasa valid_names."""
+    import ssl
+
+    import ldap3
+
+    from app.ldap_auth import _fabrica_ldap3
+    visto = {}
+
+    class Falsa:
+        def __init__(self, srv, **kw):
+            visto["tls"], visto["kw"] = srv.tls, kw
+
+    monkeypatch.setattr(ldap3, "Connection", Falsa)
+    ca = tmp_path / "ca.pem"
+    ca.write_text("x")
+    _fabrica_ldap3(settings(ldap_ca_file=str(ca)))("dc1.elcatador.local", "u@x", "k")
+    assert visto["tls"].validate == ssl.CERT_REQUIRED and visto["tls"].valid_names == ["dc1.elcatador.local"]
+    assert visto["tls"].ca_certs_file == str(ca)
+
+
+def test_ca_inexistente_es_servicio_no_disponible_y_no_un_500():
+    from app.ldap_auth import _fabrica_ldap3
+    with pytest.raises(ErrorRed):
+        _fabrica_ldap3(settings(ldap_ca_file="/no/existe/ca.pem"))("dc1", "u@x", "k")
+
+
+@pytest.mark.parametrize("error,esperado", [
+    ("LDAPBindError", ErrorCredenciales), ("LDAPInvalidCredentialsResult", ErrorCredenciales),
+    ("LDAPSocketOpenError", ErrorRed), ("LDAPSSLConfigurationError", ErrorRed), ("OSError", ErrorRed)])
+def test_la_fabrica_real_traduce_los_errores_de_ldap3(monkeypatch, error, esperado):
+    """Final: clave mala = credenciales; DC o TLS caido = red. Un nombre de excepcion inexistente rompia el primer login real."""
+    import builtins
+
+    import ldap3
+    import ldap3.core.exceptions as ex
+
+    from app.ldap_auth import _fabrica_ldap3
+    clase = getattr(ex, error, None) or getattr(builtins, error)
+
+    class Falsa:
+        def __init__(self, *a, **kw):
+            raise clase("x")
+
+    monkeypatch.setattr(ldap3, "Connection", Falsa)
+    with pytest.raises(esperado):
+        _fabrica_ldap3(settings())("dc1", "u@x", "k")

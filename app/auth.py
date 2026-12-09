@@ -66,18 +66,18 @@ def login(request: Request, response: Response, cred: Credenciales, _=Depends(_c
     s, lim = request.app.state.settings, request.app.state.limitador
     claves = (f"u:{cred.usuario.strip().lower()}", f"ip:{request.client.host if request.client else '-'}")
     if lim.bloqueado(*claves):
-        log.warning("login bloqueado usuario=%s ip=%s", cred.usuario[:64], claves[1][3:])
+        log.warning("login bloqueado usuario=%r ip=%s", cred.usuario[:64], claves[1][3:])
         raise HTTPException(429, "Demasiados intentos. Espere unos minutos")
     r = request.app.state.directorio.autenticar(cred.usuario.strip(), cred.clave)
     if r.motivo == "no_disponible":
-        log.error("login: directorio no disponible usuario=%s", cred.usuario[:64])
+        log.error("login: directorio no disponible usuario=%r", cred.usuario[:64])
         raise HTTPException(503, "Servicio de acceso no disponible")
     if r.motivo == "sin_permiso":
         log.warning("login sin permiso usuario=%s ip=%s", r.usuario, claves[1][3:])
         raise HTTPException(403, "Su usuario no tiene permiso para este tablero")
     if not r.ok:
         lim.fallo(*claves)
-        log.warning("login fallido usuario=%s ip=%s", cred.usuario[:64], claves[1][3:])
+        log.warning("login fallido usuario=%r ip=%s", cred.usuario[:64], claves[1][3:])
         raise HTTPException(401, "Usuario o contraseña incorrectos")
     lim.exito(*claves)
     response.set_cookie(COOKIE, sesion.emitir(r.usuario, r.rol, s.sesion_secreto, s.sesion_horas), max_age=s.sesion_horas * 3600,
