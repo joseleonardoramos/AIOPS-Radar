@@ -291,3 +291,13 @@ def test_el_usuario_con_saltos_de_linea_no_forja_lineas_en_el_log(caplog):
     with caplog.at_level(logging.DEBUG):
         entrar(c, "x" + chr(10) + "login ok usuario=admin rol=admin", "mala")
     assert caplog.records and not any(chr(10) in r.getMessage() for r in caplog.records)
+
+
+def test_la_sesion_no_se_cachea_en_el_navegador(tmp_path):
+    """Con ETag, el navegador seguia viendo la sesion de antes de entrar (o de antes de salir): 304 con el cuerpo viejo."""
+    c = app_completa(tmp_path)
+    r = c.get("/api/sesion")
+    assert "etag" not in r.headers and r.headers["cache-control"] == "no-store"
+    entrar(c, "lector")
+    r2 = c.get("/api/sesion", headers={"If-None-Match": "*"})
+    assert r2.status_code == 200 and r2.json()["usuario"] == "lector"

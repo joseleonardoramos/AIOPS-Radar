@@ -77,7 +77,8 @@ Diseño: `docs/superpowers/specs/2026-12-09-login-ldap-design.md`. Cada persona 
 (**Admin** crea, extiende y revoca excepciones; **Viewer** solo mira). Apagado por defecto: mientras `LDAP_SERVIDORES` este vacio todo funciona como antes.
 1. **En AD:** crea los grupos `AIOPS-Admins` y `AIOPS-Viewers` y mete a las personas. Anota el DN completo de cada grupo.
 2. **Certificado:** exporta la CA interna que firma el LDAPS de los DC en PEM y guardala en `./certs/ca.pem` (la carpeta no entra a git ni a la imagen).
-3. **Secreto de sesion:** genera 32+ caracteres al azar en `./secretos/sesion` (`openssl rand -base64 48 > secretos/sesion`) y pon `SESION_SECRETO_FILE=/run/secrets/sesion`.
+3. **Secreto de sesion:** genera 32+ caracteres al azar en `./secretos/sesion` (`openssl rand -base64 48 > secretos/sesion`) y pon `SESION_SECRETO_FILE=/run/secrets/sesion`. El contenedor corre con UID 10001:
+   `sudo chown 10001 secretos/sesion && sudo chmod 400 secretos/sesion` y `chmod 644 certs/ca.pem`.
 4. **`.env`:** `LDAP_SERVIDORES=<dc1 FQDN>,<dc2 FQDN>` (el nombre debe coincidir con el certificado), `LDAP_DC_NOMBRE`/`LDAP_DC_IP` (y `LDAP_DC2_*`) para que el
    contenedor los resuelva, `LDAP_CA_FILE=/certs/ca.pem`, `LDAP_GRUPO_ADMIN_DN`, `LDAP_GRUPO_VIEWER_DN`. Revisa `LDAP_SUFIJO_UPN` y `LDAP_BASE_DN` (valen para `elcatador.local`).
 5. **Prueba antes de recrear el servicio:** `docker compose run --rm -p 8099:8080 dashboard` y entra con un Viewer y un Admin reales; luego `docker compose up -d`.

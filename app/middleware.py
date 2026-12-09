@@ -20,7 +20,7 @@ from .sesion import COOKIE, leer
 log = logging.getLogger("compliance.access")
 PUBLICAS_LOGIN = {"/healthz", "/readyz", "/api/login", "/api/sesion"}
 PROTEGIDAS_LOGIN = ("/api/", "/docs", "/redoc", "/openapi.json")   # lo demas (estaticos) no lleva datos
-SIN_ETAG = {"/api/salud", "/api/diagnostico"}
+SIN_ETAG = {"/api/salud", "/api/diagnostico", "/api/sesion"}   # la sesion depende de la cookie, no de la version de datos
 SIN_ETAG_PREFIJOS = ("/api/exportar/", "/api/mfa/", "/api/parches/", "/api/excepciones", "/api/gestion/")   # su version no sale de vw_estado_pipeline
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
        "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
