@@ -92,7 +92,11 @@ class Pool:
                 self._discard(conn)
                 continue
             return conn
-        conn = self._factory()
+        try:
+            conn = self._factory()
+        except Exception as exc:  # noqa: BLE001
+            log.error("Sin conexion SQL: %s | %s", type(exc).__name__, " ".join(str(exc).split())[:500])
+            raise DbError("No hay conexion con SQL Server") from exc
         with self._lock:
             self.created += 1
         return conn
