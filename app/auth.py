@@ -11,7 +11,7 @@ from . import sesion
 from .gestion import verificar_csrf
 
 log = logging.getLogger("aiops.login")
-COOKIE = "aiops_sesion"
+COOKIE = sesion.COOKIE
 router = APIRouter(prefix="/api", tags=["sesion"])
 
 

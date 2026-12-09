@@ -12,9 +12,14 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import Response
 
+from starlette.responses import JSONResponse
+
 from .config import Settings
+from .sesion import COOKIE, leer
 
 log = logging.getLogger("compliance.access")
+PUBLICAS_LOGIN = {"/healthz", "/readyz", "/api/login", "/api/sesion"}
+PROTEGIDAS_LOGIN = ("/api/", "/docs", "/redoc", "/openapi.json")   # lo demas (estaticos) no lleva datos
 SIN_ETAG = {"/api/salud", "/api/diagnostico"}
 SIN_ETAG_PREFIJOS = ("/api/exportar/", "/api/mfa/", "/api/parches/", "/api/excepciones", "/api/gestion/")   # su version no sale de vw_estado_pipeline
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
@@ -45,8 +50,15 @@ def install(app, settings: Settings) -> None:
     @app.middleware("http")
     async def seguridad_y_cache(request: Request, call_next):
         t0, rid, path = time.perf_counter(), request.headers.get("x-request-id") or uuid.uuid4().hex[:12], request.url.path
-        request.state.user, request.state.rid = _usuario(request), rid
-        if expected and path != "/healthz":
+        login = settings.modo_login   # el login gana a Basic y las cabeceras de proxy no cuentan como identidad
+        request.state.user, request.state.rid, request.state.rol = ("-" if login else _usuario(request)), rid, None
+        if login:
+            ses = leer(request.cookies.get(COOKIE), settings.sesion_secreto)
+            if ses:
+                request.state.user, request.state.rol = ses
+            elif path not in PUBLICAS_LOGIN and path.startswith(PROTEGIDAS_LOGIN):
+                return _final(JSONResponse({"detail": "Sesion requerida"}, status_code=401), request, settings, rid, t0, 401)
+        elif expected and path != "/healthz":
             user = None
             auth = request.headers.get("authorization", "")
             if auth.lower().startswith("basic "):

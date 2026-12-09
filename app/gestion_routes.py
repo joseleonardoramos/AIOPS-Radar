@@ -36,7 +36,7 @@ def _admin(request: Request):
     quien = actor(request, s)
     if quien is None:
         raise HTTPException(401, "Sin identidad: la gestion requiere el login del proxy")
-    if not es_admin(quien, s):
+    if not es_admin(quien, s, getattr(request.state, "rol", None)):
         raise HTTPException(403, "Solo los Admin gestionan excepciones")
     return db, _db(request)[1], quien
 
@@ -64,7 +64,7 @@ def _escribir(request: Request, accion: str, fn, quien: str) -> int:
 def yo(request: Request):
     s = request.app.state.settings
     quien = actor(request, s)
-    return {"habilitada": getattr(request.app.state, "gestion_db", None) is not None, "actor": quien, "admin": es_admin(quien, s)}
+    return {"habilitada": getattr(request.app.state, "gestion_db", None) is not None, "actor": quien, "admin": es_admin(quien, s, getattr(request.state, "rol", None))}
 
 
 @router.post("/excepciones", status_code=201, summary="Crea una excepcion (solo Admin)")

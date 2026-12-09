@@ -8,6 +8,7 @@ import json
 import time
 
 ROLES = ("admin", "viewer")
+COOKIE = "aiops_sesion"
 
 
 def _b64(b: bytes) -> str:

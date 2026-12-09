@@ -22,13 +22,17 @@ CABECERA_CSRF = "x-aiops-gestion"
 
 
 def actor(request: Request, s: Settings) -> str | None:
+    if s.modo_login:  # la identidad es la sesion que el middleware dejo en request.state
+        return getattr(request.state, "rol", None) and request.state.user
     if not s.confiar_cabeceras_proxy:
         return None
     correo = request.headers.get(CABECERA_ACTOR, "").strip().lower()
     return correo[:256] or None
 
 
-def es_admin(correo: str | None, s: Settings) -> bool:
+def es_admin(correo: str | None, s: Settings, rol: str | None = None) -> bool:
+    if s.modo_login:
+        return rol == "admin"
     return bool(correo) and correo in s.gestion_admins
 
 

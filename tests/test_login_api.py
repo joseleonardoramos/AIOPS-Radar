@@ -188,3 +188,98 @@ def test_la_clave_no_aparece_en_ninguna_respuesta():
     c = cliente(Falso({"jramos": OK_ADMIN}))
     for r in (entrar(c), entrar(c, "otro", CLAVE), c.get("/api/sesion")):
         assert CLAVE not in r.text and CLAVE not in str(r.headers)
+
+
+# ------------------------------------------------------------------ L-4: middleware e identidad de la gestion (app completa)
+import sqlite3  # noqa: E402
+
+from app.db import Database, Pool  # noqa: E402
+from app.main import create_app  # noqa: E402
+from conftest import make_stack  # noqa: E402
+from test_excepciones_api import DbFalsa  # noqa: E402
+from test_gestion_api import ALTA, conn  # noqa: E402,F401  (conn es un fixture)
+
+PROXY_ADMIN = "admin@elcatador.com"
+
+
+def app_completa(tmp_path, conn=None, **env):
+    (tmp_path / "index.html").write_text("<html>ok</html>", encoding="utf-8")
+    cfg, _, _, svc = make_stack(LDAP_SERVIDORES="dc1", SESION_SECRETO=SECRETO, LDAP_GRUPO_ADMIN_DN="CN=A,DC=x", LDAP_GRUPO_VIEWER_DN="CN=V,DC=x",
+                                STATIC_DIR=str(tmp_path), **env)
+    app = create_app(cfg, svc)
+    app.state.directorio = Falso({"jramos": OK_ADMIN, "lector": OK_VIEWER})
+    if conn is not None:
+        app.state.excepciones_db = DbFalsa(conn)
+        app.state.gestion_db = Database(Pool(lambda: sqlite3.connect(conn.nombre, uri=True, check_same_thread=False), size=2), dialecto="sqlite")
+    return TestClient(app)
+
+
+def test_sin_sesion_api_es_401_json_sin_www_authenticate(tmp_path):
+    r = app_completa(tmp_path).get("/api/kpi")
+    assert r.status_code == 401 and r.json() == {"detail": "Sesion requerida"} and "www-authenticate" not in r.headers
+
+
+@pytest.mark.parametrize("ruta", ["/docs", "/redoc", "/openapi.json", "/api/gestion/yo", "/api/mfa/resumen"])
+def test_docs_y_openapi_exigen_sesion(tmp_path, ruta):
+    assert app_completa(tmp_path).get(ruta).status_code == 401
+
+
+def test_healthz_readyz_estaticos_y_login_son_publicos(tmp_path):
+    c = app_completa(tmp_path)
+    assert c.get("/healthz").status_code == 200 and c.get("/readyz").status_code == 200
+    assert c.get("/").status_code == 200 and "ok" in c.get("/").text
+    assert c.get("/api/sesion").status_code == 200
+    assert entrar(c, "jramos").status_code == 200
+
+
+def test_con_sesion_la_api_responde(tmp_path):
+    c = app_completa(tmp_path)
+    entrar(c, "lector")
+    assert c.get("/api/kpi").status_code == 200
+
+
+def test_cookie_vencida_o_manipulada_es_401(tmp_path):
+    c = app_completa(tmp_path)
+    c.cookies.set("aiops_sesion", sesion.emitir("jramos", "admin", SECRETO, 8, ahora=1.0))
+    assert c.get("/api/kpi").status_code == 401
+    c.cookies.set("aiops_sesion", sesion.emitir("jramos", "admin", "otro" * 12, 8))
+    assert c.get("/api/kpi").status_code == 401
+
+
+def test_las_cabeceras_de_proxy_se_ignoran_en_modo_login(tmp_path, conn):
+    c = app_completa(tmp_path, conn, GESTION_ADMINS=PROXY_ADMIN, CONFIAR_CABECERAS_PROXY="true", GESTION_SQL_USUARIO="x")
+    h = {**CSRF, "X-Auth-Request-Email": PROXY_ADMIN}
+    assert c.post("/api/gestion/excepciones", json=ALTA, headers=h).status_code == 401      # sin sesion la cabecera no autentica
+    entrar(c, "lector")
+    assert c.post("/api/gestion/excepciones", json=ALTA, headers=h).status_code == 403      # viewer con cabecera de admin sigue siendo viewer
+
+
+def test_viewer_ve_la_api_y_recibe_403_al_crear_excepcion(tmp_path, conn):
+    c = app_completa(tmp_path, conn)
+    entrar(c, "lector")
+    assert c.get("/api/kpi").status_code == 200
+    assert c.post("/api/gestion/excepciones", json=ALTA, headers=CSRF).status_code == 403
+
+
+def test_admin_crea_una_excepcion_y_creado_por_es_su_usuario(tmp_path, conn):
+    c = app_completa(tmp_path, conn)
+    entrar(c, "jramos")
+    r = c.post("/api/gestion/excepciones", json=ALTA, headers=CSRF)
+    assert r.status_code == 201
+    assert conn.execute("SELECT creado_por FROM excepcion").fetchall() == [("jramos",)]
+
+
+def test_gestion_yo_con_sesion_admin(tmp_path, conn):
+    c = app_completa(tmp_path, conn)
+    entrar(c, "jramos")
+    assert c.get("/api/gestion/yo").json() == {"habilitada": True, "actor": "jramos", "admin": True}
+    c2 = app_completa(tmp_path, conn)
+    entrar(c2, "lector")
+    assert c2.get("/api/gestion/yo").json() == {"habilitada": True, "actor": "lector", "admin": False}
+
+
+def test_modo_login_gana_a_basic(tmp_path):
+    import base64
+    c = app_completa(tmp_path, AUTH_BASIC_USER="u", AUTH_BASIC_PASSWORD="p")
+    b = {"Authorization": "Basic " + base64.b64encode(b"u:p").decode()}
+    assert c.get("/api/kpi", headers=b).status_code == 401
