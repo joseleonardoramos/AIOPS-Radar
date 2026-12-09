@@ -45,5 +45,8 @@ Todos los endpoints son **GET** y de solo lectura, salvo los **POST** de `/api/g
 | `POST /api/gestion/excepciones` | Crea una excepcion (solo Admin) | — |
 | `POST /api/gestion/excepciones/{id_}/extender` | Extiende la vigencia de una excepcion activa (solo Admin) | `id_`* |
 | `POST /api/gestion/excepciones/{id_}/revocar` | Revoca una excepcion; nunca se borra (solo Admin) | `id_`* |
+| `POST /api/login` | Entra con usuario y clave de AD; pone la cookie de sesion | — |
+| `POST /api/logout` | Cierra la sesion (borra la cookie) | — |
+| `/api/sesion` | Quien soy: si el login esta activo, mi usuario y mi rol | — |
 
 `*` = obligatorio.

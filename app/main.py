@@ -50,6 +50,12 @@ def create_app(settings: Settings | None = None, service: Compliance | None = No
     from .gestion_routes import router as gestion_router
     app.include_router(gestion_router)
     app.state.gestion_db = make_gestion_database(s)     # None: gestion apagada (sin GESTION_SQL_USUARIO o demo)
+    from .auth import LimitadorIntentos, router as auth_router
+    app.include_router(auth_router)
+    app.state.limitador = LimitadorIntentos(s.login_max_fallos, s.login_bloqueo_min)
+    if s.modo_login:
+        from .ldap_auth import Directorio
+        app.state.directorio = Directorio(s)
 
     for exc, code in ((DbError, 503), (NotFound, 404), (BadRequest, 422)):
         app.add_exception_handler(exc, lambda _r, e, c=code: JSONResponse({"detail": str(e)}, status_code=c))
