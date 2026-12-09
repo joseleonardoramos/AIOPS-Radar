@@ -42,6 +42,11 @@ El dashboard no recibe `ADM_*`, `PMP_*` ni `EPDR_*` (una prueba lo exige), corre
 
 **MFA** (despues de la conciliacion, en la primera hora de `PROGRAMADOR_HORA`): `mfa_main.py` lee los usuarios de AD por ADManager y, por cada tenant de `MFA_TENANTS`, los usuarios y metodos de Microsoft Graph; cruza Entra con AD, pasa su **propia guardia** y carga `mfa_usuarios` en una transaccion por tenant y dia. Si un tenant falla, los demas se publican igual. Estado en `salida/ultima_corrida_mfa.json`; la pestaña MFA lo muestra. El dashboard tampoco recibe los secretos `MFA_*`. Detalle en `MFA.md`.
 
+## Login (fase L)
+Con `LDAP_SERVIDORES` puesto, `app/middleware.py` exige una sesion en `/api/*`, `/docs` y `/openapi.json` (`/healthz`, `/readyz`, `/api/login`, `/api/sesion` y los estaticos son publicos).
+`app/auth.py` valida usuario y clave con `app/ldap_auth.py` (bind LDAPS como `usuario@dominio`, rol por grupo de AD con la regla de cadena para grupos anidados) y entrega una cookie
+firmada y sin estado (`app/sesion.py`, HttpOnly, SameSite=Strict). `app/gestion.py` toma de ahi el actor y si es Admin. El dashboard sigue sin recibir credenciales de las fuentes.
+
 ## Decisiones
 
 * **La regla de negocio vive en un solo lugar de cada capa**: la clasificacion por equipo en `conciliar.py`; el indicador de compliance en `05_compliance.sql`. El dashboard no recalcula el KPI: lo **contrasta** (`/api/consistencia`, 15 comprobaciones).

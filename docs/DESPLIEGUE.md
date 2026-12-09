@@ -72,6 +72,19 @@ python tools/verificar_bd.py --url http://localhost:8081      # contrato de la B
 ```
 `docker compose ps` debe mostrar `healthy` en `programador` y `dashboard`.
 
+### Login con LDAPS (fase L, opcional)
+Diseño: `docs/superpowers/specs/2026-12-09-login-ldap-design.md`. Cada persona de TI entra con su usuario y clave de Windows; los grupos de AD dan el rol
+(**Admin** crea, extiende y revoca excepciones; **Viewer** solo mira). Apagado por defecto: mientras `LDAP_SERVIDORES` este vacio todo funciona como antes.
+1. **En AD:** crea los grupos `AIOPS-Admins` y `AIOPS-Viewers` y mete a las personas. Anota el DN completo de cada grupo.
+2. **Certificado:** exporta la CA interna que firma el LDAPS de los DC en PEM y guardala en `./certs/ca.pem` (la carpeta no entra a git ni a la imagen).
+3. **Secreto de sesion:** genera 32+ caracteres al azar en `./secretos/sesion` (`openssl rand -base64 48 > secretos/sesion`) y pon `SESION_SECRETO_FILE=/run/secrets/sesion`.
+4. **`.env`:** `LDAP_SERVIDORES=<dc1 FQDN>,<dc2 FQDN>` (el nombre debe coincidir con el certificado), `LDAP_DC_NOMBRE`/`LDAP_DC_IP` (y `LDAP_DC2_*`) para que el
+   contenedor los resuelva, `LDAP_CA_FILE=/certs/ca.pem`, `LDAP_GRUPO_ADMIN_DN`, `LDAP_GRUPO_VIEWER_DN`. Revisa `LDAP_SUFIJO_UPN` y `LDAP_BASE_DN` (valen para `elcatador.local`).
+5. **Prueba antes de recrear el servicio:** `docker compose run --rm -p 8099:8080 dashboard` y entra con un Viewer y un Admin reales; luego `docker compose up -d`.
+6. **Volver atras:** vacia `LDAP_SERVIDORES` y `docker compose up -d`. **Cerrar todas las sesiones a la vez:** cambia el contenido de `./secretos/sesion` y reinicia el dashboard.
+Con el login activo el dashboard **no arranca** si falta `SESION_SECRETO` (32+ caracteres), `LDAP_BASE_DN` o algun grupo. Una sesion dura `SESION_HORAS` (8) y no se revoca antes:
+quien sale de un grupo pierde el acceso al vencer su sesion. Para activar la gestion de excepciones (`GESTION_SQL_USUARIO`) prueba antes el login con un Viewer y un Admin.
+
 ## 6. Reemplazar lo anterior
 * **Cron del host / workflow 1 de n8n que ejecuta `docker run`** → retirados: la programacion vive en `programador`. **Desactiva el workflow 1 en n8n**
   (se quito del repositorio): duplicaba las llamadas a las APIs y abria un ticket diario en Jira sin cargar SQL. n8n solo conserva el workflow 3 (reporte).

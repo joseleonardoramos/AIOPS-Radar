@@ -10,3 +10,4 @@ __pycache__/
 # Carpeta creada por error al expandir %SystemDrive% en una ruta
 %SystemDrive%/
 secretos/
+certs/

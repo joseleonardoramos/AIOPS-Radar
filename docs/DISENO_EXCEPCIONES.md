@@ -93,6 +93,8 @@ Seguridad de escritura:
 
 ## 6. Identidad y roles (la decisión grande)
 
+> **Actualización 2026-12-09:** la identidad ya sale del login con LDAPS (`docs/superpowers/specs/2026-12-09-login-ldap-design.md`): `creado_por` es el usuario de AD y Admin es pertenecer al grupo de AD. `GESTION_ADMINS` y la cabecera del proxy solo rigen sin login.
+
 Hoy no hay forma fiable de saber **quién** hace un cambio. Con el login Basic compartido, `creado_por` sería siempre el mismo usuario y la auditoría no valdría nada. Y las cabeceras `X-Auth-Request-Email` se aceptan sin comprobar de dónde vienen.
 
 Opciones:

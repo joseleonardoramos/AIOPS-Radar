@@ -168,7 +168,9 @@ def test_dashboard_y_pipeline_resuelven_sql_con_la_misma_ip():
     tenia COMPLETA_LA_IP_AQUI. Ahora una sola fuente: el compose."""
     comp = yaml.safe_load((RAIZ / "docker-compose.yml").read_text(encoding="utf-8"))
     sql = [h for h in comp["x-pipeline"]["extra_hosts"] if h.startswith("catsrvdev01.")]
-    assert len(sql) == 1 and comp["services"]["dashboard"]["extra_hosts"] == sql
+    dash = comp["services"]["dashboard"]["extra_hosts"]
+    assert len(sql) == 1 and dash[0] == sql[0]
+    assert all(h.startswith(("${LDAP_DC", "$${LDAP_DC")) for h in dash[1:]), dash   # fase L: el resto son los DC del login
     assert not (RAIZ / "docker-compose.hosts.yml").exists()
 
 
@@ -283,3 +285,33 @@ def test_la_plantilla_trae_el_dialogo_de_login():
     assert re.search(r'<input[^>]*type="password"[^>]*autocomplete="current-password"', html) or re.search(r'<input[^>]*autocomplete="current-password"[^>]*type="password"', html)
     assert 'id="login-error"' in html and 'role="alert"' in html
     assert 'id="sesion-usuario"' in html and 'data-action="logout"' in html
+
+
+LOGIN_VARS = {"LDAP_SERVIDORES": "", "LDAP_PUERTO": "636", "LDAP_CA_FILE": "", "LDAP_SUFIJO_UPN": "elcatador.local", "LDAP_BASE_DN": "DC=elcatador,DC=local",
+              "LDAP_GRUPO_ADMIN_DN": "", "LDAP_GRUPO_VIEWER_DN": "", "SESION_SECRETO": "", "SESION_SECRETO_FILE": "", "SESION_HORAS": "8",
+              "LOGIN_MAX_FALLOS": "5", "LOGIN_BLOQUEO_MIN": "15"}
+
+
+def test_el_dashboard_recibe_las_variables_del_login():
+    """Fase L: todas llegan al contenedor con su valor por defecto y estan documentadas en .env.ejemplo (vacio LDAP_SERVIDORES = login apagado)."""
+    env = compose()["services"]["dashboard"]["environment"]
+    ejemplo = (RAIZ / ".env.ejemplo").read_text(encoding="utf-8")
+    for k, v in LOGIN_VARS.items():
+        assert env[k] == "${%s:-%s}" % (k, v), k
+        assert re.search(rf"^{k}=", ejemplo, re.M), k
+
+
+def test_el_dashboard_monta_certs_en_solo_lectura_y_resuelve_el_dc():
+    dash = compose()["services"]["dashboard"]
+    assert "./certs:/certs:ro" in dash["volumes"]
+    dc = [h for h in dash["extra_hosts"] if "LDAP_DC" in h]
+    assert len(dc) == 2 and all("127.0.0.1" not in h and "localhost" not in h for h in dc)
+
+
+def test_ldap3_esta_en_los_requisitos_del_dashboard():
+    assert re.search(r"^ldap3>=", (RAIZ / "requirements-dashboard.txt").read_text(encoding="utf-8"), re.M)
+
+
+@pytest.mark.parametrize("f", [".gitignore", ".dockerignore"])
+def test_certs_no_entra_a_git_ni_a_la_imagen(f):
+    assert "certs/" in (RAIZ / f).read_text(encoding="utf-8").splitlines(), f

@@ -96,13 +96,28 @@ services:
       AUTH_BASIC_USER: "${AUTH_BASIC_USER:-}"
       AUTH_BASIC_PASSWORD: "${AUTH_BASIC_PASSWORD:-}"
       AUTH_BASIC_PASSWORD_FILE: "${AUTH_BASIC_PASSWORD_FILE:-}"
+      LDAP_SERVIDORES: "${LDAP_SERVIDORES:-}"               # vacio = login apagado (fase L)
+      LDAP_PUERTO: "${LDAP_PUERTO:-636}"
+      LDAP_CA_FILE: "${LDAP_CA_FILE:-}"
+      LDAP_SUFIJO_UPN: "${LDAP_SUFIJO_UPN:-elcatador.local}"
+      LDAP_BASE_DN: "${LDAP_BASE_DN:-DC=elcatador,DC=local}"
+      LDAP_GRUPO_ADMIN_DN: "${LDAP_GRUPO_ADMIN_DN:-}"
+      LDAP_GRUPO_VIEWER_DN: "${LDAP_GRUPO_VIEWER_DN:-}"
+      SESION_SECRETO: "${SESION_SECRETO:-}"
+      SESION_SECRETO_FILE: "${SESION_SECRETO_FILE:-}"
+      SESION_HORAS: "${SESION_HORAS:-8}"
+      LOGIN_MAX_FALLOS: "${LOGIN_MAX_FALLOS:-5}"
+      LOGIN_BLOQUEO_MIN: "${LOGIN_BLOQUEO_MIN:-15}"
       PIPELINE_SALIDA: /app/salida
       TZ: America/Santo_Domingo
     volumes:
       - ./salida:/app/salida:ro               # solo para mostrar el resultado de la ultima corrida
       - ./secretos:/run/secrets:ro
+      - ./certs:/certs:ro                     # CA interna para el login LDAPS (LDAP_CA_FILE=/certs/ca.pem)
     extra_hosts:                            # misma IP que x-pipeline: el DNS de Docker no resuelve elcatador.local
       - "catsrvdev01.elcatador.local:192.168.67.11"
+      - "${LDAP_DC_NOMBRE:-dc1.invalid}:${LDAP_DC_IP:-192.0.2.1}"     # DC del login; sin configurar apunta a un rango de documentacion (inofensivo)
+      - "${LDAP_DC2_NOMBRE:-dc2.invalid}:${LDAP_DC2_IP:-192.0.2.2}"
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

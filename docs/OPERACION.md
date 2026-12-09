@@ -46,6 +46,17 @@ Codigos de `parches_main.py`: `0` cargado · `1` extraccion · `3` guardia · `4
 Sin login por defecto (red interna). Los nombres de usuario asignados a cada equipo son datos personales: antes de abrirlo mas alla de TI, `AUTH_BASIC_USER/PASSWORD` o un proxy con Entra ID (oauth2-proxy);
 con el proxy, `FORWARDED_ALLOW_IPS=<ip del proxy>` hace que el log de exportaciones muestre la IP real, y la cabecera `X-Forwarded-Email` el usuario.
 
+## Login con LDAPS (fase L)
+Activo solo con `LDAP_SERVIDORES`. Cada intento (bueno o malo) queda en el log del dashboard (`aiops.login`, con usuario e IP, **nunca** la clave): `docker compose logs dashboard | grep login`.
+
+| Sintoma en la pantalla | Causa probable | Que hacer |
+|---|---|---|
+| "Usuario o contraseña incorrectos" | Clave mala, cuenta deshabilitada, expirada o bloqueada en AD (no se distingue a proposito) | Comprobar la cuenta en AD |
+| "Su usuario no tiene permiso" (403) | La clave es buena pero no esta en `AIOPS-Admins` ni `AIOPS-Viewers` (ni anidado) | Agregarlo al grupo; entra en la sesion siguiente |
+| "Servicio de acceso no disponible" (503) | Los DC no responden o el certificado no valida (CA mal, nombre distinto al del certificado) | `docker compose logs dashboard | grep LDAP`; probar `LDAP_CA_FILE` y que `LDAP_DC_NOMBRE/IP` resuelvan |
+| "Demasiados intentos" (429) | 5 fallos seguidos del mismo usuario o de la misma IP | Esperar 15 minutos (`LOGIN_BLOQUEO_MIN`); no consulta a AD durante el bloqueo |
+| El dashboard no arranca | Con LDAP puesto falta `SESION_SECRETO` (32+), `LDAP_BASE_DN` o un grupo | Leer el error de `docker compose logs dashboard` |
+
 ## Gestion de excepciones (E2)
 Apagada por defecto: sin `GESTION_SQL_USUARIO` los `POST /api/gestion/*` responden 404 y no se ve ningun boton. Para activarla:
 1. En `catsrvdev01`, **en este orden** y con los archivos de la misma rama que la imagen del dashboard:

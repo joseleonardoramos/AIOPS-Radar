@@ -173,9 +173,9 @@ agente (`DECISIONES_PARCHES.md` P-22).
 ├── extractores/  main · programador · guardia · estado · http_util · config · normalizar · conciliar
 │                 cargar_sql · fuente_admanager · fuente_patchmanager · fuente_epdr · fuente_entra_mfa
 │                 fuente_metodos_mfa · mfa_main · mfa_sql · sql_util · prueba_conciliacion
-├── app/          run · main · config · db · middleware · routes · mfa_routes · service · repo · schemas
+├── app/          run · main · config · db · middleware · auth · sesion · ldap_auth · routes · mfa_routes · service · repo · schemas
 │   └── demo/     mundo.py · parches.py · mfa.py (pasan por el pipeline real) · seed.py · views_sqlite.sql
-├── frontend/     build.py · src/{index.template.html, css/, js/00-core … 05-main}
+├── frontend/     build.py · src/{index.template.html, css/, js/00-core … 09-login}
 ├── static/       GENERADO
 ├── sql/          00 … 08 · 90_OPCIONAL_rendimiento · desplegar.sh · desplegar.ps1
 ├── tests/        fakes/fuentes.py (AD/PMP/EPDR, sin Graph) · shims/pyodbc.py · test_* · e2e/run_e2e.py
@@ -265,13 +265,16 @@ salvo que el código las contradiga.
 ## 9. Funcionalidades nuevas solicitadas
 
 ### 9.1 Login con roles
-- **Decisión del usuario (2026-12-07): primero funcionalidades, el login va en la última fase**, con
-  **usuarios locales** (usuario y contraseña; el nombre de usuario lo elige él y puede ser el correo).
-  Reemplaza la regla anterior de "no guardar usuarios ni contraseñas propias". Nada de OAuth,
-  oauth2-proxy ni Entra ID por ahora; no bloquear funcionalidades esperando el login.
-- Mientras tanto sigue disponible `AUTH_BASIC_USER`/`AUTH_BASIC_PASSWORD` (un usuario compartido).
-- Roles previstos: Viewers, Operators (proponen excepciones) y Admins. El login dará la identidad que
-  hoy necesita la gestión de excepciones (E2, §9.2).
+- **Decisión del usuario (2026-12-07): primero funcionalidades, el login va en la última fase.** El 2026-12-09
+  eligió **autenticar contra su Domain Controller por LDAPS** en vez de usuarios locales (3 o 4 personas de TI,
+  cada una con su cuenta de AD). Nada de OAuth, oauth2-proxy, Entra ID ni RADIUS.
+- **Diseño aprobado:** `docs/superpowers/specs/2026-12-09-login-ldap-design.md` (plan: `docs/superpowers/plans/2026-12-09-login-ldap.md`).
+  Roles por grupo de AD: **Admin** (crea, extiende y revoca excepciones) y **Viewer**; Operator queda para cuando exista un flujo de aprobación.
+  Sesión en cookie firmada sin estado (`app/sesion.py`, 8 h, no revocable antes de vencer), límite de 5 intentos (`app/auth.py`),
+  validación en `app/ldap_auth.py`. Falla cerrado: con `LDAP_SERVIDORES` puesto y sin `SESION_SECRETO`/grupos la app no arranca.
+- **Estado: hecho en código** (rama `fase-l-login-ldap`); falta probarlo contra el DC real (CA, DN de los grupos, bind). Sin `LDAP_SERVIDORES`
+  sigue `AUTH_BASIC_USER`/`AUTH_BASIC_PASSWORD` (compartido) o abierto. Procedimiento en `docs/DESPLIEGUE.md`.
+- El login da la identidad que necesita la gestión de excepciones (E2, §9.2); `GESTION_ADMINS` y `CONFIAR_CABECERAS_PROXY` solo rigen sin login.
 
 ### 9.2 Excepciones gestionadas (equipos, parches y MFA)
 - Botón **"Clasificar / excluir"**: clasificación (nombre virtual de clúster, infraestructura, sistema
@@ -331,7 +334,7 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
    lectura en todos los contenedores, el dashboard recibe `DASH_SQL_CLAVE_FILE`, `GESTION_SQL_CLAVE_FILE` y
    `AUTH_BASIC_PASSWORD_FILE`, y la carpeta está en `.gitignore` y `.dockerignore` (procedimiento en `docs/DESPLIEGUE.md` §2).
    Falta (usuario): rotar los secretos en cada consola, pasarlos a `./secretos` y dejar la clave SoM en solo lectura.
-4. **Login** (§9.1): última fase, usuarios locales.
+4. **Login** (§9.1): **hecho en código** (rama `fase-l-login-ldap`, LDAPS contra el DC); falta validarlo con los grupos y el certificado reales.
 5. **Hecho en código** (rama `fase-p0-5-n8n-reporte`): el workflow 3 lee `vw_compliance_kpi`, `vw_compliance_por_tipo`, `vw_compliance_motivos` y `vw_estado_pipeline` (más `vw_delta_diario` para los cambios), corre a las 06:30 y su alerta apunta al programador. Falta reimportarlo en n8n y comparar un correo con el dashboard. Texto original: **KPI duplicado:** `workflow_3_reporte.json` usa `vw_kpi_cobertura` (`02_vistas.sql`) y consulta la
    tabla base. Migrar a `vw_compliance_kpi`, `vw_compliance_por_tipo`, `vw_estado_pipeline`; mover a
    06:30; actualizar su mensaje de diagnóstico; ajustar `test_deploy_files.py`.

@@ -10,3 +10,4 @@ salida/
 *.zip
 .pytest_cache
 secretos/
+certs/
