@@ -54,6 +54,22 @@ class Settings:
     gestion_sql_clave: str = ""
     gestion_admins: tuple[str, ...] = ()
     confiar_cabeceras_proxy: bool = False
+    # Login con LDAPS (fase L): apagado mientras ldap_servidores este vacio
+    ldap_servidores: tuple[str, ...] = ()
+    ldap_puerto: int = 636
+    ldap_ca_file: str = ""
+    ldap_sufijo_upn: str = "elcatador.local"
+    ldap_base_dn: str = "DC=elcatador,DC=local"
+    ldap_grupo_admin_dn: str = ""
+    ldap_grupo_viewer_dn: str = ""
+    sesion_secreto: str = ""
+    sesion_horas: int = 8
+    login_max_fallos: int = 5
+    login_bloqueo_min: int = 15
+
+    @property
+    def modo_login(self) -> bool:
+        return bool(self.ldap_servidores)
 
     @property
     def servidor_publico(self) -> str:
@@ -68,7 +84,26 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         raw = _get(e, name, "")
         return cast(raw) if raw != "" else default
 
+    s = _load(e, d, num)
+    if s.modo_login:  # falla cerrado: con LDAP puesto no se arranca a medias
+        faltan = [n for n, v in (("SESION_SECRETO", s.sesion_secreto), ("LDAP_BASE_DN", s.ldap_base_dn),
+                                 ("LDAP_GRUPO_ADMIN_DN", s.ldap_grupo_admin_dn), ("LDAP_GRUPO_VIEWER_DN", s.ldap_grupo_viewer_dn)) if not v]
+        if faltan:
+            raise ValueError("Login LDAP activado pero faltan: " + ", ".join(faltan))
+        if len(s.sesion_secreto) < 32:
+            raise ValueError("SESION_SECRETO debe tener al menos 32 caracteres")
+    return s
+
+
+def _load(e: Mapping[str, str], d: Settings, num) -> Settings:
     return Settings(
+        ldap_servidores=tuple(x.strip() for x in _get(e, "LDAP_SERVIDORES", "").split(",") if x.strip()),
+        ldap_puerto=num("LDAP_PUERTO", d.ldap_puerto), ldap_ca_file=_get(e, "LDAP_CA_FILE", ""),
+        ldap_sufijo_upn=_get(e, "LDAP_SUFIJO_UPN", d.ldap_sufijo_upn) or d.ldap_sufijo_upn,
+        ldap_base_dn=_get(e, "LDAP_BASE_DN", d.ldap_base_dn) or d.ldap_base_dn,
+        ldap_grupo_admin_dn=_get(e, "LDAP_GRUPO_ADMIN_DN", ""), ldap_grupo_viewer_dn=_get(e, "LDAP_GRUPO_VIEWER_DN", ""),
+        sesion_secreto=_get(e, "SESION_SECRETO", ""), sesion_horas=num("SESION_HORAS", d.sesion_horas),
+        login_max_fallos=num("LOGIN_MAX_FALLOS", d.login_max_fallos), login_bloqueo_min=num("LOGIN_BLOQUEO_MIN", d.login_bloqueo_min),
         modo_demo=_bool(_get(e, "MODO_DEMO", "false")),
         sql_servidor=_get(e, "SQL_SERVIDOR", d.sql_servidor), sql_puerto=_get(e, "SQL_PUERTO", ""),
         sql_base_datos=_get(e, "SQL_BASE_DATOS", d.sql_base_datos), sql_usuario=_get(e, "SQL_USUARIO", d.sql_usuario),
