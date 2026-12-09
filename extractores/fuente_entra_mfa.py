@@ -74,7 +74,15 @@ class Graph:
                 time.sleep(espera); espera *= 2
                 continue
             if r.status_code == 200:
-                return r.json()
+                try:
+                    return r.json()
+                except ValueError as e:  # 200 con JSON roto: se reintenta. El cuerpo lleva datos de usuarios y no va al log.
+                    detalle = f"{url.split('?')[0].replace(self.base, '')}: {e.msg} (caracter {e.pos})"
+                    if intento == self.reintentos:
+                        raise GraphError(f"Graph devolvio JSON ilegible en {detalle}") from None
+                    log.warning("Graph devolvio JSON ilegible en %s, reintento %s/%s", detalle, intento, self.reintentos)
+                    time.sleep(espera); espera *= 2
+                    continue
             if r.status_code == 401 and intento == 1:                      # token caducado: renovar una vez
                 self._token = None
                 continue
