@@ -16,6 +16,19 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request
 router = APIRouter(prefix="/api/parches", tags=["Parches"])
 S = os.environ.get("SQL_SCHEMA", "dbo.")      # respaldo cuando no hay servicio (pruebas con parches_db)
 INCLUIR_NET = os.environ.get("PARCHES_INCLUIR_NET", "false").strip().lower() in ("true", "1", "yes", "si")
+ESCANEO_DIAS_MAX = int(os.environ.get("PARCHES_ESCANEO_DIAS_MAX", "7"))   # el mismo umbral que usa el pipeline
+
+
+def _sin_datos_motivo(fila: dict, resource_id) -> Optional[str]:
+    """Por que un equipo esta "Sin datos"; None en los demas estados."""
+    if fila["estado"] != "DESCONOCIDO":
+        return None
+    dias = fila["dias_sin_escaneo"]
+    if not resource_id:
+        return "Sin agente de parches"
+    if dias is None:
+        return "Nunca escaneado"
+    return f"Escaneo de hace {dias} días" if dias > ESCANEO_DIAS_MAX else "Escaneo sin datos de parches"
 META = {"Servidor": float(os.environ.get("META_PARCHES_SERVIDORES", "98"))}
 META_ENDPOINT = float(os.environ.get("META_PARCHES_ENDPOINTS", "95"))
 NET = Literal["oficial", "sin", "con"]
@@ -90,10 +103,13 @@ def equipos(request: Request, fecha: Optional[dt.date] = None, net: NET = "ofici
     if tipo:
         filtros.append("tipo_equipo = ?")
         params.append(tipo)
-    return db.query(f"SELECT host, tipo_equipo, en_ad, ad_vigente, en_indicador, es_legacy, legacy_motivo, sistema_operativo, "
-                    f"{est} AS estado, {dias} AS dias_atraso, kb_pendiente_mas_antiguo, ultima_vez_parchado, ultimo_escaneo, "
-                    f"dias_sin_escaneo, pend_cuentan, pend_terceros FROM {s}vw_parches_detalle "
-                    f"WHERE {' AND '.join(filtros)} ORDER BY host", params)
+    filas = db.query(f"SELECT host, resource_id, tipo_equipo, en_ad, ad_vigente, en_indicador, es_legacy, legacy_motivo, "
+                     f"sistema_operativo, {est} AS estado, {dias} AS dias_atraso, kb_pendiente_mas_antiguo, ultima_vez_parchado, "
+                     f"ultimo_escaneo, dias_sin_escaneo, pend_cuentan, pend_terceros FROM {s}vw_parches_detalle "
+                     f"WHERE {' AND '.join(filtros)} ORDER BY host", params)
+    for fila in filas:
+        fila["sin_datos_motivo"] = _sin_datos_motivo(fila, fila.pop("resource_id"))
+    return filas
 
 
 @router.get("/equipo/{host}", summary="Pendientes y trayectoria de atraso de un equipo")

@@ -135,3 +135,16 @@ def test_sin_ningun_snapshot_es_404_con_mensaje(conn):
 def test_si_faltan_las_vistas_responde_503(conn):
     sin_vistas = sqlite3.connect(":memory:", check_same_thread=False)   # TestClient atiende en otro hilo
     assert cliente(sin_vistas).get("/api/parches/fechas").status_code == 503
+
+
+@pytest.mark.parametrize("cambio,motivo", [
+    ("resource_id = '', dias_sin_escaneo = NULL", "Sin agente de parches"),
+    ("dias_sin_escaneo = NULL", "Nunca escaneado"),
+    ("dias_sin_escaneo = 140", "Escaneo de hace 140 días"),
+    ("dias_sin_escaneo = 2", "Escaneo sin datos de parches"),
+])
+def test_cada_equipo_sin_datos_dice_por_que(conn, cambio, motivo):
+    conn.execute(f"UPDATE parches_equipo SET {cambio} WHERE host = 'SINDATOS'")
+    filas = {r["host"]: r for r in cliente(conn).get("/api/parches/equipos").json()}
+    assert filas["SINDATOS"]["sin_datos_motivo"] == motivo
+    assert filas["PC1"]["sin_datos_motivo"] is None                 # solo los "Sin datos" llevan motivo

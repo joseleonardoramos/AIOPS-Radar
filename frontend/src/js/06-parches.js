@@ -24,6 +24,11 @@
     { key: 'kb_pendiente_mas_antiguo', label: 'KB más antiguo', width: '1fr', val: r => r.kb_pendiente_mas_antiguo || '—' },
     { key: 'dias_sin_escaneo', label: 'Días sin escaneo', width: '110px', align: 'right', val: r => r.dias_sin_escaneo ?? null },
   ];
+  /* En "Sin datos" no hay atraso ni KB que mostrar: lo util es el porqué */
+  const COLS_SIN_DATOS = [COLS[0], COLS[1],
+    { key: 'sin_datos_motivo', label: 'Motivo', width: '1.8fr', val: r => r.sin_datos_motivo || '—' },
+    COLS[5],
+  ];
   const COLS_LEGACY = [
     { key: 'host', label: 'Equipo', width: '1.2fr', html: r => html`<span class="mono">${r.host}</span>`, val: r => r.host },
     { key: 'sistema_operativo', label: 'Sistema operativo', width: '1.6fr', val: r => r.sistema_operativo || '—' },
@@ -99,7 +104,7 @@
       Modal.open({
         title: `${ESTADOS[est] || 'Equipos'} · ${nombreTipo(tipo)}`,
         subtitle: `Snapshot del ${fmtFecha(d.fecha, 'media')} · ${variante(d)}`,
-        columns: COLS.concat(A.Gestion.columna({ tipo: 'EQUIPO', afecta: 'parches', clave: r => r.host }) || []), filename: `parches_${tipo || 'todos'}_${est || 'indicador'}`, noun: 'equipos', empty: 'Sin equipos',
+        columns: (est === 'DESCONOCIDO' ? COLS_SIN_DATOS : COLS).concat(A.Gestion.columna({ tipo: 'EQUIPO', afecta: 'parches', clave: r => r.host }) || []), filename: `parches_${tipo || 'todos'}_${est || 'indicador'}`, noun: 'equipos', empty: 'Sin equipos',
         load: async () => (await Api.get('/api/parches/equipos', { fecha: this.fecha, tipo: tipo || null, estado: est || null },
           { channel: 'parches-e' })).filter(r => r.en_indicador),
       });
