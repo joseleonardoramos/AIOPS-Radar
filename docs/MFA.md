@@ -35,7 +35,7 @@ Condicional sale `disabled` y no cuenta.
 con rol, así que hoy la lista está completa (`CLAUDE.md` §10 P2-17). Administrador sin MFA se muestra siempre en rojo.
 
 **Clases de cuenta:** se marcan a mano con "Clasificar / excluir" (solo Admin). Un administrador marcado sale del porcentaje, pero
-sigue en "administradores sin MFA" mientras no tenga MFA. Para las cuatro primeras clases el formulario propone caducidad permanente.
+sigue en "administradores sin MFA" mientras no tenga MFA. Esa alerta también incluye a los administradores solo en la nube sin MFA. Para las cuatro primeras clases el formulario propone caducidad permanente.
 Al actualizar: ejecutar `10`, `08` y `07` en SQL Server antes del dashboard.
 
 ## Cruce con Active Directory

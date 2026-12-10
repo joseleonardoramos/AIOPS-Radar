@@ -137,7 +137,8 @@ def usuarios(request: Request, tenant: str = Query(..., max_length=40), filtro: 
         for k in BOOL_K:
             r[k] = bool(r[k])
     def nube(r):                       # persona activa solo en la nube; mismo criterio que vw_mfa_detalle.solo_nube_revisar
-        return r["habilitado"] and r["tipo_usuario"] != "Guest" and r["alcance_ad"] == "solo_nube" and not r["buzon_no_personal"]
+        return r["habilitado"] and r["tipo_usuario"] != "Guest" and r["alcance_ad"] == "solo_nube" and not r["buzon_no_personal"] \
+            and r["excepcion_clasificacion"] is None
 
     def de_clase(r):                   # cuenta no personal; mismo criterio que las columnas cta_* de vw_mfa_kpi
         return r["habilitado"] and r["tipo_usuario"] != "Guest" and r["excepcion_clasificacion"] in CLASES
@@ -151,7 +152,8 @@ def usuarios(request: Request, tenant: str = Query(..., max_length=40), filtro: 
         "sin_mfa": lambda r: r["en_alcance"] and not r["cumple"],
         "cumplen": lambda r: r["cumple"],
         "alcance": lambda r: r["en_alcance"],
-        "admins_sin_mfa": lambda r: (r["en_alcance"] and r["es_admin"] and not r["cumple"]) or admin_de_clase_sin_mfa(r),
+        "admins_sin_mfa": lambda r: (r["en_alcance"] and r["es_admin"] and not r["cumple"]) or admin_de_clase_sin_mfa(r)
+        or (nube(r) and r["es_admin"] and not r["mfa_ok"]),
         "registrado_sin_fuerte": lambda r: r["en_alcance"] and r["mfa_registrado"] and not r["mfa_capaz"],
         "sin_datos": lambda r: r["en_alcance"] and r["sin_datos_registro"],
         "invitados": lambda r: r["tipo_usuario"] == "Guest",

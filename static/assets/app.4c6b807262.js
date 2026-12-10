@@ -871,7 +871,8 @@
       Modal.open({
         title: `${TITULOS[filtro] || filtro}${filtro === 'metodo' ? ': ' + nombreMetodo(valor) : filtro.endsWith('_causa') ? ': ' + CAUSAS[valor] : filtro === 'clase' ? ': ' + A.CLASIF[valor] : ''}`,
         subtitle: `${t ? t.tenant_nombre : tenant} · snapshot del ${fmtFecha(this.datos.fecha, 'media')}`,
-        columns: filtro.startsWith('solo_nube') ? COLS_NUBE : filtro === 'buzones_no_personales' ? COLS_BUZON
+        columns: filtro.startsWith('solo_nube') ? COLS_NUBE.concat(A.Gestion.columna({ tipo: 'USUARIO', afecta: 'mfa', clave: r => r.upn, tenant: () => tenant }) || [])
+          : filtro === 'buzones_no_personales' ? COLS_BUZON
           : filtro === 'deshabilitados_con_licencia' ? COLS_LICENCIA
           : COLS.concat(A.Gestion.columna({ tipo: 'USUARIO', afecta: 'mfa', clave: r => r.upn, tenant: () => tenant }) || []), filename: `mfa_${tenant}_${filtro}`, noun: 'usuarios', empty: 'Sin usuarios',
         load: () => Api.get('/api/mfa/usuarios', { tenant, filtro, valor: valor || null, fecha: this.fecha }, { channel: 'mfa-u' }),
@@ -1356,7 +1357,8 @@
         form.querySelector('[data-solo-usuario]').hidden = tipo !== 'USUARIO';
       }
       /* una cuenta no personal no deja de serlo a los 30 dias: se propone Permanente (solo en el alta) */
-      if ((campo === 'clasificacion' || campo === 'tipo_objeto') && form.clasificacion) {
+      if (campo === 'caducidad') form.dataset.caducidadElegida = '1';                   /* lo elegido a mano no se pisa */
+      if ((campo === 'clasificacion' || campo === 'tipo_objeto') && form.clasificacion && !form.dataset.caducidadElegida) {
         form.caducidad.value = SOLO_USUARIO.includes(form.clasificacion.value) ? 'permanente' : '30';
       }
       if (form.caducidad) form.querySelector('[data-solo-fecha]').hidden = form.caducidad.value !== 'fecha';

@@ -175,7 +175,8 @@
       Modal.open({
         title: `${TITULOS[filtro] || filtro}${filtro === 'metodo' ? ': ' + nombreMetodo(valor) : filtro.endsWith('_causa') ? ': ' + CAUSAS[valor] : filtro === 'clase' ? ': ' + A.CLASIF[valor] : ''}`,
         subtitle: `${t ? t.tenant_nombre : tenant} · snapshot del ${fmtFecha(this.datos.fecha, 'media')}`,
-        columns: filtro.startsWith('solo_nube') ? COLS_NUBE : filtro === 'buzones_no_personales' ? COLS_BUZON
+        columns: filtro.startsWith('solo_nube') ? COLS_NUBE.concat(A.Gestion.columna({ tipo: 'USUARIO', afecta: 'mfa', clave: r => r.upn, tenant: () => tenant }) || [])
+          : filtro === 'buzones_no_personales' ? COLS_BUZON
           : filtro === 'deshabilitados_con_licencia' ? COLS_LICENCIA
           : COLS.concat(A.Gestion.columna({ tipo: 'USUARIO', afecta: 'mfa', clave: r => r.upn, tenant: () => tenant }) || []), filename: `mfa_${tenant}_${filtro}`, noun: 'usuarios', empty: 'Sin usuarios',
         load: () => Api.get('/api/mfa/usuarios', { tenant, filtro, valor: valor || null, fecha: this.fecha }, { channel: 'mfa-u' }),

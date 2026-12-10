@@ -111,8 +111,8 @@ SELECT  snapshot_date, tenant, MAX(tenant_nombre) AS tenant_nombre,
         SUM(CASE WHEN en_alcance = 1 AND cumple = 0 THEN 1 ELSE 0 END)                   AS sin_mfa,
         SUM(CASE WHEN en_alcance = 1 AND mfa_registrado = 1 THEN 1 ELSE 0 END)           AS registrados,
         SUM(CASE WHEN en_alcance = 1 AND es_admin = 1 THEN 1 ELSE 0 END)                 AS admins,
-        /* un administrador marcado como cuenta no personal sale del % pero sigue visible si no tiene MFA */
-        SUM(CASE WHEN es_admin = 1 AND ((en_alcance = 1 AND cumple = 0) OR (mfa_ok = 0 AND habilitado = 1 AND tipo_usuario <> 'Guest'
+        /* un administrador fuera del % (solo en la nube o cuenta no personal) sigue visible si no tiene MFA */
+        SUM(CASE WHEN es_admin = 1 AND ((en_alcance = 1 AND cumple = 0) OR (solo_nube_revisar = 1 AND mfa_ok = 0) OR (mfa_ok = 0 AND habilitado = 1 AND tipo_usuario <> 'Guest'
                  AND excepcion_clasificacion IN ('cuenta_servicio', 'cuenta_tecnica', 'cuenta_compartida', 'break_glass', 'otro'))) THEN 1 ELSE 0 END) AS admins_sin_mfa,
         /* cuentas no personales por clase (excepcion USUARIO/mfa), fuera del indicador */
         SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND excepcion_clasificacion = 'cuenta_servicio'   THEN 1 ELSE 0 END) AS cta_servicio,

@@ -74,7 +74,8 @@
         form.querySelector('[data-solo-usuario]').hidden = tipo !== 'USUARIO';
       }
       /* una cuenta no personal no deja de serlo a los 30 dias: se propone Permanente (solo en el alta) */
-      if ((campo === 'clasificacion' || campo === 'tipo_objeto') && form.clasificacion) {
+      if (campo === 'caducidad') form.dataset.caducidadElegida = '1';                   /* lo elegido a mano no se pisa */
+      if ((campo === 'clasificacion' || campo === 'tipo_objeto') && form.clasificacion && !form.dataset.caducidadElegida) {
         form.caducidad.value = SOLO_USUARIO.includes(form.clasificacion.value) ? 'permanente' : '30';
       }
       if (form.caducidad) form.querySelector('[data-solo-fecha]').hidden = form.caducidad.value !== 'fecha';

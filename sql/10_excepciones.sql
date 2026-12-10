@@ -37,6 +37,7 @@
    Para renovar: revocar y crear otra.
    ===================================================================== */
 SET NOCOUNT ON;
+SET QUOTED_IDENTIFIER ON;   /* la tabla tiene un indice filtrado y sqlcmd lo trae apagado */
 GO
 USE AIOPS;
 GO

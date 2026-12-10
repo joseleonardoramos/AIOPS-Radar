@@ -147,3 +147,28 @@ def test_la_pantalla_compilada_trae_la_seccion_y_las_clases_nuevas():
     from app.gestion import SOLO_USUARIO
     lista = js.split("SOLO_USUARIO = [", 1)[1].split("]", 1)[0]
     assert {c.strip().strip("'") for c in lista.split(",")} == SOLO_USUARIO
+
+
+def test_una_cuenta_solo_nube_clasificada_sale_de_las_listas_de_solo_nube():
+    c, factory, svc = _stack()
+    tenant, upn = next((t, u["upn"]) for t in ("bona", "catador") for u in _usuarios(c, "solo_nube_sin_mfa", t))
+    _alta(factory, tenant, upn, factory.hoy.isoformat(), "break_glass")
+    svc.version(force=True)
+    k = _kpi(c, tenant)
+    assert (len(_usuarios(c, "solo_nube", tenant)), len(_usuarios(c, "solo_nube_sin_mfa", tenant))) \
+        == (k["solo_nube"], k["solo_nube_sin_mfa"])
+    assert upn not in [u["upn"] for u in _usuarios(c, "solo_nube", tenant)]
+    assert upn in [u["upn"] for u in _usuarios(c, "clase", tenant, valor="break_glass")]
+
+
+def test_un_administrador_solo_en_la_nube_sin_mfa_sale_en_la_alerta():
+    c, factory, svc = _stack()
+    tenant, upn = next((t, u["upn"]) for t in ("bona", "catador") for u in _usuarios(c, "solo_nube_sin_mfa", t) if not u["es_admin"])
+    antes = _kpi(c, tenant)
+    factory.master.execute("UPDATE mfa_usuarios SET es_admin = 1 WHERE tenant = ? AND upn = ?", (tenant, upn))
+    factory.master.commit()
+    svc.version(force=True)
+    k = _kpi(c, tenant)
+    assert (k["admins_sin_mfa"], k["en_alcance"]) == (antes["admins_sin_mfa"] + 1, antes["en_alcance"])
+    lista = _usuarios(c, "admins_sin_mfa", tenant)
+    assert upn in [u["upn"] for u in lista] and len(lista) == k["admins_sin_mfa"]
