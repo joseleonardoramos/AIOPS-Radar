@@ -135,3 +135,15 @@ def test_el_drill_de_clase_exige_una_clase_valida():
     for valor in ({}, {"valor": "falso_positivo"}):
         r = c.get("/api/mfa/usuarios", params={"tenant": "bona", "filtro": "clase", **valor})
         assert r.status_code == 422, r.json()
+
+
+def test_la_pantalla_compilada_trae_la_seccion_y_las_clases_nuevas():
+    from pathlib import Path
+    js = "".join(p.read_text(encoding="utf-8") for p in (Path(__file__).parents[1] / "static" / "assets").glob("*.js"))
+    for texto in ("cuenta_tecnica", "cuenta_compartida", "Cuentas no personales", "clase_admins_sin_mfa"):
+        assert texto in js, texto
+
+    # el formulario solo ofrece las clases a usuarios (y les propone Permanente): misma lista que el servidor
+    from app.gestion import SOLO_USUARIO
+    lista = js.split("SOLO_USUARIO = [", 1)[1].split("]", 1)[0]
+    assert {c.strip().strip("'") for c in lista.split(",")} == SOLO_USUARIO

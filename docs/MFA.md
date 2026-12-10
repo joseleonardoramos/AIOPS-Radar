@@ -20,6 +20,7 @@ cumple      = método fuerte registrado (MFA_METODOS_VALIDOS) Y MFA por usuario 
 | En AD fuera de la OU, o deshabilitados en AD | fuera del indicador |
 | Buzón compartido, sala, equipo o reservas (`userPurpose`) | sección "Buzones no personales": la acción es bloquear su inicio de sesión |
 | Excepción vigente `afecta = mfa` (§9.2) | fuera; pestaña Excepciones |
+| Excepción con clase `cuenta_servicio`, `cuenta_tecnica`, `cuenta_compartida`, `break_glass` u `otro` | además, sección "Cuentas no personales", por clase |
 | Deshabilitados en Entra **con licencia asignada** | sección "Licencias sin uso": alerta de costo, la acción es quitar la licencia |
 
 **Métodos:** con `MFA_FUENTE=metodos` (predeterminado) cuentan los de `MFA_METODOS_VALIDOS`, cuyo valor por defecto es
@@ -32,6 +33,10 @@ Condicional sale `disabled` y no cuenta.
 
 **Administradores:** usuarios con un rol de directorio **activo** (`directoryRoles/{id}/members`). Sin P1/P2 no hay PIM ni grupos
 con rol, así que hoy la lista está completa (`CLAUDE.md` §10 P2-17). Administrador sin MFA se muestra siempre en rojo.
+
+**Clases de cuenta:** se marcan a mano con "Clasificar / excluir" (solo Admin). Un administrador marcado sale del porcentaje, pero
+sigue en "administradores sin MFA" mientras no tenga MFA. Para las cuatro primeras clases el formulario propone caducidad permanente.
+Al actualizar: ejecutar `10`, `08` y `07` en SQL Server antes del dashboard.
 
 ## Cruce con Active Directory
 

@@ -760,7 +760,11 @@
     sin_mfa_causa: 'Sin MFA', solo_nube_causa: 'Solo en la nube sin MFA',
     buzones_no_personales: 'Buzones no personales con inicio de sesión habilitado',
     deshabilitados_con_licencia: 'Cuentas deshabilitadas con licencia asignada',
+    clase: 'Cuentas no personales', clase_admins_sin_mfa: 'Administradores no personales sin MFA',
   };
+  /* [clasificacion de la excepcion, columna de vw_mfa_kpi, texto] */
+  const CLASES = [['cuenta_servicio', 'cta_servicio', 'Servicio'], ['cuenta_tecnica', 'cta_tecnica', 'Técnicas'],
+    ['cuenta_compartida', 'cta_compartida', 'Compartidas'], ['break_glass', 'cta_break_glass', 'Break-glass'], ['otro', 'cta_otra', 'Otras']];
 
   const Mfa = {
     id: 'mfa', token: 0, fecha: null, datos: null, key: null,
@@ -836,6 +840,10 @@
         ${t.buzones_no_personales == null ? '' : html`<div class="seccion"><h3>Buzones no personales · fuera del indicador</h3>
           <div class="kpi-detalle" style="margin:0">${link(t.buzones_no_personales, 'buzones_no_personales')} compartidos, salas o reservas con inicio de sesión habilitado.
           ${t.buzones_no_personales ? 'No son personas: bloquea su inicio de sesión en Entra.' : ''}</div></div>`}
+        <div class="seccion"><h3>Cuentas no personales · fuera del indicador</h3>
+          <div class="kpi-detalle" style="margin:0">${CLASES.map(([valor, col, texto], i) => html`${i ? ' · ' : ''}${texto}
+            <button type="button" class="num-btn" data-action="mfa-drill" data-tenant="${t.tenant}" data-filtro="clase" data-valor="${valor}" ${t[col] ? '' : 'disabled'}>${fmtN(t[col])}</button>`)}</div>
+          ${t.cta_admins_sin_mfa ? html`<div class="kpi-detalle" style="margin:8px 0 0">⚠ ${link(t.cta_admins_sin_mfa, 'clase_admins_sin_mfa')} ${t.cta_admins_sin_mfa === 1 ? 'es administrador sin MFA' : 'son administradores sin MFA'}</div>` : ''}</div>
         ${t.deshabilitados_con_licencia == null ? '' : html`<div class="seccion"><h3>Licencias sin uso · fuera del indicador</h3>
           <div class="kpi-detalle" style="margin:0">${link(t.deshabilitados_con_licencia, 'deshabilitados_con_licencia')} ${t.deshabilitados_con_licencia === 1 ? 'cuenta deshabilitada' : 'cuentas deshabilitadas'} con licencia asignada.
           ${t.deshabilitados_con_licencia ? 'Es una licencia pagada sin uso: quítala en el centro de administración de Microsoft 365.' : ''}</div></div>`}
@@ -861,7 +869,7 @@
     drill(tenant, filtro, valor) {
       const t = (this.datos?.tenants || []).find(x => x.tenant === tenant);
       Modal.open({
-        title: `${TITULOS[filtro] || filtro}${filtro === 'metodo' ? ': ' + nombreMetodo(valor) : filtro.endsWith('_causa') ? ': ' + CAUSAS[valor] : ''}`,
+        title: `${TITULOS[filtro] || filtro}${filtro === 'metodo' ? ': ' + nombreMetodo(valor) : filtro.endsWith('_causa') ? ': ' + CAUSAS[valor] : filtro === 'clase' ? ': ' + A.CLASIF[valor] : ''}`,
         subtitle: `${t ? t.tenant_nombre : tenant} · snapshot del ${fmtFecha(this.datos.fecha, 'media')}`,
         columns: filtro.startsWith('solo_nube') ? COLS_NUBE : filtro === 'buzones_no_personales' ? COLS_BUZON
           : filtro === 'deshabilitados_con_licencia' ? COLS_LICENCIA
@@ -1169,6 +1177,7 @@
   const CLASIF = {
     nombre_virtual_cluster: 'Nombre virtual de clúster', infraestructura: 'Infraestructura', sistema_legacy: 'Sistema legacy',
     fuera_de_alcance_aprobado: 'Fuera de alcance aprobado', falso_positivo: 'Falso positivo', cuenta_servicio: 'Cuenta de servicio',
+    cuenta_tecnica: 'Cuenta técnica', cuenta_compartida: 'Cuenta compartida',
     break_glass: 'Break-glass', otro: 'Otro',
   };
   const ESTADOS = { VIGENTE: 'Vigente', POR_VENCER: 'Por vencer', VENCIDA: 'Vencida', REVOCADA: 'Revocada' };
@@ -1281,7 +1290,7 @@
   'use strict';
   const { Api, html, $, Modal, store, isoLocal } = A;
 
-  const SOLO_USUARIO = ['cuenta_servicio', 'break_glass'], SOLO_EQUIPO = ['nombre_virtual_cluster'];
+  const SOLO_USUARIO = ['cuenta_servicio', 'cuenta_tecnica', 'cuenta_compartida', 'break_glass'], SOLO_EQUIPO = ['nombre_virtual_cluster'];
   const INDICADORES = { EQUIPO: { compliance: 'Compliance de equipos', parches: 'Parches' }, USUARIO: { mfa: 'MFA' } };
   const CADUCIDAD = { 30: '30 días', 90: '90 días', fecha: 'Hasta una fecha', permanente: 'Permanente' };
   const MIN_MOTIVO = 15;
@@ -1346,7 +1355,11 @@
         form.querySelector('[data-etiqueta-clave]').textContent = tipo === 'EQUIPO' ? 'Equipo' : 'Usuario (UPN)';
         form.querySelector('[data-solo-usuario]').hidden = tipo !== 'USUARIO';
       }
-      if (campo === 'caducidad') form.querySelector('[data-solo-fecha]').hidden = form.caducidad.value !== 'fecha';
+      /* una cuenta no personal no deja de serlo a los 30 dias: se propone Permanente (solo en el alta) */
+      if ((campo === 'clasificacion' || campo === 'tipo_objeto') && form.clasificacion) {
+        form.caducidad.value = SOLO_USUARIO.includes(form.clasificacion.value) ? 'permanente' : '30';
+      }
+      if (form.caducidad) form.querySelector('[data-solo-fecha]').hidden = form.caducidad.value !== 'fecha';
       this.validar(form);
     },
     validar(form) {

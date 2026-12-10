@@ -296,6 +296,11 @@ salvo que el código las contradiga.
 Clases: humano, administrador, servicio, técnica, compartida, break-glass, otra. Se gestionan con §9.2.
 El indicador MFA mide solo humanos y administradores; las demás clases tienen sección propia.
 Administrador sin MFA = riesgo crítico siempre visible.
+**Hecho en código (rama `fase-mfa-clases`, 2026-12-10; falta validarlo en SQL Server):** las clases se marcan **a mano, una por una**,
+como excepción `USUARIO`/`mfa` (`cuenta_servicio`, `cuenta_tecnica`, `cuenta_compartida`, `break_glass`, `otro`); `vw_mfa_kpi.cta_*`
+las cuenta y `admins_sin_mfa` incluye a los administradores de clase sin MFA. Diseño en
+`docs/superpowers/specs/2026-12-10-clases-mfa-design.md`. Desplegar 10, 08 y 07 antes del dashboard.
+Login y excepciones funcionan en el servidor desde el 2026-12-10 (lo dicho antes sobre "falta probar" o "apagada" en §9.1 y §10 quedó atrás).
 
 ### 9.3.1 Regla de cálculo MFA (aprobada 2026-12-04)
 1. Solo cuentan usuarios **activos en Active Directory**, es decir, habilitados. Los deshabilitados no aparecen en el indicador ni en los listados MFA. La exclusión de invitados de §3.2 sigue vigente.

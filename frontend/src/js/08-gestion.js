@@ -8,7 +8,7 @@
   'use strict';
   const { Api, html, $, Modal, store, isoLocal } = A;
 
-  const SOLO_USUARIO = ['cuenta_servicio', 'break_glass'], SOLO_EQUIPO = ['nombre_virtual_cluster'];
+  const SOLO_USUARIO = ['cuenta_servicio', 'cuenta_tecnica', 'cuenta_compartida', 'break_glass'], SOLO_EQUIPO = ['nombre_virtual_cluster'];
   const INDICADORES = { EQUIPO: { compliance: 'Compliance de equipos', parches: 'Parches' }, USUARIO: { mfa: 'MFA' } };
   const CADUCIDAD = { 30: '30 días', 90: '90 días', fecha: 'Hasta una fecha', permanente: 'Permanente' };
   const MIN_MOTIVO = 15;
@@ -73,7 +73,11 @@
         form.querySelector('[data-etiqueta-clave]').textContent = tipo === 'EQUIPO' ? 'Equipo' : 'Usuario (UPN)';
         form.querySelector('[data-solo-usuario]').hidden = tipo !== 'USUARIO';
       }
-      if (campo === 'caducidad') form.querySelector('[data-solo-fecha]').hidden = form.caducidad.value !== 'fecha';
+      /* una cuenta no personal no deja de serlo a los 30 dias: se propone Permanente (solo en el alta) */
+      if ((campo === 'clasificacion' || campo === 'tipo_objeto') && form.clasificacion) {
+        form.caducidad.value = SOLO_USUARIO.includes(form.clasificacion.value) ? 'permanente' : '30';
+      }
+      if (form.caducidad) form.querySelector('[data-solo-fecha]').hidden = form.caducidad.value !== 'fecha';
       this.validar(form);
     },
     validar(form) {

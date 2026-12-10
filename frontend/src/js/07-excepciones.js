@@ -11,6 +11,7 @@
   const CLASIF = {
     nombre_virtual_cluster: 'Nombre virtual de clúster', infraestructura: 'Infraestructura', sistema_legacy: 'Sistema legacy',
     fuera_de_alcance_aprobado: 'Fuera de alcance aprobado', falso_positivo: 'Falso positivo', cuenta_servicio: 'Cuenta de servicio',
+    cuenta_tecnica: 'Cuenta técnica', cuenta_compartida: 'Cuenta compartida',
     break_glass: 'Break-glass', otro: 'Otro',
   };
   const ESTADOS = { VIGENTE: 'Vigente', POR_VENCER: 'Por vencer', VENCIDA: 'Vencida', REVOCADA: 'Revocada' };
