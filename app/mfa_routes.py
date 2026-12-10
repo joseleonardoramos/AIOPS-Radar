@@ -21,15 +21,20 @@ KPI_COLS = ("snapshot_date, tenant, tenant_nombre, total_usuarios, invitados, de
             "solo_nube_con_mfa, solo_nube_sin_mfa, solo_nube_mfa_pct, sin_mfa_sin_metodo, sin_mfa_sin_registrar, "
             "sin_mfa_estado_off, solo_nube_sin_metodo, solo_nube_sin_registrar, solo_nube_estado_off, buzones_no_personales, "
             "deshabilitados_con_licencia, "
+            "cta_servicio, cta_tecnica, cta_compartida, cta_break_glass, cta_otra, cta_admins_sin_mfa, "
             "compliance_pct")
 DET_COLS = ("tenant, tenant_nombre, upn, nombre, tipo_usuario, habilitado, sincronizado_ad, es_admin, mfa_registrado, "
             "mfa_capaz, sin_contrasena, metodo_predeterminado, metodos, sin_datos_registro, en_alcance, cumple, motivo, "
-            "alcance_ad, con_licencia, creado_en, mfa_ok, cargo, departamento, causa_sin_mfa, tipo_buzon, buzon_no_personal")
+            "alcance_ad, con_licencia, creado_en, mfa_ok, cargo, departamento, causa_sin_mfa, tipo_buzon, buzon_no_personal, "
+            "excepcion_clasificacion")
+#: clasificaciones de excepcion que son clase de identidad (las demas solo excluyen)
+CLASES = ("cuenta_servicio", "cuenta_tecnica", "cuenta_compartida", "break_glass", "otro")
 INT_K = ("total_usuarios", "invitados", "deshabilitados", "en_alcance", "cumplen", "sin_mfa", "registrados", "admins",
          "admins_sin_mfa", "sin_contrasena", "solo_nube", "solo_nube_con_licencia", "solo_nube_con_mfa", "solo_nube_sin_mfa",
          "sin_mfa_sin_metodo", "sin_mfa_sin_registrar", "sin_mfa_estado_off",
          "solo_nube_sin_metodo", "solo_nube_sin_registrar", "solo_nube_estado_off", "buzones_no_personales",
-         "deshabilitados_con_licencia")
+         "deshabilitados_con_licencia",
+         "cta_servicio", "cta_tecnica", "cta_compartida", "cta_break_glass", "cta_otra", "cta_admins_sin_mfa")
 #: vistas MFA -> columnas que usa la pestana (lo verifican /api/diagnostico, tools/verificar_bd.py y sql/07_verificar_contrato.sql)
 CONTRATO_MFA = {"vw_mfa_kpi": tuple(c.strip() for c in KPI_COLS.split(",")),
                 "vw_mfa_detalle": ("snapshot_date", "cargado_en") + tuple(c.strip() for c in DET_COLS.split(","))}
@@ -117,7 +122,7 @@ def resumen(request: Request, fecha: Optional[dt.date] = None):
 
 FILTROS = Literal["sin_mfa", "cumplen", "alcance", "admins_sin_mfa", "registrado_sin_fuerte", "sin_datos",
                   "invitados", "deshabilitados", "solo_nube", "solo_nube_sin_mfa", "metodo", "sin_mfa_causa", "solo_nube_causa",
-                  "buzones_no_personales", "deshabilitados_con_licencia"]
+                  "buzones_no_personales", "deshabilitados_con_licencia", "clase", "clase_admins_sin_mfa"]
 
 
 @router.get("/usuarios", summary="Usuarios detras de cada numero (drill-down)")
@@ -134,11 +139,19 @@ def usuarios(request: Request, tenant: str = Query(..., max_length=40), filtro: 
     def nube(r):                       # persona activa solo en la nube; mismo criterio que vw_mfa_detalle.solo_nube_revisar
         return r["habilitado"] and r["tipo_usuario"] != "Guest" and r["alcance_ad"] == "solo_nube" and not r["buzon_no_personal"]
 
+    def de_clase(r):                   # cuenta no personal; mismo criterio que las columnas cta_* de vw_mfa_kpi
+        return r["habilitado"] and r["tipo_usuario"] != "Guest" and r["excepcion_clasificacion"] in CLASES
+
+    def admin_de_clase_sin_mfa(r):
+        return de_clase(r) and r["es_admin"] and not r["mfa_ok"]
+
     pred = {
+        "clase": lambda r: de_clase(r) and r["excepcion_clasificacion"] == valor,
+        "clase_admins_sin_mfa": admin_de_clase_sin_mfa,
         "sin_mfa": lambda r: r["en_alcance"] and not r["cumple"],
         "cumplen": lambda r: r["cumple"],
         "alcance": lambda r: r["en_alcance"],
-        "admins_sin_mfa": lambda r: r["en_alcance"] and r["es_admin"] and not r["cumple"],
+        "admins_sin_mfa": lambda r: (r["en_alcance"] and r["es_admin"] and not r["cumple"]) or admin_de_clase_sin_mfa(r),
         "registrado_sin_fuerte": lambda r: r["en_alcance"] and r["mfa_registrado"] and not r["mfa_capaz"],
         "sin_datos": lambda r: r["en_alcance"] and r["sin_datos_registro"],
         "invitados": lambda r: r["tipo_usuario"] == "Guest",
@@ -153,6 +166,8 @@ def usuarios(request: Request, tenant: str = Query(..., max_length=40), filtro: 
     }[filtro]
     if filtro == "metodo" and not valor:
         raise HTTPException(422, "El filtro 'metodo' requiere 'valor'")
+    if filtro == "clase" and valor not in CLASES:
+        raise HTTPException(422, f"El filtro 'clase' requiere 'valor' en {', '.join(CLASES)}")
     if filtro.endswith("_causa") and valor not in CAUSAS:
         raise HTTPException(422, f"El filtro '{filtro}' requiere 'valor' en {', '.join(CAUSAS)}")
     out = [r for r in rows if pred(r)]

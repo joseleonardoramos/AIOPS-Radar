@@ -7,11 +7,11 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 
 
-def _alta(factory, tenant: str, upn: str, desde: str) -> None:
+def _alta(factory, tenant: str, upn: str, desde: str, clase: str = "cuenta_servicio") -> None:
     factory.master.execute(
         "INSERT INTO excepcion (tipo_objeto, clave, tenant, afecta, clasificacion, motivo, vigente_desde, permanente, creado_por) "
-        "VALUES ('USUARIO', ?, ?, 'mfa', 'cuenta_servicio', 'Cuenta de servicio del ERP, sin inicio interactivo', ?, 1, 'a@b.c')",
-        (upn, tenant, desde))
+        "VALUES ('USUARIO', ?, ?, 'mfa', ?, 'Cuenta de servicio del ERP, sin inicio interactivo', ?, 1, 'a@b.c')",
+        (upn, tenant, clase, desde))
     factory.master.commit()
 
 
@@ -48,3 +48,90 @@ def test_excepcion_mfa_de_otro_tenant_no_cruza():
     _alta(factory, "catador", upn, factory.hoy.isoformat())                  # mismo UPN, tenant equivocado
     svc.version(force=True)
     assert c.get("/api/mfa/resumen").json()["tenants"] == antes
+
+
+# ------------------------------------------------------------------ clases de identidad (CLAUDE 9.3)
+CLASES_CTA = ("cta_servicio", "cta_tecnica", "cta_compartida", "cta_break_glass", "cta_otra", "cta_admins_sin_mfa")
+
+
+def _stack():
+    from conftest import make_stack
+    cfg, factory, _, svc = make_stack()
+    return TestClient(create_app(cfg, svc)), factory, svc
+
+
+def _kpi(c, tenant="bona", fecha=None):
+    r = c.get("/api/mfa/resumen", params={"fecha": fecha} if fecha else {}).json()
+    return next(t for t in r["tenants"] if t["tenant"] == tenant)
+
+
+def _usuarios(c, filtro, tenant="bona", **kw):
+    return c.get("/api/mfa/usuarios", params={"tenant": tenant, "filtro": filtro, **kw}).json()
+
+
+def _un_admin(c, filtro):
+    """(tenant, upn) del primer administrador que aparezca en ese filtro del demo."""
+    return next((t, u["upn"]) for t in ("bona", "catador") for u in _usuarios(c, filtro, t) if u["es_admin"])
+
+
+def test_la_clase_se_cuenta_se_lista_y_revocar_la_devuelve():
+    c, factory, svc = _stack()
+    antes = _kpi(c)
+    assert all(antes[k] == 0 for k in CLASES_CTA)
+    upn = _usuarios(c, "sin_mfa")[0]["upn"]
+    ayer = (factory.hoy - dt.timedelta(days=1)).isoformat()
+
+    _alta(factory, "bona", upn, factory.hoy.isoformat())
+    svc.version(force=True)
+    k = _kpi(c)
+    assert [k[x] for x in CLASES_CTA[:5]] == [1, 0, 0, 0, 0]
+    lista = _usuarios(c, "clase", valor="cuenta_servicio")
+    assert [(u["upn"], u["excepcion_clasificacion"]) for u in lista] == [(upn, "cuenta_servicio")]
+    assert _kpi(c, fecha=ayer)["cta_servicio"] == 0
+
+    factory.master.execute("UPDATE excepcion SET revocado_por = 'x', revocado_en = ?",
+                           (f"{factory.hoy.isoformat()} 12:00:00",))
+    factory.master.commit()
+    svc.version(force=True)
+    k = _kpi(c)
+    assert (k["cta_servicio"], k["en_alcance"]) == (0, antes["en_alcance"])
+
+
+def test_una_exclusion_que_no_es_clase_no_sale_en_la_seccion():
+    c, factory, svc = _stack()
+    antes = _kpi(c)
+    _alta(factory, "bona", _usuarios(c, "sin_mfa")[0]["upn"], factory.hoy.isoformat(), "falso_positivo")
+    svc.version(force=True)
+    k = _kpi(c)
+    assert k["en_alcance"] == antes["en_alcance"] - 1
+    assert all(k[x] == 0 for x in CLASES_CTA)
+
+
+def test_admin_de_clase_sin_mfa_sigue_visible():
+    c, factory, svc = _stack()
+    tenant, upn = _un_admin(c, "admins_sin_mfa")
+    antes = _kpi(c, tenant)
+    _alta(factory, tenant, upn, factory.hoy.isoformat(), "break_glass")
+    svc.version(force=True)
+    k = _kpi(c, tenant)
+    assert k["en_alcance"] == antes["en_alcance"] - 1
+    assert (k["admins_sin_mfa"], k["cta_admins_sin_mfa"]) == (antes["admins_sin_mfa"], 1)
+    assert upn in [u["upn"] for u in _usuarios(c, "admins_sin_mfa", tenant)]
+    assert [u["upn"] for u in _usuarios(c, "clase_admins_sin_mfa", tenant)] == [upn]
+
+
+def test_admin_de_clase_con_mfa_no_suma():
+    c, factory, svc = _stack()
+    tenant, upn = _un_admin(c, "cumplen")
+    antes = _kpi(c, tenant)
+    _alta(factory, tenant, upn, factory.hoy.isoformat(), "cuenta_tecnica")
+    svc.version(force=True)
+    k = _kpi(c, tenant)
+    assert (k["admins_sin_mfa"], k["cta_admins_sin_mfa"], k["cta_tecnica"]) == (antes["admins_sin_mfa"], 0, 1)
+
+
+def test_el_drill_de_clase_exige_una_clase_valida():
+    c, _, _ = _stack()
+    for valor in ({}, {"valor": "falso_positivo"}):
+        r = c.get("/api/mfa/usuarios", params={"tenant": "bona", "filtro": "clase", **valor})
+        assert r.status_code == 422, r.json()
