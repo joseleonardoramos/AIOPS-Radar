@@ -130,7 +130,9 @@ def test_10_es_idempotente_y_crea_tabla_eventos_y_vista():
 def test_10_impone_las_reglas_en_la_base():
     for regla in ("tipo_objeto IN ('EQUIPO', 'USUARIO')", "afecta IN ('compliance', 'parches', 'mfa')",
                   "LEN(motivo) >= 15", "vigente_hasta IS NULL OR vigente_hasta >= vigente_desde",
-                  "'nombre_virtual_cluster'", "'break_glass'", "'cuenta_servicio'"):
+                  "'nombre_virtual_cluster'", "'break_glass'", "'cuenta_servicio'", "'cuenta_tecnica'", "'cuenta_compartida'",
+                  # la tabla ya existe en produccion: sin rehacer las reglas, las clases nuevas no entrarian
+                  "DROP CONSTRAINT CK_excepcion_clasif", "DROP CONSTRAINT CK_excepcion_matriz"):
         assert regla in SQL10, regla
 
 

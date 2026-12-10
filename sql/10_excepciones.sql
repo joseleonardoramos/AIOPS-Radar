@@ -59,7 +59,8 @@ CREATE TABLE dbo.excepcion (
     CONSTRAINT CK_excepcion_tipo     CHECK (tipo_objeto IN ('EQUIPO', 'USUARIO')),
     CONSTRAINT CK_excepcion_afecta   CHECK (afecta IN ('compliance', 'parches', 'mfa')),
     CONSTRAINT CK_excepcion_clasif   CHECK (clasificacion IN ('nombre_virtual_cluster', 'infraestructura', 'sistema_legacy',
-                                       'fuera_de_alcance_aprobado', 'falso_positivo', 'cuenta_servicio', 'break_glass', 'otro')),
+                                       'fuera_de_alcance_aprobado', 'falso_positivo', 'cuenta_servicio', 'cuenta_tecnica',
+                                       'cuenta_compartida', 'break_glass', 'otro')),
     CONSTRAINT CK_excepcion_motivo   CHECK (LEN(motivo) >= 15),
     CONSTRAINT CK_excepcion_fechas   CHECK (vigente_hasta IS NULL OR vigente_hasta >= vigente_desde),
     CONSTRAINT CK_excepcion_perm     CHECK ((vigente_hasta IS NULL AND permanente = 1) OR (vigente_hasta IS NOT NULL AND permanente = 0)),
@@ -67,10 +68,20 @@ CREATE TABLE dbo.excepcion (
     CONSTRAINT CK_excepcion_objeto   CHECK ((tipo_objeto = 'EQUIPO' AND tenant IS NULL AND afecta IN ('compliance', 'parches'))
                                          OR (tipo_objeto = 'USUARIO' AND tenant IS NOT NULL AND afecta = 'mfa')),
     /* Matriz clasificacion <-> tipo */
-    CONSTRAINT CK_excepcion_matriz   CHECK (NOT (clasificacion IN ('cuenta_servicio', 'break_glass') AND tipo_objeto <> 'USUARIO')
+    CONSTRAINT CK_excepcion_matriz   CHECK (NOT (clasificacion IN ('cuenta_servicio', 'cuenta_tecnica', 'cuenta_compartida', 'break_glass') AND tipo_objeto <> 'USUARIO')
                                          AND NOT (clasificacion = 'nombre_virtual_cluster' AND tipo_objeto <> 'EQUIPO')),
     CONSTRAINT CK_excepcion_revocada CHECK ((revocado_en IS NULL AND revocado_por IS NULL) OR (revocado_en IS NOT NULL AND revocado_por IS NOT NULL))
 );
+GO
+/* Clases de identidad (2026-12-10): la tabla ya existe en produccion, asi que las dos reglas se rehacen */
+IF OBJECT_ID('dbo.CK_excepcion_clasif', 'C') IS NOT NULL ALTER TABLE dbo.excepcion DROP CONSTRAINT CK_excepcion_clasif;
+ALTER TABLE dbo.excepcion ADD CONSTRAINT CK_excepcion_clasif CHECK (clasificacion IN ('nombre_virtual_cluster', 'infraestructura',
+    'sistema_legacy', 'fuera_de_alcance_aprobado', 'falso_positivo', 'cuenta_servicio', 'cuenta_tecnica', 'cuenta_compartida',
+    'break_glass', 'otro'));
+IF OBJECT_ID('dbo.CK_excepcion_matriz', 'C') IS NOT NULL ALTER TABLE dbo.excepcion DROP CONSTRAINT CK_excepcion_matriz;
+ALTER TABLE dbo.excepcion ADD CONSTRAINT CK_excepcion_matriz CHECK (
+    NOT (clasificacion IN ('cuenta_servicio', 'cuenta_tecnica', 'cuenta_compartida', 'break_glass') AND tipo_objeto <> 'USUARIO')
+    AND NOT (clasificacion = 'nombre_virtual_cluster' AND tipo_objeto <> 'EQUIPO'));
 GO
 /* modificado_en (UTC): lo fija cada extension o revocacion; vw_excepcion.ultimo_cambio alimenta la version de datos del dashboard */
 IF COL_LENGTH('dbo.excepcion', 'modificado_en') IS NULL

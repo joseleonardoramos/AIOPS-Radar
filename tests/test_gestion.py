@@ -134,6 +134,15 @@ def test_validar_alta_normaliza_la_clave():
     assert (f["vigente_desde"], f["vigente_hasta"], f["permanente"]) == (HOY, None, 1)
 
 
+@pytest.mark.parametrize("clase", ["cuenta_tecnica", "cuenta_compartida"])
+def test_las_clases_nuevas_son_solo_de_usuarios(clase):
+    u = alta(tipo_objeto="USUARIO", clave="svc@elcatador.com", tenant="CATADOR", afecta="mfa", clasificacion=clase)
+    assert validar_alta(u, HOY)["clasificacion"] == clase
+    with pytest.raises(HTTPException) as e:
+        validar_alta(alta(clasificacion=clase), HOY)
+    assert e.value.status_code == 422
+
+
 @pytest.mark.parametrize("cambio", [{"afecta": "mfa"}, {"tenant": "CATADOR"}, {"clasificacion": "cuenta_servicio"},
                                     {"tipo_objeto": "USUARIO", "afecta": "mfa", "tenant": None, "clasificacion": "otro"},
                                     {"tipo_objeto": "USUARIO", "afecta": "mfa", "tenant": "CATADOR"}])
