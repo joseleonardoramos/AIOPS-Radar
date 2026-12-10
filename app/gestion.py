@@ -48,7 +48,7 @@ def verificar_csrf(request: Request) -> None:
 
 # ------------------------------------------------------------------ reglas (el navegador las repite solo como ayuda)
 Clasificacion = Literal["nombre_virtual_cluster", "infraestructura", "sistema_legacy", "fuera_de_alcance_aprobado",
-                        "falso_positivo", "cuenta_servicio", "break_glass", "otro"]
+                        "falso_positivo", "cuenta_servicio", "cuenta_tecnica", "cuenta_compartida", "break_glass", "otro"]
 Motivo = Annotated[str, StringConstraints(strip_whitespace=True, min_length=15, max_length=500)]
 SOLO_USUARIO, SOLO_EQUIPO = {"cuenta_servicio", "cuenta_tecnica", "cuenta_compartida", "break_glass"}, {"nombre_virtual_cluster"}
 MAX_DIAS = 365
