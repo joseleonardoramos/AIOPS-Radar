@@ -1,6 +1,6 @@
 # Tablero de riesgo · diseño (CLAUDE.md §9.4)
 
-Fecha: 2026-12-14. Estado: **pendiente de aprobación**. Lo marcado *(mi decisión)* no se habló: corrígelo si no vale.
+Fecha: 2026-12-14. Estado: **aprobado el 2026-12-14**. Lo marcado *(mi decisión)* no se habló: corrígelo si no vale.
 
 ## 1. Para qué
 
@@ -87,6 +87,8 @@ Vista dentro de la pestaña, para imprimir o guardar como PDF desde el navegador
 - Si los datos empiezan después del inicio del trimestre, lo dice. MFA y parches son fiables desde el 8 de diciembre de 2026.
 
 ## 7. Cómo se construye
+
+El plan de la entrega 1 cambia un punto: la clasificación va en `app/riesgo.py` sobre las vistas actuales, sin `sql/11_riesgo.sql`. La tabla de seguimiento llega con la entrega 2.
 
 - `sql/11_riesgo.sql`: vista `vw_riesgo_item` (fecha, problema, caso, tenant, de quién) que une las tres vistas de detalle. Va en el contrato, en `07_verificar_contrato.sql`, en los scripts de despliegue y en el demo (SQLite).
 - Tabla `dbo.riesgo_seguimiento` de **solo inserción**: cada cambio es una fila, la vigente es la última por problema, caso y tenant. Sirve de historial sin una tabla aparte.
