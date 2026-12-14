@@ -149,3 +149,9 @@ def test_trimestre_de_un_dia_no_es_comparable(conn):
     d = cliente(conn).get("/api/riesgo/trimestre").json()
     assert d["comparable"] is False and d["resueltos"] == d["nuevos"] == d["salidos"] == []
     assert cliente(conn).get("/api/riesgo/trimestre", params={"t": "2026-T5"}).status_code == 422
+
+
+def test_cada_indicador_dice_desde_cuando_compara(conn):
+    """Parches y MFA empiezan mas tarde que equipos: el periodo general no vale para todos."""
+    ind = {i["nombre"]: i for i in cliente(conn).get("/api/riesgo/trimestre").json()["indicadores"]}
+    assert ind["Equipos (compliance)"]["desde"] < ind["Parches"]["desde"] < ind["Parches"]["hasta"] == HOY.isoformat()

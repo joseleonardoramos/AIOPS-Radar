@@ -1463,7 +1463,7 @@
    ===================================================================== */
 (function (A) {
   'use strict';
-  const { Api, html, setHTML, $, fmtN, fmtFecha, isAbort, Modal, DataGrid } = A;
+  const { Api, html, setHTML, $, fmtN, fmtPct, fmtFecha, isAbort, Modal, DataGrid } = A;
 
   const ORDEN = { 'Crítico': 0, 'Alto': 1, 'Medio': 2 };
   const GRAV = { 'Crítico': ['▲', 'e-critico'], 'Alto': ['△', 'e-alto'], 'Medio': ['•', 'e-medio'] };   /* nunca solo color */
@@ -1471,6 +1471,13 @@
   const fecha = f => f ? fmtFecha(f, 'media') : '—';
   const etiqueta = g => html`<span class="etiqueta ${GRAV[g][1]}">${GRAV[g][0]} ${g}</span>`;
   const abrir = (r, texto) => html`<button type="button" class="boton boton-mini" data-action="riesgo-casos" data-problema="${r.codigo}">${texto}</button>`;
+
+  const nombreTrimestre = t => t ? `${t.slice(-1)}.º trimestre de ${t.slice(0, 4)}` : '';
+  const pct = v => v == null ? '—' : `${fmtPct(v)} %`;
+  const cambio = i => i.inicio == null || i.fin == null ? '—' : `${i.fin >= i.inicio ? '▲ +' : '▼ '}${fmtPct(i.fin - i.inicio)}`;
+  const lineas = (filas, vacio) => filas.length
+    ? html`<ul class="riesgo-lista">${filas.map(f => html`<li><span>${etiqueta(f.gravedad)} ${f.titulo}</span><b>${fmtN(f.casos)}</b></li>`)}</ul>`
+    : html`<p class="nota-vista">${vacio}</p>`;
 
   const COLS = [
     { key: 'gravedad', label: 'Gravedad', width: '110px', val: r => ORDEN[r.gravedad], csv: r => r.gravedad, html: r => etiqueta(r.gravedad) },
@@ -1493,6 +1500,7 @@
         if (t !== this.token) return;
         this.key = k; this.datos = d; this.render(d);
         setHTML($('#riesgo-error'), '');
+        await this.trimestre();
       } catch (e) {
         if (isAbort(e)) return;
         setHTML($('#riesgo-error'), html`<div class="error-panel" role="alert">No se pudo cargar el riesgo: ${e.message}<br>
@@ -1506,6 +1514,36 @@
         <div class="nota-vista"><b>${fmtN(d.equipos_distintos)}</b> equipos distintos con algún problema.
           ${con.map(([n, f]) => ` ${FUENTE[n]}: al ${fecha(f.fecha)}, datos desde el ${fecha(f.desde_datos)}.`)}</div>`);
       this.grid.setRows(d.problemas);
+    },
+    async trimestre() {
+      const sel = $('#riesgo-t');
+      try {
+        const d = await Api.get('/api/riesgo/trimestre', { t: sel.value || null }, { channel: 'riesgo-t' });
+        setHTML(sel, html`${d.disponibles.map(t => html`<option value="${t}">${nombreTrimestre(t)}</option>`)}`);
+        sel.value = d.t || '';
+        this.resumen(d);
+      } catch (e) {
+        if (!isAbort(e)) setHTML($('#riesgo-resumen'), html`<div class="error-panel" role="alert">No se pudo cargar el resumen: ${e.message}</div>`);
+      }
+    },
+    resumen(d) {
+      if (!d.t) { setHTML($('#riesgo-resumen'), '<div class="vacio">Sin datos</div>'); return; }
+      const sinComparar = 'Todavía no hay con qué comparar: este trimestre tiene un solo día de datos.';
+      setHTML($('#riesgo-resumen'), html`
+        <h2 class="riesgo-titulo">Riesgo TI · ${nombreTrimestre(d.t)}</h2>
+        <p class="nota-vista">Hasta el ${fecha(d.fin)}. Cada indicador compara desde su primer día con datos en el trimestre.</p>
+        ${d.comparable ? '' : html`<div class="aviso info">${sinComparar}</div>`}
+        <h4>¿Mejoramos?</h4>
+        <table><thead><tr><th>Indicador</th><th>Desde</th><th>Inicio</th><th>Al final</th><th>Cambio</th><th>Meta</th></tr></thead>
+          <tbody>${d.indicadores.map(i => { const hay = i.desde < i.hasta; return html`<tr><td>${i.nombre}</td><td>${fmtFecha(i.desde, 'corta')}</td>
+            <td>${hay ? pct(i.inicio) : '—'}</td><td><b>${pct(i.fin)}</b></td><td>${hay ? cambio(i) : '—'}</td><td>${pct(i.meta)}</td></tr>`; })}</tbody></table>
+        <h4>Lo más grave que sigue abierto</h4>${lineas(d.graves, 'Sin problemas críticos ni altos.')}
+        ${d.comparable ? html`<h4>Qué cambió</h4><div class="grid g3 riesgo-cambios">
+          <div><h5>Resueltos</h5>${lineas(d.resueltos, 'Ninguno.')}</div>
+          <div><h5>Salidos del alcance</h5><p class="nota-vista">Deshabilitados o excluidos: no son un logro.</p>${lineas(d.salidos, 'Ninguno.')}</div>
+          <div><h5>Nuevos</h5>${lineas(d.nuevos, 'Ninguno.')}</div></div>` : ''}
+        <h4>Riesgos aceptados</h4>
+        <p>${d.legacy ? `${fmtN(d.legacy)} ${d.legacy === 1 ? 'equipo legacy' : 'equipos legacy'} fuera del indicador de parches.` : 'Ninguno registrado.'}</p>`);
     },
     casos(codigo) {
       const p = this.datos.problemas.find(x => x.codigo === codigo), mfa = codigo.startsWith('mfa_');
@@ -1527,7 +1565,12 @@
     const b = e.target.closest('[data-action^="riesgo-"]'); if (!b || b.disabled) return;
     if (b.dataset.action === 'riesgo-casos') Riesgo.casos(b.dataset.problema);
     else if (b.dataset.action === 'riesgo-retry') Riesgo.activate(true);
+    else if (b.dataset.action === 'riesgo-imprimir') window.print();
   });
+  document.addEventListener('change', e => { if (e.target.id === 'riesgo-t') Riesgo.trimestre(); });
+  /* la hoja de impresión solo aplica con la pestaña Riesgo a la vista */
+  window.addEventListener('beforeprint', () => document.body.classList.toggle('imprime-riesgo', $('#vista-riesgo').classList.contains('activa')));
+  window.addEventListener('afterprint', () => document.body.classList.remove('imprime-riesgo'));
 
   A.Views = A.Views || {};
   A.Views.riesgo = Riesgo;

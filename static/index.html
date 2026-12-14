@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <title>AIOPS-Radar · Tablero de Riesgo TI</title>
-<link rel="stylesheet" href="/assets/app.4f19072cdd.css">
+<link rel="stylesheet" href="/assets/app.2ab08be62d.css">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -142,6 +142,11 @@
   <div id="riesgo-error"></div>
   <div id="riesgo-fuentes"></div>
   <div class="tarjeta"><h3>Problemas abiertos</h3><div id="grid-riesgo"></div></div>
+  <div class="tarjeta" id="riesgo-trimestre">
+    <div class="tarjeta-cabecera"><h3>Resumen trimestral</h3>
+      <div class="filtros" style="margin:0"><label class="etiqueta-campo" for="riesgo-t">Trimestre</label><select id="riesgo-t"></select>
+        <button class="boton" type="button" data-action="riesgo-imprimir">Imprimir / PDF</button></div></div>
+    <div id="riesgo-resumen"><div class="skeleton" style="height:160px" aria-busy="true"></div></div></div>
   <footer class="pie-vista">Fuente: las vistas de detalle de compliance, parches y MFA · Desde = primer día de la racha actual con datos.</footer>
 </section>
 <section class="vista" id="vista-excepciones" role="tabpanel">
@@ -159,6 +164,6 @@
 </section>
 </main>
 <footer>AIOPS-Radar · Tablero de Riesgo TI · Fuente: <span class="mono">AIOPS.dbo.vw_compliance_*</span> · Denominador: equipos vigentes en Active Directory · Un equipo cumple cuando tiene EPDR y agente de parches instalados y comunicando en los últimos 30 días.</footer>
-<script src="/assets/app.6edc9bb79b.js" defer></script>
+<script src="/assets/app.119dda442f.js" defer></script>
 </body>
 </html>

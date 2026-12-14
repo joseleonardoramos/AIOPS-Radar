@@ -314,6 +314,10 @@ Login y excepciones funcionan en el servidor desde el 2026-12-10 (lo dicho antes
 Primero hechos explicables (qué falta, desde cuándo, de quién es, qué se hace); después registro de
 riesgos con tratamiento; riesgo aceptado ≠ eliminado; puntuación ponderada al final, sin pesos
 codificados sin validar.
+**Entrega 1 hecha en código (rama `fase-riesgo-entrega1`, falta validarla con datos reales):** pestaña «Riesgo» de solo lectura
+(12 problemas fijos, casos con CSV y resumen trimestral para imprimir). Reglas en `app/riesgo.py`, API en `app/riesgo_routes.py`;
+sin SQL nuevo. Entrega 2 pendiente: seguimiento (responsable, estado, fecha). Diseño en
+`docs/superpowers/specs/2026-12-14-tablero-riesgo-design.md`.
 
 ---
 

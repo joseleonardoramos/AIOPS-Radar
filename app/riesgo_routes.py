@@ -151,7 +151,7 @@ def _indicadores(request: Request, db, s: str, rangos: dict) -> list[dict]:
         v = [db.query(f"SELECT compliance_pct FROM {s}vw_compliance_kpi WHERE snapshot_date = ?", (d,))[0]["compliance_pct"]
              for d in (ini, fin)]
         ajustes = getattr(request.app.state, "settings", None)
-        out.append({"nombre": "Equipos (compliance)", "inicio": v[0], "fin": v[1],
+        out.append({"nombre": "Equipos (compliance)", "desde": ini, "hasta": fin, "inicio": v[0], "fin": v[1],
                     "meta": getattr(ajustes, "meta_compliance", 98.0)})
     if ("parches", None) in rangos:
         col = parches_routes.COLS["con" if parches_routes.INCLUIR_NET else "sin"][0]
@@ -159,12 +159,14 @@ def _indicadores(request: Request, db, s: str, rangos: dict) -> list[dict]:
         for d in rangos["parches", None]:
             r = db.query(f"SELECT SUM({col}) AS c, SUM(en_indicador) AS n FROM {s}vw_parches_kpi WHERE snapshot_date = ?", (d,))[0]
             v.append(round(100.0 * r["c"] / r["n"], 2) if r["n"] else None)
-        out.append({"nombre": "Parches", "inicio": v[0], "fin": v[1], "meta": parches_routes.META_ENDPOINT})
+        ini, fin = rangos["parches", None]
+        out.append({"nombre": "Parches", "desde": ini, "hasta": fin, "inicio": v[0], "fin": v[1],
+                    "meta": parches_routes.META_ENDPOINT})
     for (fuente, tenant), dias in sorted((k, v) for k, v in rangos.items() if k[0] == "mfa"):
         r = [db.query(f"SELECT tenant_nombre, compliance_pct FROM {s}vw_mfa_kpi WHERE tenant = ? AND snapshot_date = ?",
                       (tenant, d))[0] for d in dias]
-        out.append({"nombre": f"MFA · {r[1]['tenant_nombre'] or tenant}", "inicio": r[0]["compliance_pct"],
-                    "fin": r[1]["compliance_pct"], "meta": mfa_routes.META})
+        out.append({"nombre": f"MFA · {r[1]['tenant_nombre'] or tenant}", "desde": dias[0], "hasta": dias[1],
+                    "inicio": r[0]["compliance_pct"], "fin": r[1]["compliance_pct"], "meta": mfa_routes.META})
     for i in out:
         i["inicio"], i["fin"] = (None if x is None else round(float(x), 2) for x in (i["inicio"], i["fin"]))
     return out

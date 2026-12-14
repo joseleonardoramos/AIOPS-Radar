@@ -142,6 +142,11 @@
   <div id="riesgo-error"></div>
   <div id="riesgo-fuentes"></div>
   <div class="tarjeta"><h3>Problemas abiertos</h3><div id="grid-riesgo"></div></div>
+  <div class="tarjeta" id="riesgo-trimestre">
+    <div class="tarjeta-cabecera"><h3>Resumen trimestral</h3>
+      <div class="filtros" style="margin:0"><label class="etiqueta-campo" for="riesgo-t">Trimestre</label><select id="riesgo-t"></select>
+        <button class="boton" type="button" data-action="riesgo-imprimir">Imprimir / PDF</button></div></div>
+    <div id="riesgo-resumen"><div class="skeleton" style="height:160px" aria-busy="true"></div></div></div>
   <footer class="pie-vista">Fuente: las vistas de detalle de compliance, parches y MFA · Desde = primer día de la racha actual con datos.</footer>
 </section>
 <section class="vista" id="vista-excepciones" role="tabpanel">

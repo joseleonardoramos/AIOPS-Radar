@@ -147,3 +147,20 @@ footer{max-width:1500px;margin:0 auto;padding:0 32px 32px;font-size:var(--t12);c
 #vista-parches .pie-vista{font-size:var(--t12);color:var(--gris);margin-top:24px}
 @media (max-width:640px){#vista-parches .parches-chips{display:none}}
 body:has(#vista-parches.activa)>footer{display:none}
+/* Riesgo: resumen trimestral */
+.riesgo-titulo{font-size:var(--t20);font-weight:500;margin-bottom:4px}
+#riesgo-resumen h4{font-size:var(--t14);font-weight:500;margin:20px 0 8px}#riesgo-resumen h5{font-size:var(--t14);font-weight:500;margin-bottom:4px}
+#riesgo-resumen th,#riesgo-resumen td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--borde)}
+.riesgo-lista{list-style:none;padding:0;margin:0}.riesgo-lista li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--borde);font-size:var(--t14)}
+.riesgo-cambios{align-items:start}
+/* Imprimir solo el resumen: es lo que se presenta a la direccion */
+@media print{
+  @page{size:A4;margin:14mm}
+  /* display, no visibility: lo oculto no deja hueco ni paginas en blanco */
+  body.imprime-riesgo>:not(main),body.imprime-riesgo main>:not(#vista-riesgo),body.imprime-riesgo #vista-riesgo>:not(#riesgo-trimestre){display:none}
+  body.imprime-riesgo main{max-width:none;padding:0;margin:0}
+  body.imprime-riesgo #riesgo-trimestre{border:0;padding:0;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.imprime-riesgo #riesgo-trimestre .filtros,body.imprime-riesgo #riesgo-trimestre .tarjeta-cabecera{display:none}
+  body.imprime-riesgo .riesgo-cambios{grid-template-columns:1fr}
+  body.imprime-riesgo li,body.imprime-riesgo tr,body.imprime-riesgo .riesgo-cambios>div{break-inside:avoid}body.imprime-riesgo h4{break-after:avoid}
+}
