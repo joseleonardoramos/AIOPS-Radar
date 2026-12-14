@@ -39,6 +39,7 @@
   <button role="tab" data-action="vista" data-vista="higiene" aria-selected="false">Higiene de AD</button>
   <button role="tab" data-action="vista" data-vista="mfa" aria-selected="false">MFA</button>
   <button role="tab" data-action="vista" data-vista="parches" aria-selected="false">Parches</button>
+  <button role="tab" data-action="vista" data-vista="riesgo" aria-selected="false">Riesgo</button>
   <button role="tab" data-action="vista" data-vista="excepciones" aria-selected="false">Excepciones</button>
 
 </nav>
@@ -134,6 +135,15 @@
   <div id="parches-contenido"></div>
   <footer class="pie-vista">Fuente: vw_parches_kpi y vw_parches_detalle (Patch Manager Plus) · Denominador: equipos vigentes en AD con indicador.</footer>
 </section>
+<section class="vista" id="vista-riesgo" role="tabpanel">
+  <div class="tarjeta"><h3 style="margin:0 0 4px">Tablero de riesgo</h3>
+    <div class="nota-vista" style="margin:0">Cada línea es un problema abierto: <b>qué está mal, desde cuándo y qué hacer</b>. Pulsa el número para ver
+      los equipos o usuarios y de quién son. Lo excluido por excepción no aparece.</div></div>
+  <div id="riesgo-error"></div>
+  <div id="riesgo-fuentes"></div>
+  <div class="tarjeta"><h3>Problemas abiertos</h3><div id="grid-riesgo"></div></div>
+  <footer class="pie-vista">Fuente: las vistas de detalle de compliance, parches y MFA · Desde = primer día de la racha actual con datos.</footer>
+</section>
 <section class="vista" id="vista-excepciones" role="tabpanel">
   <div class="tarjeta"><h3 style="margin:0 0 4px">Excepciones gestionadas</h3>
     <div class="nota-vista" style="margin:0">Una excepción saca <b>un objeto de un indicador</b> desde su fecha de alta, con motivo, dueño y caducidad.
@@ -149,6 +159,6 @@
 </section>
 </main>
 <footer>AIOPS-Radar · Tablero de Riesgo TI · Fuente: <span class="mono">AIOPS.dbo.vw_compliance_*</span> · Denominador: equipos vigentes en Active Directory · Un equipo cumple cuando tiene EPDR y agente de parches instalados y comunicando en los últimos 30 días.</footer>
-<script src="/assets/app.c315db9ff8.js" defer></script>
+<script src="/assets/app.6edc9bb79b.js" defer></script>
 </body>
 </html>

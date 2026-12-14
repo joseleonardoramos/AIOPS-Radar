@@ -39,6 +39,7 @@
   <button role="tab" data-action="vista" data-vista="higiene" aria-selected="false">Higiene de AD</button>
   <button role="tab" data-action="vista" data-vista="mfa" aria-selected="false">MFA</button>
   <button role="tab" data-action="vista" data-vista="parches" aria-selected="false">Parches</button>
+  <button role="tab" data-action="vista" data-vista="riesgo" aria-selected="false">Riesgo</button>
   <button role="tab" data-action="vista" data-vista="excepciones" aria-selected="false">Excepciones</button>
 
 </nav>
@@ -133,6 +134,15 @@
   <div class="tarjeta parches-tendencia"><h3>Tendencia del porcentaje al día</h3><div id="parches-tend"><div class="skeleton" style="height:160px"></div></div></div>
   <div id="parches-contenido"></div>
   <footer class="pie-vista">Fuente: vw_parches_kpi y vw_parches_detalle (Patch Manager Plus) · Denominador: equipos vigentes en AD con indicador.</footer>
+</section>
+<section class="vista" id="vista-riesgo" role="tabpanel">
+  <div class="tarjeta"><h3 style="margin:0 0 4px">Tablero de riesgo</h3>
+    <div class="nota-vista" style="margin:0">Cada línea es un problema abierto: <b>qué está mal, desde cuándo y qué hacer</b>. Pulsa el número para ver
+      los equipos o usuarios y de quién son. Lo excluido por excepción no aparece.</div></div>
+  <div id="riesgo-error"></div>
+  <div id="riesgo-fuentes"></div>
+  <div class="tarjeta"><h3>Problemas abiertos</h3><div id="grid-riesgo"></div></div>
+  <footer class="pie-vista">Fuente: las vistas de detalle de compliance, parches y MFA · Desde = primer día de la racha actual con datos.</footer>
 </section>
 <section class="vista" id="vista-excepciones" role="tabpanel">
   <div class="tarjeta"><h3 style="margin:0 0 4px">Excepciones gestionadas</h3>
