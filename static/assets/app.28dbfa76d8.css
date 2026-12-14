@@ -152,7 +152,7 @@ body:has(#vista-parches.activa)>footer{display:none}
 #riesgo-resumen h4{font-size:var(--t14);font-weight:500;margin:20px 0 8px}#riesgo-resumen h5{font-size:var(--t14);font-weight:500;margin-bottom:4px}
 #vista-riesgo .tarjeta{border-radius:20px;padding:28px}
 #riesgo-tabla summary{cursor:pointer;color:var(--gris)}#riesgo-tabla[open] summary{margin-bottom:12px}
-.punto{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:8px;background:currentColor;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.riesgo-punto{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:8px;background:currentColor;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .g-critico{color:var(--c-critico);stroke:var(--c-critico)}.g-alto{color:var(--c-atrasado);stroke:var(--c-atrasado)}
 .g-medio{color:var(--c-acento);stroke:var(--c-acento)}.g-serie{color:var(--c-texto)}
 .riesgo-grav{display:inline-flex;align-items:center}

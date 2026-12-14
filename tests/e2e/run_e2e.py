@@ -110,6 +110,39 @@ def main():
             check("parches: lista legacy con 1 equipo", pg.locator(".modal .vt-row").count() == 1)
             pg.keyboard.press("Escape")
 
+            print("PESTANA RIESGO")
+            check("el punto de estado de la cabecera no hereda estilos de Riesgo",
+                  pg.eval_on_selector("#punto-estado", "e => getComputedStyle(e).marginRight") == "0px")
+            pg.click("nav [data-vista=riesgo]")
+            pg.wait_for_selector(".riesgo-barras button")
+            api = pg.request.get(BASE + "/api/riesgo").json()
+            barras = pg.locator(".riesgo-barras button")
+            check("riesgo: una barra por problema", barras.count() == len(api["problemas"]), f"{barras.count()}")
+            check("riesgo: el total es la suma de los casos",
+                  pg.inner_text(".riesgo-total").replace(".", "").replace(",", "") == str(sum(x["casos"] for x in api["problemas"])))
+            check("riesgo: dona con un arco por gravedad",
+                  pg.locator(".riesgo-dona circle").count() == len({x["gravedad"] for x in api["problemas"]}))
+            barras.first.click()
+            pg.wait_for_selector(".modal .vt-row")
+            check("riesgo: la barra abre sus casos", str(api["problemas"][0]["casos"]) in pg.inner_text(".modal .contador"))
+            pg.keyboard.press("Escape")
+
+            def finge(cambios):                  # respuestas que el mundo falso no puede producir
+                pg.route("**/api/riesgo", lambda r: r.fulfill(json={**api, **cambios}))
+                pg.click("#btn-refrescar")
+                pg.wait_for_timeout(800)
+                pg.unroute("**/api/riesgo")
+
+            finge({"serie": [{"fecha": "2026-01-01", "casos": 10}, {"fecha": "2026-01-02", "casos": 7}]})
+            check("riesgo: una bajada avisa de que incluye los salidos del alcance",
+                  "salieron del alcance" in pg.inner_text(".riesgo-cabeza"), pg.inner_text(".riesgo-cabeza")[:120])
+            finge({"fuentes": {"equipos": None, "parches": None, "mfa": None}, "problemas": [], "serie": [], "equipos_distintos": 0})
+            check("riesgo: sin ninguna fuente no muestra un 0",
+                  pg.inner_text(".riesgo-total").strip() == "\u2014" and "Sin problemas" not in pg.inner_text("#riesgo-panel")
+                  and "0 equipos" not in pg.inner_text("#riesgo-fuentes"), pg.inner_text("#riesgo-panel")[:120])
+            pg.click("#btn-refrescar")
+            pg.wait_for_selector(".riesgo-barras button")
+
             print("FALLO DEL PIPELINE (EPDR caido) -> la base NO cambia y la pantalla lo dice")
             fuentes.fallos["epdr"] = [503] * 40
             codigo, _, _ = correr_pipeline(fuentes.env(), salida, "--modo", "completo", db=db)

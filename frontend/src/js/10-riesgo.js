@@ -11,7 +11,7 @@
   const GRAV = { 'Crítico': 'g-critico', 'Alto': 'g-alto', 'Medio': 'g-medio' };   /* nunca solo color: siempre con la palabra */
   const FUENTE = { equipos: 'equipos', parches: 'parches', mfa: 'MFA' };
   const fecha = f => f ? fmtFecha(f, 'media') : '—';
-  const etiqueta = g => html`<span class="riesgo-grav"><i class="punto ${GRAV[g]}"></i>${g}</span>`;
+  const etiqueta = g => html`<span class="riesgo-grav"><i class="riesgo-punto ${GRAV[g]}"></i>${g}</span>`;
   const abrir = (r, texto) => html`<button type="button" class="boton boton-mini" data-action="riesgo-casos" data-problema="${r.codigo}">${texto}</button>`;
 
   const nombreTrimestre = t => t ? `${t.slice(-1)}.º trimestre de ${t.slice(0, 4)}` : '';
@@ -44,7 +44,8 @@
   const variacion = serie => {
     if (serie.length < 2) return '';
     const d = serie[serie.length - 1].casos - serie[0].casos;
-    return `${d ? `${fmtN(Math.abs(d))} ${d < 0 ? 'menos' : 'más'} que` : 'Igual que'} el ${fecha(serie[0].fecha)}`;
+    return `${d ? `${fmtN(Math.abs(d))} ${d < 0 ? 'menos' : 'más'} que` : 'Igual que'} el ${fecha(serie[0].fecha)}`
+      + (d < 0 ? ' (incluye los que salieron del alcance)' : '');   /* excluir o deshabilitar no es arreglar */
   };
   function dona(porGravedad, total) {
     const partes = Object.keys(ORDEN).filter(g => porGravedad[g]);
@@ -58,9 +59,11 @@
     return html`<svg class="riesgo-dona" viewBox="0 0 120 120" role="img" aria-label="Casos por gravedad: ${partes.map(g => `${porGravedad[g]} ${g}`).join(', ')}">
         <g transform="rotate(-90 60 60)">${raw(arcos)}</g>
         <text x="60" y="64" class="cifra">${fmtN(porGravedad['Crítico'] || 0)}</text><text x="60" y="80">críticos</text></svg>
-      <ul class="riesgo-leyenda">${Object.keys(ORDEN).map(g => html`<li><span><i class="punto ${GRAV[g]}"></i>${g}</span><b>${fmtN(porGravedad[g] || 0)}</b></li>`)}</ul>`;
+      <ul class="riesgo-leyenda">${Object.keys(ORDEN).map(g => html`<li><span><i class="riesgo-punto ${GRAV[g]}"></i>${g}</span><b>${fmtN(porGravedad[g] || 0)}</b></li>`)}</ul>`;
   }
   function panel(d) {
+    if (!Object.values(d.fuentes).some(Boolean))   /* sin datos no es "cero riesgos" */
+      return html`<div class="nota-vista">Casos abiertos</div><div class="riesgo-total">—</div><div class="vacio">Sin datos</div>`;
     const total = d.problemas.reduce((n, p) => n + p.casos, 0), tope = Math.max(1, ...d.problemas.map(p => p.casos));
     const porGravedad = {};
     d.problemas.forEach(p => { porGravedad[p.gravedad] = (porGravedad[p.gravedad] || 0) + p.casos; });
@@ -69,7 +72,7 @@
       ${total ? html`<div class="riesgo-cuerpo"><div><h3>Por gravedad</h3>${dona(porGravedad, total)}</div>
         <div><h3>Problemas abiertos</h3><ul class="riesgo-barras">${d.problemas.map((p, i) => html`<li>
           <button type="button" data-action="riesgo-casos" data-problema="${p.codigo}">
-            <span class="nombre"><i class="punto ${GRAV[p.gravedad]}"></i>${p.titulo}</span>
+            <span class="nombre"><i class="riesgo-punto ${GRAV[p.gravedad]}"></i>${p.titulo}</span>
             <span class="pista"><i class="${GRAV[p.gravedad]}" style="width:${Math.max(2, p.casos / tope * 100).toFixed(1)}%;animation-delay:${i * 40}ms"></i></span>
             <b>${fmtN(p.casos)}</b>
             <span class="detalle">${p.gravedad} · ${p.accion} · desde ${fecha(p.desde)}</span></button></li>`)}</ul></div></div>`
@@ -115,8 +118,9 @@
       const con = Object.entries(d.fuentes).filter(([, f]) => f);
       const sin = Object.entries(d.fuentes).filter(([, f]) => !f);
       setHTML($('#riesgo-fuentes'), html`${sin.length ? html`<div class="aviso warn" role="status">Sin datos de ${sin.map(([n]) => FUENTE[n]).join(', ')}: sus problemas no aparecen en la lista.</div>` : ''}
-        <div class="nota-vista"><b>${fmtN(d.equipos_distintos)}</b> equipos distintos con algún problema.
-          ${con.map(([n, f]) => ` ${FUENTE[n]}: al ${fecha(f.fecha)}, datos desde el ${fecha(f.desde_datos)}.`)}</div>`);
+        ${con.length ? html`<div class="nota-vista"><b>${fmtN(d.equipos_distintos)}</b> equipos distintos con algún problema.
+          ${con.map(([n, f]) => ` ${FUENTE[n]}: al ${fecha(f.fecha)}, datos desde el ${fecha(f.desde_datos)}.`)}</div>` : ''}`);
+      $('#riesgo-tabla').hidden = !con.length;
       setHTML($('#riesgo-panel'), panel(d));
       this.grid.setRows(d.problemas);
     },
