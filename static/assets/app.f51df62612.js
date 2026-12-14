@@ -1528,11 +1528,13 @@
     },
     resumen(d) {
       if (!d.t) { setHTML($('#riesgo-resumen'), '<div class="vacio">Sin datos</div>'); return; }
+      const faltan = Object.entries(d.fuentes).filter(([, hay]) => !hay).map(([n]) => FUENTE[n]);   /* va dentro: se imprime */
       const sinComparar = 'Todavía no hay con qué comparar: este trimestre tiene un solo día de datos.';
       setHTML($('#riesgo-resumen'), html`
         <h2 class="riesgo-titulo">Riesgo TI · ${nombreTrimestre(d.t)}</h2>
         <p class="nota-vista">Hasta el ${fecha(d.fin)}. Cada indicador compara desde su primer día con datos en el trimestre.</p>
         ${d.comparable ? '' : html`<div class="aviso info">${sinComparar}</div>`}
+        ${faltan.length ? html`<div class="aviso warn" role="status">Sin datos de ${faltan.join(', ')}: este resumen está incompleto.</div>` : ''}
         <h4>¿Mejoramos?</h4>
         <table><thead><tr><th>Indicador</th><th>Desde</th><th>Inicio</th><th>Al final</th><th>Cambio</th><th>Meta</th></tr></thead>
           <tbody>${d.indicadores.map(i => { const hay = i.desde < i.hasta; return html`<tr><td>${i.nombre}</td><td>${fmtFecha(i.desde, 'corta')}</td>
@@ -1543,7 +1545,7 @@
           <div><h5>Salidos del alcance</h5><p class="nota-vista">Deshabilitados o excluidos: no son un logro.</p>${lineas(d.salidos, 'Ninguno.')}</div>
           <div><h5>Nuevos</h5>${lineas(d.nuevos, 'Ninguno.')}</div></div>` : ''}
         <h4>Riesgos aceptados</h4>
-        <p>${d.legacy ? `${fmtN(d.legacy)} ${d.legacy === 1 ? 'equipo legacy' : 'equipos legacy'} fuera del indicador de parches.` : 'Ninguno registrado.'}</p>`);
+        <p>${d.legacy == null ? '— (sin datos de parches)' : d.legacy ? `${fmtN(d.legacy)} ${d.legacy === 1 ? 'equipo legacy' : 'equipos legacy'} fuera del indicador de parches.` : 'Ninguno registrado.'}</p>`);
     },
     casos(codigo) {
       const p = this.datos.problemas.find(x => x.codigo === codigo), mfa = codigo.startsWith('mfa_');
@@ -1552,6 +1554,7 @@
         noun: mfa ? 'usuarios' : 'equipos', empty: 'Sin casos',
         columns: [
           { key: 'caso', label: mfa ? 'Usuario' : 'Equipo', width: '1.6fr', val: r => r.caso, html: r => html`<span class="mono">${r.caso}</span>` },
+          ...(mfa ? [{ key: 'tenant', label: 'Empresa', width: '.8fr', val: r => r.tenant }] : []),
           { key: 'de_quien', label: 'De quién', width: '1.6fr', val: r => r.de_quien || '—' },
           { key: 'desde', label: 'Desde', width: '1fr', val: r => r.desde, html: r => fecha(r.desde) },
           { key: 'accion', label: 'Qué hacer', width: '1.8fr', val: () => p.accion },

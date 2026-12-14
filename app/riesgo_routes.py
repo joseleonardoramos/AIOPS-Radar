@@ -5,10 +5,11 @@ publico hoy conserve sus casos. Una fuente sin vistas o sin datos sale null: nun
 """
 from __future__ import annotations
 
+import threading
 from collections import Counter, defaultdict
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from . import mfa_routes, parches_routes, riesgo
 from .db import DbError
@@ -16,6 +17,7 @@ from .db import DbError
 router = APIRouter(prefix="/api/riesgo", tags=["Riesgo"])
 CODIGO = Literal[tuple(riesgo.PROBLEMAS)]
 GRAVES = ("Crítico", "Alto")
+_CARGANDO = threading.Lock()   # una sola lectura del historico a la vez: es lo que mas memoria pide
 
 
 def _db(request: Request):
@@ -35,11 +37,13 @@ class Historico:
         self.casos = defaultdict(set)      # (tenant, problema, caso) -> dias en ese problema
         self.alcance = defaultdict(set)    # (tenant, dia) -> {(familia, tenant, caso)}
         self.quien: dict = {}              # (tenant, caso) -> de quien es, segun el dia mas reciente
+        self._claves: dict = {}            # la misma tupla en todos los dias: ahorra memoria
 
     def fila(self, tenant, dia: str, caso: str, problema: Optional[str], familias: tuple):
         self.fechas[tenant].add(dia)
         for f in familias:
-            self.alcance[tenant, dia].add((f, tenant, caso))
+            clave = (f, tenant, caso)
+            self.alcance[tenant, dia].add(self._claves.setdefault(clave, clave))
         if problema:
             self.casos[tenant, problema, caso].add(dia)
 
@@ -51,20 +55,48 @@ class Historico:
         return {(p, c) for (t, p, c), d in self.casos.items() if t == tenant and dia in d}
 
 
-# shortcut: recorre todo el historico en cada peticion (decenas de miles de filas); si tarda, cachear por version de datos
-def _cargar(db, s: str) -> dict[str, Optional[Historico]]:
+def _version(request: Request, db, s: str) -> tuple:
+    """Cambia cuando cambian los datos. La version del dashboard no incluye la carga de parches: se anade aqui."""
+    svc = getattr(request.app.state, "svc", None)
+    try:
+        parches = str(db.query(f"SELECT ultima_carga FROM {s}vw_parches_estado")[0]["ultima_carga"])
+    except (DbError, IndexError):
+        parches = None
+    return (svc.version().tag if svc is not None else None, parches)
+
+
+# shortcut: guarda en memoria todo el historico (unos 280 MB con un ano de datos); antes de eso, filtrar en SQL
+def _fuentes(request: Request) -> dict[str, Optional[Historico]]:
+    db, s = _db(request)
+    with _CARGANDO:
+        version = _version(request, db, s)
+        guardado = getattr(request.app.state, "riesgo_cache", None)
+        if guardado and guardado[0] == version:
+            return guardado[1]
+        fuentes, fallo = _cargar(db, s)
+        if not fallo:                       # un error pasajero no se queda guardado como "sin datos"
+            request.app.state.riesgo_cache = (version, fuentes)
+        return fuentes
+
+
+def _cargar(db, s: str) -> tuple[dict[str, Optional[Historico]], bool]:
+    fallos = []
+
     def fuente(fn) -> Optional[Historico]:
         h = Historico()
         try:
             fn(h)
         except DbError:
-            return None          # vistas sin desplegar
+            fallos.append(fn)
+            return None          # vistas sin desplegar o consulta fallida
         return h if h.fechas else None
 
     def equipos(h):
         for r in db.query(f"SELECT snapshot_date, host, tipo_equipo, en_ad, en_alcance, protegido_epdr, asignado_a, "
                           f"excepcion_clasificacion FROM {s}vw_compliance_detalle ORDER BY snapshot_date"):
-            familias = ("gobierno",) + (("epdr",) if r["en_alcance"] else ())
+            # un no gobernado excluido sale del alcance: no cuenta como resuelto
+            familias = (() if not r["en_ad"] and r["excepcion_clasificacion"] else ("gobierno",)) \
+                + (("epdr",) if r["en_alcance"] else ())
             h.fila(None, str(r["snapshot_date"])[:10], r["host"], riesgo.problema_equipo(r), familias)
             h.quien[None, r["host"]] = r["asignado_a"]
 
@@ -76,18 +108,20 @@ def _cargar(db, s: str) -> dict[str, Optional[Historico]]:
                    ("parches",) if r["en_indicador"] else ())
 
     def mfa(h):
-        # alcance_ad NULL = capturas anteriores a la regla de activos en AD: cifras infladas, no cuentan
+        # alcance_ad o tipo_buzon NULL = capturas anteriores a las reglas actuales: cifras infladas, no cuentan
         for r in db.query(f"SELECT snapshot_date, tenant, upn, nombre, departamento, tipo_usuario, habilitado, es_admin, "
                           f"en_alcance, cumple, mfa_ok, alcance_ad, buzon_no_personal, excepcion_clasificacion "
-                          f"FROM {s}vw_mfa_detalle WHERE alcance_ad IS NOT NULL ORDER BY snapshot_date"):
-            dentro = r["en_alcance"] or riesgo.en_solo_nube(r) or riesgo.buzon_habilitado(r)
+                          f"FROM {s}vw_mfa_detalle WHERE alcance_ad IS NOT NULL AND tipo_buzon IS NOT NULL ORDER BY snapshot_date"):
+            admin_de_clase = (r["es_admin"] and r["excepcion_clasificacion"] in mfa_routes.CLASES and r["habilitado"]
+                              and r["tipo_usuario"] != "Guest")            # sigue vigilado: registrarse es resolver
+            dentro = r["en_alcance"] or riesgo.en_solo_nube(r) or riesgo.buzon_habilitado(r) or admin_de_clase
             h.fila(r["tenant"], str(r["snapshot_date"])[:10], r["upn"], riesgo.problema_mfa(r), ("mfa",) if dentro else ())
             h.quien[r["tenant"], r["upn"]] = " · ".join(x for x in (r["nombre"], r["departamento"]) if x)
 
     out = {"equipos": fuente(equipos), "parches": fuente(parches), "mfa": fuente(mfa)}
     if out["equipos"] and out["parches"]:
         out["parches"].quien = out["equipos"].quien          # el dueno del equipo esta en compliance
-    return out
+    return out, bool(fallos)
 
 
 def _abiertos(fuentes: dict) -> dict[str, list[dict]]:
@@ -113,19 +147,21 @@ def _ordenar(lineas: list[dict]) -> list[dict]:
                                          orden.index(x["codigo"])))
 
 
-def _legacy(db, s: str) -> int:
+def _legacy(db, s: str, fecha: Optional[str]) -> Optional[int]:
+    """Equipos legacy de ese dia; None = sin dato (no es lo mismo que cero)."""
+    if fecha is None:
+        return None
     try:
-        r = db.query(f"SELECT SUM(legacy) AS n FROM {s}vw_parches_kpi WHERE snapshot_date = "
-                     f"(SELECT MAX(snapshot_date) FROM {s}vw_parches_kpi)")
+        r = db.query(f"SELECT SUM(legacy) AS n FROM {s}vw_parches_kpi WHERE snapshot_date = ?", (fecha,))
     except DbError:
-        return 0
-    return int(r[0]["n"] or 0) if r else 0
+        return None
+    return int(r[0]["n"] or 0)
 
 
 @router.get("", summary="Problemas abiertos, por gravedad, con desde cuando y cuantos casos")
 def resumen(request: Request):
     db, s = _db(request)
-    fuentes = _cargar(db, s)
+    fuentes = _fuentes(request)
     abiertos = _abiertos(fuentes)
     info = {}
     for nombre, h in fuentes.items():
@@ -133,13 +169,14 @@ def resumen(request: Request):
         info[nombre] = None if h is None else {"fecha": min(h.dias(t)[-1] for t in list(h.fechas)),
                                                "desde_datos": min(h.dias(t)[0] for t in list(h.fechas))}
     equipos = {c["caso"] for p, casos in abiertos.items() if riesgo.PROBLEMAS[p].familia != "mfa" for c in casos}
-    return {"fuentes": info, "equipos_distintos": len(equipos), "legacy": _legacy(db, s),
+    return {"fuentes": info, "equipos_distintos": len(equipos),
+            "legacy": _legacy(db, s, info["parches"] and info["parches"]["fecha"]),
             "problemas": _ordenar([_linea(p, casos=len(c), desde=min(x["desde"] for x in c)) for p, c in abiertos.items()])}
 
 
 @router.get("/casos", summary="Casos abiertos de un problema: equipo o usuario, de quien es y desde cuando")
 def casos(request: Request, problema: CODIGO):
-    filas = _abiertos(_cargar(*_db(request))).get(problema, [])
+    filas = _abiertos(_fuentes(request)).get(problema, [])
     return sorted(filas, key=lambda c: (c["desde"], c["caso"], c["tenant"] or ""))
 
 
@@ -154,14 +191,15 @@ def _indicadores(request: Request, db, s: str, rangos: dict) -> list[dict]:
         out.append({"nombre": "Equipos (compliance)", "desde": ini, "hasta": fin, "inicio": v[0], "fin": v[1],
                     "meta": getattr(ajustes, "meta_compliance", 98.0)})
     if ("parches", None) in rangos:
-        col = parches_routes.COLS["con" if parches_routes.INCLUIR_NET else "sin"][0]
-        v = []
-        for d in rangos["parches", None]:
-            r = db.query(f"SELECT SUM({col}) AS c, SUM(en_indicador) AS n FROM {s}vw_parches_kpi WHERE snapshot_date = ?", (d,))[0]
-            v.append(round(100.0 * r["c"] / r["n"], 2) if r["n"] else None)
+        col = parches_routes.COLS["con" if parches_routes.INCLUIR_NET else "sin"][1]
         ini, fin = rangos["parches", None]
-        out.append({"nombre": "Parches", "desde": ini, "hasta": fin, "inicio": v[0], "fin": v[1],
-                    "meta": parches_routes.META_ENDPOINT})
+        # por tipo, como la pestana: servidores y equipos tienen metas distintas
+        v = [{r["tipo_equipo"]: r[col] for r in db.query(
+              f"SELECT tipo_equipo, {col} FROM {s}vw_parches_kpi WHERE snapshot_date = ? AND en_indicador > 0", (d,))}
+             for d in (ini, fin)]
+        for tipo in sorted(v[1]):
+            out.append({"nombre": f"Parches · {tipo}", "desde": ini, "hasta": fin, "inicio": v[0].get(tipo), "fin": v[1][tipo],
+                        "meta": parches_routes.META.get(tipo, parches_routes.META_ENDPOINT)})
     for (fuente, tenant), dias in sorted((k, v) for k, v in rangos.items() if k[0] == "mfa"):
         r = [db.query(f"SELECT tenant_nombre, compliance_pct FROM {s}vw_mfa_kpi WHERE tenant = ? AND snapshot_date = ?",
                       (tenant, d))[0] for d in dias]
@@ -175,8 +213,10 @@ def _indicadores(request: Request, db, s: str, rangos: dict) -> list[dict]:
 @router.get("/trimestre", summary="Resumen de un trimestre: inicio frente a fin")
 def trimestre(request: Request, t: Optional[str] = Query(None, pattern=r"^\d{4}-T[1-4]$")):
     db, s = _db(request)
-    fuentes = _cargar(db, s)
+    fuentes = _fuentes(request)
     disponibles = sorted({riesgo.trimestre(d) for h in filter(None, fuentes.values()) for dias in h.fechas.values() for d in dias})
+    if t and t not in disponibles:
+        raise HTTPException(404, f"No hay datos del trimestre {t}")
     t = t or (disponibles[-1] if disponibles else None)
     rangos = {}                                       # (fuente, tenant) -> (primer dia, ultimo dia) dentro del trimestre
     if t:
@@ -204,8 +244,9 @@ def trimestre(request: Request, t: Optional[str] = Query(None, pattern=r"^\d{4}-
     def bloque(c: Counter) -> list[dict]:
         return _ordenar([_linea(p, casos=n) for p, n in c.items()])
 
-    return {"t": t, "disponibles": disponibles, "comparable": any(i < f for i, f in rangos.values()),
+    return {"t": t, "disponibles": disponibles, "fuentes": {n: h is not None for n, h in fuentes.items()}, "comparable": any(i < f for i, f in rangos.values()),
             "inicio": min((i for i, _ in rangos.values()), default=None),
             "fin": max((f for _, f in rangos.values()), default=None),
             "indicadores": _indicadores(request, db, s, rangos), "graves": bloque(graves), "resueltos": bloque(resueltos),
-            "salidos": bloque(salidos), "nuevos": bloque(nuevos), "legacy": _legacy(db, s)}
+            "salidos": bloque(salidos), "nuevos": bloque(nuevos),
+            "legacy": _legacy(db, s, rangos.get(("parches", None), (None, None))[1])}

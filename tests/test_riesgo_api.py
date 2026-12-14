@@ -122,7 +122,7 @@ def test_mismo_upn_en_dos_tenants_son_dos(conn):
 def test_trimestre_compara_inicio_y_fin(conn):
     d = cliente(conn).get("/api/riesgo/trimestre").json()
     assert d["t"] == "2026-T4" and d["comparable"] and d["inicio"] < d["fin"] == HOY.isoformat()
-    assert {"Equipos (compliance)", "Parches"} <= {i["nombre"] for i in d["indicadores"]}
+    assert {"Equipos (compliance)", "Parches · Servidor"} <= {i["nombre"] for i in d["indicadores"]}
     assert all(i["meta"] for i in d["indicadores"])
     assert d["graves"] and {p["gravedad"] for p in d["graves"]} <= {"Crítico", "Alto"}
     for bloque in ("resueltos", "salidos", "nuevos"):
@@ -154,4 +154,84 @@ def test_trimestre_de_un_dia_no_es_comparable(conn):
 def test_cada_indicador_dice_desde_cuando_compara(conn):
     """Parches y MFA empiezan mas tarde que equipos: el periodo general no vale para todos."""
     ind = {i["nombre"]: i for i in cliente(conn).get("/api/riesgo/trimestre").json()["indicadores"]}
-    assert ind["Equipos (compliance)"]["desde"] < ind["Parches"]["desde"] < ind["Parches"]["hasta"] == HOY.isoformat()
+    assert ind["Equipos (compliance)"]["desde"] < ind["Parches · Laptop"]["desde"] < ind["Parches · Laptop"]["hasta"] == HOY.isoformat()
+
+
+# ---- revision final de la rama
+def trim(conn, **params):
+    return cliente(conn).get("/api/riesgo/trimestre", params=params)
+
+
+def fechas(conn, tabla="inventario_conciliado"):
+    return conn.execute(f"SELECT MIN(snapshot_date), MAX(snapshot_date) FROM {tabla}").fetchone()
+
+
+def suma(d, bloque, prefijo):
+    return sum(x["casos"] for x in d[bloque] if x["problema"].startswith(prefijo))
+
+
+def test_el_resumen_impreso_dice_que_fuente_falta(conn):
+    conn.executescript("DROP VIEW vw_parches_kpi; DROP VIEW vw_parches_detalle;")
+    d = trim(conn).json()
+    assert d["fuentes"] == {"equipos": True, "parches": False, "mfa": True}
+    assert d["legacy"] is None                                   # sin dato no es "ningun riesgo aceptado"
+
+
+def test_no_gobernado_excluido_es_salido_no_resuelto(conn):
+    ini, fin = fechas(conn)
+    host = conn.execute("SELECT host FROM vw_compliance_detalle WHERE snapshot_date = ? AND en_ad = 0 AND host IN "
+                        "(SELECT host FROM vw_compliance_detalle WHERE snapshot_date = ? AND en_ad = 0) LIMIT 1",
+                        (ini, fin)).fetchone()[0]
+    antes = trim(conn).json()
+    conn.execute("INSERT INTO excepcion (tipo_objeto, clave, afecta, clasificacion, motivo, vigente_desde, permanente, "
+                 "creado_por) VALUES ('EQUIPO', ?, 'compliance', 'otro', 'Excluido para la prueba del trimestre', ?, 1, 'x')",
+                 (host, fin))
+    d = trim(conn).json()
+    assert suma(d, "salidos", "fuera") == suma(antes, "salidos", "fuera") + 1
+    assert suma(d, "resueltos", "fuera") == suma(antes, "resueltos", "fuera")
+
+
+def test_admin_de_clase_que_registra_mfa_es_resuelto(conn):
+    ini, fin = fechas(conn, "mfa_usuarios")
+    tenant, upn = conn.execute("SELECT tenant, upn FROM vw_mfa_detalle WHERE snapshot_date = ? AND es_admin = 1 AND "
+                               "en_alcance = 1 LIMIT 1", (fin,)).fetchone()
+    conn.execute("UPDATE mfa_usuarios SET es_admin = 1, habilitado = 1, mfa_capaz = 0 WHERE tenant = ? AND upn = ?", (tenant, upn))
+    conn.execute("UPDATE mfa_usuarios SET mfa_capaz = 1, estado_mfa = 'enabled' WHERE tenant = ? AND upn = ? "
+                 "AND snapshot_date = ?", (tenant, upn, fin))
+    antes = trim(conn).json()
+    conn.execute("INSERT INTO excepcion (tipo_objeto, clave, tenant, afecta, clasificacion, motivo, vigente_desde, permanente, "
+                 "creado_por) VALUES ('USUARIO', ?, ?, 'mfa', 'cuenta_servicio', 'Cuenta de servicio de la prueba', ?, 1, 'x')",
+                 (upn, tenant, ini))
+    d = trim(conn).json()
+    assert suma(d, "resueltos", "mfa_admin") == suma(antes, "resueltos", "mfa_admin")
+    assert suma(d, "salidos", "mfa_admin") == 0
+
+
+def test_capturas_sin_tipo_de_buzon_no_cuentan(conn):
+    conn.execute("UPDATE mfa_usuarios SET tipo_buzon = NULL WHERE snapshot_date < ?", (HOY.isoformat(),))
+    d = cliente(conn).get("/api/riesgo").json()
+    assert d["fuentes"]["mfa"]["desde_datos"] == HOY.isoformat()
+
+
+def test_los_legacy_son_los_del_trimestre_elegido(conn):
+    conn.execute("CREATE TEMP TABLE viejos AS SELECT * FROM parches_equipo ORDER BY snapshot_date, host LIMIT 2")
+    conn.execute("UPDATE viejos SET snapshot_date = '2026-09-30', es_legacy = 1, ad_vigente = 1")
+    conn.execute("INSERT INTO parches_equipo SELECT * FROM viejos")
+    assert trim(conn, t="2026-T3").json()["legacy"] == 2 != trim(conn).json()["legacy"]
+
+
+def test_trimestre_sin_datos_es_404(conn):
+    assert trim(conn, t="2020-T1").status_code == 404
+
+
+def test_el_historico_se_lee_una_vez_por_version(conn):
+    cl = cliente(conn)
+    db = cl.app.state.riesgo_db
+    leidas, original = [], db.query
+    db.query = lambda sql, params=(): leidas.append(sql) or original(sql, params)
+    detalle = lambda: sum("vw_mfa_detalle" in q for q in leidas)   # noqa: E731
+    cl.get("/api/riesgo"), cl.get("/api/riesgo/trimestre"), cl.get("/api/riesgo/casos", params={"problema": "mfa_admin"})
+    assert detalle() == 1
+    conn.execute("UPDATE parches_equipo SET cargado_en = '2099-01-01 00:00:00'")   # recarga: hay que volver a leer
+    cl.get("/api/riesgo")
+    assert detalle() == 2
