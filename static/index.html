@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <title>AIOPS-Radar · Tablero de Riesgo TI</title>
-<link rel="stylesheet" href="/assets/app.2ab08be62d.css">
+<link rel="stylesheet" href="/assets/app.07369ece27.css">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -137,11 +137,12 @@
 </section>
 <section class="vista" id="vista-riesgo" role="tabpanel">
   <div class="tarjeta"><h3 style="margin:0 0 4px">Tablero de riesgo</h3>
-    <div class="nota-vista" style="margin:0">Cada línea es un problema abierto: <b>qué está mal, desde cuándo y qué hacer</b>. Pulsa el número para ver
+    <div class="nota-vista" style="margin:0">Cada línea es un problema abierto: <b>qué está mal, desde cuándo y qué hacer</b>. Pulsa una línea para ver
       los equipos o usuarios y de quién son. Lo excluido por excepción no aparece.</div></div>
   <div id="riesgo-error"></div>
   <div id="riesgo-fuentes"></div>
-  <div class="tarjeta"><h3>Problemas abiertos</h3><div id="grid-riesgo"></div></div>
+  <div class="tarjeta" id="riesgo-panel"><div class="skeleton" style="height:320px" aria-busy="true"></div></div>
+  <details class="tarjeta" id="riesgo-tabla"><summary>Ver los problemas como tabla (con CSV)</summary><div id="grid-riesgo"></div></details>
   <div class="tarjeta" id="riesgo-trimestre">
     <div class="tarjeta-cabecera"><h3>Resumen trimestral</h3>
       <div class="filtros" style="margin:0"><label class="etiqueta-campo" for="riesgo-t">Trimestre</label><select id="riesgo-t"></select>
@@ -164,6 +165,6 @@
 </section>
 </main>
 <footer>AIOPS-Radar · Tablero de Riesgo TI · Fuente: <span class="mono">AIOPS.dbo.vw_compliance_*</span> · Denominador: equipos vigentes en Active Directory · Un equipo cumple cuando tiene EPDR y agente de parches instalados y comunicando en los últimos 30 días.</footer>
-<script src="/assets/app.f51df62612.js" defer></script>
+<script src="/assets/app.6965ec26c9.js" defer></script>
 </body>
 </html>

@@ -6,6 +6,7 @@ publico hoy conserve sus casos. Una fuente sin vistas o sin datos sale null: nun
 from __future__ import annotations
 
 import threading
+from bisect import bisect_right
 from collections import Counter, defaultdict
 from typing import Literal, Optional
 
@@ -136,6 +137,24 @@ def _abiertos(fuentes: dict) -> dict[str, list[dict]]:
     return out
 
 
+def _serie(fuentes: dict, t: str) -> list[dict]:
+    """Casos abiertos por dia del trimestre. Empieza cuando todas las fuentes tienen datos (antes habria un salto
+    que no es real); un tenant que no publico un dia cuenta con su ultima captura."""
+    a, b = riesgo.limites(t)
+    partes = [(h, tenant, h.dias(tenant)) for h in filter(None, fuentes.values()) for tenant in list(h.fechas)]
+    partes = [x for x in partes if x[2][0] <= b]
+    if not partes:
+        return []
+    ini = max(a, max(dias[0] for _, _, dias in partes))
+    eje = sorted({d for _, _, dias in partes for d in dias if ini <= d <= b})
+    total: Counter = Counter()
+    for h, tenant, dias in partes:
+        abiertos = Counter(d for (tn, _, _), suyos in h.casos.items() if tn == tenant for d in suyos)
+        for d in eje:
+            total[d] += abiertos[dias[bisect_right(dias, d) - 1]]
+    return [{"fecha": d, "casos": total[d]} for d in eje]
+
+
 def _linea(codigo: str, **extra) -> dict:
     p = riesgo.PROBLEMAS[codigo]
     return {"codigo": codigo, "problema": codigo, "titulo": p.titulo, "gravedad": p.gravedad, "accion": p.accion, **extra}
@@ -169,7 +188,9 @@ def resumen(request: Request):
         info[nombre] = None if h is None else {"fecha": min(h.dias(t)[-1] for t in list(h.fechas)),
                                                "desde_datos": min(h.dias(t)[0] for t in list(h.fechas))}
     equipos = {c["caso"] for p, casos in abiertos.items() if riesgo.PROBLEMAS[p].familia != "mfa" for c in casos}
+    ultimo = max((d for h in filter(None, fuentes.values()) for dias in h.fechas.values() for d in dias), default=None)
     return {"fuentes": info, "equipos_distintos": len(equipos),
+            "serie": _serie(fuentes, riesgo.trimestre(ultimo)) if ultimo else [],
             "legacy": _legacy(db, s, info["parches"] and info["parches"]["fecha"]),
             "problemas": _ordenar([_linea(p, casos=len(c), desde=min(x["desde"] for x in c)) for p, c in abiertos.items()])}
 
@@ -247,6 +268,6 @@ def trimestre(request: Request, t: Optional[str] = Query(None, pattern=r"^\d{4}-
     return {"t": t, "disponibles": disponibles, "fuentes": {n: h is not None for n, h in fuentes.items()}, "comparable": any(i < f for i, f in rangos.values()),
             "inicio": min((i for i, _ in rangos.values()), default=None),
             "fin": max((f for _, f in rangos.values()), default=None),
-            "indicadores": _indicadores(request, db, s, rangos), "graves": bloque(graves), "resueltos": bloque(resueltos),
+            "serie": _serie(fuentes, t) if t else [], "indicadores": _indicadores(request, db, s, rangos), "graves": bloque(graves), "resueltos": bloque(resueltos),
             "salidos": bloque(salidos), "nuevos": bloque(nuevos),
             "legacy": _legacy(db, s, rangos.get(("parches", None), (None, None))[1])}

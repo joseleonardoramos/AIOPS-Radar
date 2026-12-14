@@ -137,11 +137,12 @@
 </section>
 <section class="vista" id="vista-riesgo" role="tabpanel">
   <div class="tarjeta"><h3 style="margin:0 0 4px">Tablero de riesgo</h3>
-    <div class="nota-vista" style="margin:0">Cada línea es un problema abierto: <b>qué está mal, desde cuándo y qué hacer</b>. Pulsa el número para ver
+    <div class="nota-vista" style="margin:0">Cada línea es un problema abierto: <b>qué está mal, desde cuándo y qué hacer</b>. Pulsa una línea para ver
       los equipos o usuarios y de quién son. Lo excluido por excepción no aparece.</div></div>
   <div id="riesgo-error"></div>
   <div id="riesgo-fuentes"></div>
-  <div class="tarjeta"><h3>Problemas abiertos</h3><div id="grid-riesgo"></div></div>
+  <div class="tarjeta" id="riesgo-panel"><div class="skeleton" style="height:320px" aria-busy="true"></div></div>
+  <details class="tarjeta" id="riesgo-tabla"><summary>Ver los problemas como tabla (con CSV)</summary><div id="grid-riesgo"></div></details>
   <div class="tarjeta" id="riesgo-trimestre">
     <div class="tarjeta-cabecera"><h3>Resumen trimestral</h3>
       <div class="filtros" style="margin:0"><label class="etiqueta-campo" for="riesgo-t">Trimestre</label><select id="riesgo-t"></select>

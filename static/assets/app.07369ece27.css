@@ -150,7 +150,45 @@ body:has(#vista-parches.activa)>footer{display:none}
 /* Riesgo: resumen trimestral */
 .riesgo-titulo{font-size:var(--t20);font-weight:500;margin-bottom:4px}
 #riesgo-resumen h4{font-size:var(--t14);font-weight:500;margin:20px 0 8px}#riesgo-resumen h5{font-size:var(--t14);font-weight:500;margin-bottom:4px}
-#riesgo-resumen th,#riesgo-resumen td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--borde)}
+#vista-riesgo .tarjeta{border-radius:20px;padding:28px}
+#riesgo-tabla summary{cursor:pointer;color:var(--gris)}#riesgo-tabla[open] summary{margin-bottom:12px}
+.punto{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:8px;background:currentColor;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.g-critico{color:var(--c-critico);stroke:var(--c-critico)}.g-alto{color:var(--c-atrasado);stroke:var(--c-atrasado)}
+.g-medio{color:var(--c-acento);stroke:var(--c-acento)}.g-serie{color:var(--c-texto)}
+.riesgo-grav{display:inline-flex;align-items:center}
+.riesgo-cabeza{display:flex;flex-wrap:wrap;gap:24px 48px;align-items:flex-end;justify-content:space-between}
+.riesgo-total{font-size:56px;line-height:1.05;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.riesgo-curva{margin:0;flex:1;min-width:260px;max-width:480px}.riesgo-curva svg{display:block;width:100%}
+.riesgo-curva figcaption{display:flex;justify-content:space-between;font-size:var(--t12);color:var(--gris)}
+.riesgo-curva .area{fill:var(--c-acento);opacity:.35;animation:riesgo-aparece .9s ease-out .3s backwards}
+.riesgo-curva .trazo{fill:none;stroke:var(--c-texto);stroke-width:2;stroke-linecap:round;stroke-dasharray:1;animation:riesgo-traza 1.1s ease-out}
+.riesgo-curva .fin{fill:var(--c-texto);stroke:var(--panel);stroke-width:2;animation:riesgo-aparece .3s ease-out .9s backwards}
+.riesgo-curva .toque{fill:transparent}.riesgo-curva .toque:hover{fill:rgba(38,39,39,.18)}
+.riesgo-cuerpo{display:grid;grid-template-columns:200px minmax(0,1fr);gap:40px;margin-top:28px;padding-top:28px;border-top:1px solid var(--borde)}
+.riesgo-cuerpo h3{margin-bottom:12px}
+.riesgo-dona{width:170px;display:block;animation:riesgo-gira .9s cubic-bezier(.2,.8,.2,1)}
+.riesgo-dona circle{fill:none;stroke-width:9;stroke-linecap:round}
+.riesgo-dona text{text-anchor:middle;font-size:11px;fill:var(--gris)}.riesgo-dona .cifra{font-size:30px;fill:var(--texto)}
+.riesgo-leyenda,.riesgo-barras,.riesgo-avance{list-style:none;padding:0;margin:12px 0 0}
+.riesgo-leyenda{max-width:170px}.riesgo-leyenda li{display:flex;justify-content:space-between;padding:4px 0}
+.riesgo-barras button,.riesgo-avance li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:2px 16px;align-items:center;width:100%;text-align:left;padding:10px 12px}
+.riesgo-barras button{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 40px}.riesgo-avance li{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 150px}.riesgo-avance li>span:nth-child(3){text-align:right}
+.riesgo-barras{margin:0 -12px}.riesgo-barras button{border:0;background:none;border-radius:12px;transition:background .15s}
+.riesgo-barras button:hover{background:rgba(214,205,165,.3)}
+.riesgo-barras b{min-width:32px;text-align:right;font-variant-numeric:tabular-nums}
+.detalle{grid-column:1/-1;font-size:var(--t12);color:var(--gris);padding-left:16px}
+.pista{display:block;position:relative;height:8px;border-radius:99px;background:rgba(38,39,39,.06);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pista i{display:block;height:8px;border-radius:99px;background:currentColor;transform-origin:left;animation:riesgo-crece .8s cubic-bezier(.2,.8,.2,1) backwards}
+.pista i.g-medio{box-shadow:inset 0 0 0 1px rgba(74,79,79,.5)}
+.pista em{position:absolute;top:-4px;height:16px;border-left:2px dashed var(--c-texto-2);transform:translateX(-2px)}
+.riesgo-avance li{padding:8px 0;border-bottom:1px solid var(--borde)}.riesgo-avance .detalle{padding-left:0}
+.riesgo-avance{margin-top:0}#riesgo-resumen .riesgo-curva{max-width:640px}
+@keyframes riesgo-crece{from{transform:scaleX(0)}}
+@keyframes riesgo-traza{from{stroke-dashoffset:1}}
+@keyframes riesgo-aparece{from{opacity:0}}
+@keyframes riesgo-gira{from{opacity:0;transform:rotate(-120deg) scale(.9)}}
+@media (max-width:760px){.riesgo-cuerpo{grid-template-columns:minmax(0,1fr)}
+  .riesgo-barras button,.riesgo-avance li{grid-template-columns:minmax(0,1fr) auto}.riesgo-barras .pista,.riesgo-avance .pista{grid-column:1/-1;order:3}}
 .riesgo-lista{list-style:none;padding:0;margin:0}.riesgo-lista li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--borde);font-size:var(--t14)}
 .riesgo-cambios{align-items:start}
 /* Imprimir solo el resumen: es lo que se presenta a la direccion */
@@ -162,5 +200,6 @@ body:has(#vista-parches.activa)>footer{display:none}
   body.imprime-riesgo #riesgo-trimestre{border:0;padding:0;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.imprime-riesgo #riesgo-trimestre .filtros,body.imprime-riesgo #riesgo-trimestre .tarjeta-cabecera{display:none}
   body.imprime-riesgo .riesgo-cambios{grid-template-columns:1fr}
+  body.imprime-riesgo *{animation:none!important}
   body.imprime-riesgo li,body.imprime-riesgo tr,body.imprime-riesgo .riesgo-cambios>div{break-inside:avoid}body.imprime-riesgo h4{break-after:avoid}
 }

@@ -235,3 +235,28 @@ def test_el_historico_se_lee_una_vez_por_version(conn):
     conn.execute("UPDATE parches_equipo SET cargado_en = '2099-01-01 00:00:00'")   # recarga: hay que volver a leer
     cl.get("/api/riesgo")
     assert detalle() == 2
+
+
+# ---- serie diaria para la curva
+def total(d):
+    return sum(p["casos"] for p in d["problemas"])
+
+
+def test_la_serie_termina_en_los_casos_abiertos_y_empieza_cuando_estan_todas_las_fuentes(conn):
+    d = cliente(conn).get("/api/riesgo").json()
+    fechas_serie = [p["fecha"] for p in d["serie"]]
+    assert fechas_serie == sorted(set(fechas_serie)) and len(fechas_serie) > 1
+    assert d["serie"][-1] == {"fecha": HOY.isoformat(), "casos": total(d)}
+    # antes de que exista parches o MFA la curva daria un salto que no es real
+    assert fechas_serie[0] == max(f["desde_datos"] for f in d["fuentes"].values())
+
+
+def test_el_tenant_que_no_publico_hoy_sigue_contando_en_la_serie(conn):
+    conn.execute("DELETE FROM mfa_usuarios WHERE tenant = 'bona' AND snapshot_date = ?", (HOY.isoformat(),))
+    d = cliente(conn).get("/api/riesgo").json()
+    assert d["serie"][-1] == {"fecha": HOY.isoformat(), "casos": total(d)}
+
+
+def test_el_trimestre_trae_su_serie(conn):
+    s = trim(conn).json()["serie"]
+    assert s and all("2026-10-01" <= p["fecha"] <= "2026-12-31" for p in s)

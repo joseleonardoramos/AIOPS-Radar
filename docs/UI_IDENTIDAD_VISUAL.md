@@ -59,5 +59,6 @@ estados con los colores aprobados en §3; ejes y rejilla `#4a4f4f` con transpare
   drill-down de cada número, `html`/`raw()`, `DataGrid`/`VTable`, `Api`.
 - No cambiar ids ni textos de los que dependen `tests/e2e/run_e2e.py` y `tests/test_api.py`
   sin actualizar esas pruebas en el mismo cambio (el E2E verifica, entre otros, el color del semáforo).
-- Sin gradientes, brillos, emojis como etiqueta ni animaciones decorativas.
+- Sin gradientes, brillos ni emojis como etiqueta. Sin animaciones decorativas, salvo la entrada de los gráficos de la
+  pestaña Riesgo (pedida por el usuario el 2026-12-14): corta, una sola vez y apagada con `prefers-reduced-motion`.
 - Nombre visible: **AIOPS-Radar · Tablero de Riesgo TI**.
