@@ -107,6 +107,19 @@ def test_etag_y_304(client):
     assert client.get("/api/kpi", headers={"If-None-Match": f'W/"x", {tag}'}).status_code == 304
 
 
+def test_actualizar_el_codigo_cambia_el_etag(monkeypatch, client):
+    """Con los mismos datos, una version nueva no puede responder 304: el navegador se quedaria con la forma vieja."""
+    from app import middleware
+    tag = client.get("/api/kpi").headers["etag"]
+    monkeypatch.setattr(middleware, "CODIGO", "otra-version")
+    assert client.get("/api/kpi", headers={"If-None-Match": tag}).status_code == 200
+
+
+def test_riesgo_no_usa_la_huella_de_compliance(client):
+    """Su respuesta cambia al recargar parches, que esa huella no ve (ya cachea en el servidor)."""
+    assert "etag" not in client.get("/api/riesgo").headers
+
+
 def test_304_no_ejecuta_el_handler():
     cfg, factory, db, svc = make_stack()
     c = TestClient(create_app(cfg, svc))

@@ -7,6 +7,7 @@ import logging
 import secrets
 import time
 import uuid
+from pathlib import Path
 
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
@@ -21,16 +22,20 @@ log = logging.getLogger("compliance.access")
 PUBLICAS_LOGIN = {"/healthz", "/readyz", "/api/login", "/api/sesion"}
 PROTEGIDAS_LOGIN = ("/api/", "/docs", "/redoc", "/openapi.json")   # lo demas (estaticos) no lleva datos
 SIN_ETAG = {"/api/salud", "/api/diagnostico", "/api/sesion"}   # la sesion depende de la cookie, no de la version de datos
-SIN_ETAG_PREFIJOS = ("/api/exportar/", "/api/mfa/", "/api/parches/", "/api/excepciones", "/api/gestion/")   # su version no sale de vw_estado_pipeline
+SIN_ETAG_PREFIJOS = ("/api/exportar/", "/api/mfa/", "/api/parches/", "/api/excepciones", "/api/gestion/", "/api/riesgo")   # su version no sale de vw_estado_pipeline
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
        "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 CSP_DOCS = ("default-src 'self' https://cdn.jsdelivr.net; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
             "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https://fastapi.tiangolo.com; frame-ancestors 'none'")
 
 
+# huella del codigo: tras actualizar, con los mismos datos, el navegador no debe conservar la respuesta vieja
+CODIGO = hashlib.sha1(b"".join(f.read_bytes() for f in sorted(Path(__file__).parent.rglob("*.py")))).hexdigest()[:8]
+
+
 def _etag(version_tag: str, path: str, query: str) -> str:
     q = "&".join(sorted(query.split("&"))) if query else ""
-    return f'W/"{hashlib.sha1(f"{version_tag}|{path}|{q}".encode()).hexdigest()[:20]}"'
+    return f'W/"{hashlib.sha1(f"{CODIGO}|{version_tag}|{path}|{q}".encode()).hexdigest()[:20]}"'
 
 
 def _coincide(header: str | None, tag: str) -> bool:
