@@ -16,7 +16,11 @@
 
   const nombreTrimestre = t => t ? `${t.slice(-1)}.º trimestre de ${t.slice(0, 4)}` : '';
   const pct = v => v == null ? '—' : `${fmtPct(v)} %`;
-  const cambio = i => i.inicio == null || i.fin == null ? '—' : `${i.fin >= i.inicio ? '▲ +' : '▼ '}${fmtPct(i.fin - i.inicio)}`;
+  const cambio = i => {   /* solo la flecha lleva color; el signo del número lo dice también sin color */
+    if (i.inicio == null || i.fin == null) return '—';
+    const d = i.fin - i.inicio;
+    return html`${d ? html`<span class="${d > 0 ? 'riesgo-sube' : 'riesgo-baja'}">${d > 0 ? '▲' : '▼'}</span>` : '='} ${d > 0 ? '+' : ''}${fmtPct(d)}`;
+  };
   const lineas = (filas, vacio) => filas.length
     ? html`<ul class="riesgo-lista">${filas.map(f => html`<li><span>${etiqueta(f.gravedad)} ${f.titulo}</span><b>${fmtN(f.casos)}</b></li>`)}</ul>`
     : html`<p class="nota-vista">${vacio}</p>`;

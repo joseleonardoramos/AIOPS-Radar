@@ -127,6 +127,14 @@ def main():
             check("riesgo: la barra abre sus casos", str(api["problemas"][0]["casos"]) in pg.inner_text(".modal .contador"))
             pg.keyboard.press("Escape")
 
+            pg.wait_for_selector("#riesgo-resumen .riesgo-avance")
+            t = pg.request.get(BASE + "/api/riesgo/trimestre").json()
+            comparables = [i for i in t["indicadores"] if i["desde"] < i["hasta"]]
+            check("riesgo: flecha roja si bajo, verde si subio",
+                  (pg.locator("#riesgo-resumen .riesgo-baja").count(), pg.locator("#riesgo-resumen .riesgo-sube").count()) ==
+                  (sum(i["fin"] < i["inicio"] for i in comparables), sum(i["fin"] > i["inicio"] for i in comparables))
+                  and any(i["fin"] != i["inicio"] for i in comparables))
+
             def finge(cambios):                  # respuestas que el mundo falso no puede producir
                 pg.route("**/api/riesgo", lambda r: r.fulfill(json={**api, **cambios}))
                 pg.click("#btn-refrescar")

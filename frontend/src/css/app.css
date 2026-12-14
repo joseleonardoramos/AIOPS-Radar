@@ -156,6 +156,7 @@ body:has(#vista-parches.activa)>footer{display:none}
 .g-critico{color:var(--c-critico);stroke:var(--c-critico)}.g-alto{color:var(--c-atrasado);stroke:var(--c-atrasado)}
 .g-medio{color:var(--c-acento);stroke:var(--c-acento)}.g-serie{color:var(--c-texto)}
 .riesgo-grav{display:inline-flex;align-items:center}
+.riesgo-sube{color:var(--c-al-dia)}.riesgo-baja{color:var(--c-critico)}
 .riesgo-cabeza{display:flex;flex-wrap:wrap;gap:24px 48px;align-items:flex-end;justify-content:space-between}
 .riesgo-total{font-size:56px;line-height:1.05;letter-spacing:-1px;font-variant-numeric:tabular-nums}
 .riesgo-curva{margin:0;flex:1;min-width:260px;max-width:480px}.riesgo-curva svg{display:block;width:100%}
