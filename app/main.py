@@ -47,6 +47,8 @@ def create_app(settings: Settings | None = None, service: Compliance | None = No
     app.include_router(parches_router)
     from .excepciones_routes import router as excepciones_router
     app.include_router(excepciones_router)
+    from .riesgo_routes import router as riesgo_router
+    app.include_router(riesgo_router)
     from .gestion_routes import router as gestion_router
     app.include_router(gestion_router)
     app.state.gestion_db = make_gestion_database(s)     # None: gestion apagada (sin GESTION_SQL_USUARIO o demo)
