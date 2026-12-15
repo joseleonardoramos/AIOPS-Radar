@@ -84,8 +84,12 @@ def main():
             pg.wait_for_selector("#grid-cola .vt-row")
             n_cola = int(pg.inner_text("#grid-cola .contador").split(" de ")[0])
             pg.click("nav [data-vista=panorama]")
-            pg.wait_for_timeout(500)
-            check("con fecha pasada la cola = equipos incumpliendo de ESE dia", n_cola == int(pg.inner_text("#kpi-incumplen").replace(".", "")), f"{n_cola}")
+            incumplen = lambda: int(pg.inner_text("#kpi-incumplen").replace(".", ""))   # noqa: E731
+            for _ in range(100):             # el Panorama termina de cargar cuando termina: se espera al numero (max 10 s), no 500 ms
+                if incumplen() == n_cola:
+                    break
+                pg.wait_for_timeout(100)
+            check("con fecha pasada la cola = equipos incumpliendo de ESE dia", n_cola == incumplen(), f"cola {n_cola}, panorama {incumplen()}")
             pg.click("[data-action=fecha-hoy]")
             pg.wait_for_timeout(500)
             pg.click("nav [data-vista=diferencias]")
