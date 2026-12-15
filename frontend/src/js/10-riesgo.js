@@ -10,6 +10,7 @@
   const ORDEN = { 'Crítico': 0, 'Alto': 1, 'Medio': 2 };
   const GRAV = { 'Crítico': 'g-critico', 'Alto': 'g-alto', 'Medio': 'g-medio' };   /* nunca solo color: siempre con la palabra */
   const FUENTE = { equipos: 'equipos', parches: 'parches', mfa: 'MFA' };
+  const EMPRESAS = { catador: 'El Catador', bona: 'Bona' };
   const fecha = f => f ? fmtFecha(f, 'media') : '—';
   const etiqueta = g => html`<span class="riesgo-grav"><i class="riesgo-punto ${GRAV[g]}"></i>${g}</span>`;
 
@@ -44,10 +45,10 @@
       ${pts.map(([x, y, p]) => html`<circle class="toque" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7"><title>${fecha(p.fecha)}: ${p.casos} casos</title></circle>`)}
     </svg><figcaption><span>${fmtFecha(uno.fecha, 'corta')}</span><span>${fmtFecha(ult.fecha, 'corta')}</span></figcaption></figure>`;
   }
-  const variacion = serie => {
+  const variacion = (serie, f = fecha) => {
     if (serie.length < 2) return '';
     const d = serie[serie.length - 1].casos - serie[0].casos;
-    return `${d ? `${fmtN(Math.abs(d))} ${d < 0 ? 'menos' : 'más'} que` : 'Igual que'} el ${fecha(serie[0].fecha)}`
+    return `${d ? `${fmtN(Math.abs(d))} ${d < 0 ? 'menos' : 'más'} que` : 'Igual que'} el ${f(serie[0].fecha)}`
       + (d < 0 ? ' (incluye los que salieron del alcance)' : '');   /* excluir o deshabilitar no es arreglar */
   };
   function dona(porGravedad, total) {
@@ -88,6 +89,8 @@
       <span class="detalle">${hay ? `${pct(i.inicio)} el ${fmtFecha(i.desde, 'corta')}` : `un solo día de datos (${fmtFecha(i.desde, 'corta')})`} · meta ${pct(i.meta)}</span></li>`;
   };
   const suma = filas => filas.reduce((n, f) => n + f.casos, 0);
+  const aceptados = d => d.legacy == null ? '— (sin datos de parches)' : d.legacy ? `${fmtN(d.legacy)} ${d.legacy === 1 ? 'equipo legacy' : 'equipos legacy'} fuera del indicador de parches.` : 'Ninguno registrado.';
+  const SIN_COMPARAR = 'Todavía no hay con qué comparar: este trimestre tiene un solo día de datos.';
   const cifra = (n, titulo, nota) => html`<div><div class="riesgo-cifra">${fmtN(n)}</div><div>${titulo}</div><div class="nota-vista">${nota}</div></div>`;
 
   const COLS = [{ key: 'gravedad', label: 'Gravedad' }, { key: 'titulo', label: 'Problema' }, { key: 'casos', label: 'Casos' },
@@ -95,12 +98,14 @@
 
   const Riesgo = {
     id: 'riesgo', token: 0, key: null, datos: null, vista: 'hoy',
+    empresa: () => $('#riesgo-empresa').value,
+    de() { return this.empresa() ? ` de ${EMPRESAS[this.empresa()]}` : ''; },
     async activate(force) {
-      const k = A.store.get().snapshot || '';
+      const k = `${A.store.get().snapshot || ''}|${this.empresa()}`;
       if (!force && this.key === k) return;
       const t = ++this.token;
       try {
-        const d = await Api.get('/api/riesgo', null, { channel: 'riesgo' });
+        const d = await Api.get('/api/riesgo', { empresa: this.empresa() || null }, { channel: 'riesgo' });
         if (t !== this.token) return;
         this.key = k; this.datos = d; this.render(d);
         setHTML($('#riesgo-error'), '');
@@ -114,7 +119,7 @@
     render(d) {
       const con = Object.entries(d.fuentes).filter(([, f]) => f);
       const sin = Object.entries(d.fuentes).filter(([, f]) => !f);
-      setHTML($('#riesgo-fuentes'), html`${sin.length ? html`<div class="aviso warn" role="status">Sin datos de ${sin.map(([n]) => FUENTE[n]).join(', ')}: sus problemas no aparecen en la lista.</div>` : ''}
+      setHTML($('#riesgo-fuentes'), html`${sin.length ? html`<div class="aviso warn" role="status">Sin datos de ${sin.map(([n]) => FUENTE[n]).join(', ')}${this.de()}: sus problemas no aparecen en la lista.</div>` : ''}
         ${con.length ? html`<div class="nota-vista"><b>${fmtN(d.equipos_distintos)}</b> equipos distintos con algún problema.
           ${con.map(([n, f]) => ` ${FUENTE[n]}: al ${fecha(f.fecha)}, datos desde el ${fecha(f.desde_datos)}.`)}</div>` : ''}`);
       $('#riesgo-acc-hoy').disabled = !con.length;
@@ -129,7 +134,7 @@
     async trimestre() {
       const sel = $('#riesgo-t');
       try {
-        const d = await Api.get('/api/riesgo/trimestre', { t: sel.value || null }, { channel: 'riesgo-t' });
+        const d = await Api.get('/api/riesgo/trimestre', { t: sel.value || null, empresa: this.empresa() || null }, { channel: 'riesgo-t' });
         setHTML(sel, html`${d.disponibles.map(t => html`<option value="${t}">${nombreTrimestre(t)}</option>`)}`);
         sel.value = d.t || '';
         this.resumen(d);
@@ -138,28 +143,70 @@
       }
     },
     resumen(d) {
+      this.reporte(d);
       if (!d.t) { setHTML($('#riesgo-resumen'), '<div class="vacio">Sin datos</div>'); return; }
       const faltan = Object.entries(d.fuentes).filter(([, hay]) => !hay).map(([n]) => FUENTE[n]);   /* va dentro: se imprime */
-      const sinComparar = 'Todavía no hay con qué comparar: este trimestre tiene un solo día de datos.';
       setHTML($('#riesgo-resumen'), html`
         <h2 class="riesgo-titulo">Riesgo TI · ${nombreTrimestre(d.t)}</h2>
         <p class="nota-vista">Hasta el ${fecha(d.fin)}. Cada indicador compara desde su primer día con datos en el trimestre. Barra: al final · línea discontinua: meta.</p>
-        ${faltan.length ? html`<div class="aviso warn" role="status">Sin datos de ${faltan.join(', ')}: este resumen está incompleto.</div>` : ''}
+        ${faltan.length ? html`<div class="aviso warn" role="status">Sin datos de ${faltan.join(', ')}${this.de()}: este resumen está incompleto.</div>` : ''}
         <ul class="riesgo-avance">${d.indicadores.map(avance)}</ul>
         <div class="riesgo-fila">
           ${d.serie.length < 2 ? '' : html`<div class="tarjeta"><h4>Casos abiertos en el trimestre</h4>
             <p class="nota-vista">${fmtN(d.serie[d.serie.length - 1].casos)} al final. ${variacion(d.serie)}.</p>${curva(d.serie)}</div>`}
           <div class="tarjeta"><h4>Qué cambió</h4>
             ${d.comparable ? html`<div class="riesgo-cifras">${cifra(suma(d.resueltos), 'Resueltos', 'arreglados')}${cifra(suma(d.nuevos), 'Nuevos', 'aparecieron')}
-              ${cifra(suma(d.salidos), 'Salidos', 'deshabilitados o excluidos: no son un logro')}</div>` : html`<p class="nota-vista">${sinComparar}</p>`}
+              ${cifra(suma(d.salidos), 'Salidos', 'deshabilitados o excluidos: no son un logro')}</div>` : html`<p class="nota-vista">${SIN_COMPARAR}</p>`}
             <h4>Riesgos aceptados</h4>
-            <p>${d.legacy == null ? '— (sin datos de parches)' : d.legacy ? `${fmtN(d.legacy)} ${d.legacy === 1 ? 'equipo legacy' : 'equipos legacy'} fuera del indicador de parches.` : 'Ninguno registrado.'}</p></div></div>
+            <p>${aceptados(d)}</p></div></div>
         <details class="tarjeta" id="riesgo-detalle"><summary>Ver el detalle por problema</summary>
           <h4>Lo más grave que sigue abierto</h4>${lineas(d.graves, 'Sin problemas críticos ni altos.')}
           ${d.comparable ? html`<div class="grid g3 riesgo-cambios">
             <div><h5>Resueltos</h5>${lineas(d.resueltos, 'Ninguno.')}</div>
             <div><h5>Salidos del alcance</h5>${lineas(d.salidos, 'Ninguno.')}</div>
             <div><h5>Nuevos</h5>${lineas(d.nuevos, 'Ninguno.')}</div></div>` : ''}</details>`);
+    },
+    /* Reporte ejecutivo: una hoja A4 dibujada para papel con los mismos datos del resumen. En pantalla no se ve (display:none). */
+    reporte(d) {
+      const el = $('#riesgo-reporte'), emp = EMPRESAS[this.empresa()], dia = f => `${fmtFecha(f, 'corta')} ${f.slice(0, 4)}`;   /* sin día de la semana: es papel */
+      if (!d.t || !Object.values(d.fuentes).some(Boolean)) { setHTML(el, ''); return; }
+      const total = Object.values(d.abiertos).reduce((n, v) => n + v, 0), crit = d.abiertos['Crítico'] || 0, medios = d.abiertos['Medio'] || 0;
+      const cambioTotal = d.serie.length > 1 ? d.serie[d.serie.length - 1].casos - d.serie[0].casos : null;
+      const titular = cambioTotal == null ? `${emp ? `En ${emp} hay` : 'Hay'} ${fmtN(total)} casos de riesgo abiertos.`
+        : `${emp ? `En ${emp} el riesgo abierto` : 'El riesgo abierto'} ${cambioTotal < 0 ? 'bajó' : cambioTotal > 0 ? 'subió' : 'se mantuvo'}`
+          + (crit ? `${cambioTotal <= 0 ? ', pero' : ' y'} ${crit === 1 ? 'sigue 1 caso crítico que pide' : `siguen ${fmtN(crit)} casos críticos que piden`} acción.` : ', y no quedan casos críticos.');
+      const fila = i => {
+        const hay = i.desde < i.hasta, ancho = v => Math.min(100, Math.max(0, v || 0)).toFixed(1);
+        return html`<div class="rp-fila"><span>${i.nombre}</span><div class="rp-via"><b style="width:${ancho(i.fin)}%"></b><u style="left:${ancho(i.meta)}%"></u></div>
+          <span class="rp-pct">${pct(i.fin)}</span><span class="rp-dif">${hay ? cambio(i) : ''}</span></div>`;
+      };
+      const resto = d.graves.slice(6), mas = [];
+      if (resto.length) mas.push(`${resto.length} ${resto.length === 1 ? 'problema crítico o alto más' : 'problemas críticos o altos más'} (${fmtN(suma(resto))} casos)`);
+      if (medios) mas.push(`${fmtN(medios)} casos medios`);
+      const faltan = Object.entries(d.fuentes).filter(([, hay]) => !hay).map(([n]) => FUENTE[n]);
+      setHTML(el, html`
+        <div class="rp-mast"><span>${emp || 'El Catador, S.A. y Bona'} · Infraestructura TI</span>
+          <span>Reporte de riesgo${emp ? ` de ${emp}` : ''} · ${nombreTrimestre(d.t)} · datos al ${dia(d.fin)}</span></div>
+        <h1 class="rp-titular">${titular}</h1>
+        <p class="rp-baja">${fmtN(total)} casos abiertos${cambioTotal == null ? '' : `, ${variacion(d.serie, dia)}`}.
+          ${faltan.length ? `Sin datos de ${faltan.join(', ')}${this.de()}: el reporte está incompleto.` : ''}</p>
+        <div class="rp-dos"><div><div class="rp-sec">Cumplimiento contra la meta · cambio desde el inicio del trimestre</div>
+            ${d.indicadores.map(fila)}
+            <p class="rp-tenue">Línea vertical: meta. Cada indicador compara desde su primer día con datos.</p></div>
+          <div><div class="rp-sec">Casos abiertos</div><div class="rp-gran">${fmtN(total)}</div>
+            <div class="rp-gravedad">${Object.keys(ORDEN).filter(g => d.abiertos[g]).map(g => html`<i class="${GRAV[g]}" style="flex:${d.abiertos[g]}"></i>`)}</div>
+            <div class="rp-leyenda">${Object.keys(ORDEN).map(g => html`<span><i class="riesgo-punto ${GRAV[g]}"></i>${fmtN(d.abiertos[g] || 0)} ${{ 'Crítico': 'crítico', 'Alto': 'alto', 'Medio': 'medio' }[g]}${d.abiertos[g] === 1 ? '' : 's'}</span>`)}</div>
+            ${curva(d.serie)}</div></div>
+        <div class="rp-dos rp-abajo"><div><div class="rp-sec">Lo que pide acción primero</div>
+            ${d.graves.length ? d.graves.slice(0, 6).map(g => html`<div class="rp-grave"><div><i class="riesgo-punto ${GRAV[g.gravedad]}"></i>${g.titulo}
+              <div class="rp-tenue rp-sangria">${g.accion}</div></div><b>${fmtN(g.casos)}</b></div>`) : html`<p>Sin problemas críticos ni altos.</p>`}
+            ${mas.length ? html`<p class="rp-tenue">Y ${mas.join(' y ')}. El detalle está en el tablero.</p>` : ''}</div>
+          <div><div class="rp-sec">Movimiento del trimestre</div>
+            ${d.comparable ? html`<div class="rp-mov"><div><span class="n">${fmtN(suma(d.resueltos))}</span>resueltos</div><div><span class="n">${fmtN(suma(d.nuevos))}</span>nuevos</div>
+              <div><span class="n">${fmtN(suma(d.salidos))}</span>salidos</div></div>
+              <p class="rp-tenue">Salidos: equipos deshabilitados o con excepción. No cuentan como un logro.</p>` : html`<p class="rp-tenue">${SIN_COMPARAR}</p>`}
+            <div class="rp-sec rp-aparte">Riesgos aceptados</div><p>${aceptados(d)}</p></div></div>
+        <div class="rp-pie"><span>Generado el ${dia(isoLocal(new Date()))} · AIOPS-Radar · vistas de detalle de compliance, parches y MFA</span><span>Confidencial · uso interno</span></div>`);
     },
     casos(codigo) {
       const p = this.datos.problemas.find(x => x.codigo === codigo), mfa = codigo.startsWith('mfa_');
@@ -173,7 +220,7 @@
           { key: 'desde', label: 'Desde', width: '1fr', val: r => r.desde, html: r => fecha(r.desde) },
           { key: 'accion', label: 'Qué hacer', width: '1.8fr', val: () => p.accion },
         ],
-        load: () => Api.get('/api/riesgo/casos', { problema: codigo }, { channel: 'riesgo-x' }),
+        load: () => Api.get('/api/riesgo/casos', { problema: codigo, empresa: this.empresa() || null }, { channel: 'riesgo-x' }),
       });
     },
   };
@@ -186,17 +233,14 @@
     else if (b.dataset.action === 'riesgo-retry') Riesgo.activate(true);
     else if (b.dataset.action === 'riesgo-imprimir') window.print();
   });
-  document.addEventListener('change', e => { if (e.target.id === 'riesgo-t') Riesgo.trimestre(); });
+  document.addEventListener('change', e => {
+    if (e.target.id === 'riesgo-t') Riesgo.trimestre(); else if (e.target.id === 'riesgo-empresa') { $('#riesgo-t').value = ''; Riesgo.activate(true); }   /* cada empresa tiene sus trimestres */
+  });
   /* la hoja de impresión solo aplica con la pestaña Riesgo a la vista */
-  /* el papel lleva todo: el detalle plegado se abre al imprimir y vuelve a como estaba */
   window.addEventListener('beforeprint', () => {
     document.body.classList.toggle('imprime-riesgo', $('#vista-riesgo').classList.contains('activa') && !$('#riesgo-trimestre').hidden);
-    const d = $('#riesgo-detalle'); if (d) { d.dataset.cerrado = String(!d.open); d.open = true; }
   });
-  window.addEventListener('afterprint', () => {
-    document.body.classList.remove('imprime-riesgo');
-    const d = $('#riesgo-detalle'); if (d && d.dataset.cerrado === 'true') d.open = false;
-  });
+  window.addEventListener('afterprint', () => document.body.classList.remove('imprime-riesgo'));
 
   A.Views = A.Views || {};
   A.Views.riesgo = Riesgo;

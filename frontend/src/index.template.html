@@ -137,6 +137,8 @@
 <section class="vista" id="vista-riesgo" role="tabpanel">
   <div class="riesgo-barra">
     <h2>Riesgo</h2>
+    <span class="riesgo-empresa"><label class="etiqueta-campo" for="riesgo-empresa">Empresa</label>
+      <select id="riesgo-empresa"><option value="">Todas</option><option value="catador">El Catador</option><option value="bona">Bona</option></select></span>
     <div class="seg" role="group" aria-label="Periodo">
       <button type="button" data-action="riesgo-vista" data-v="hoy" aria-pressed="true">Hoy</button>
       <button type="button" data-action="riesgo-vista" data-v="trimestre" aria-pressed="false">Trimestre</button></div>
@@ -150,6 +152,7 @@
     <div class="riesgo-hoy" id="riesgo-panel"><div class="tarjeta skeleton" style="height:320px" aria-busy="true"></div></div>
     <div id="riesgo-fuentes"></div></div>
   <div id="riesgo-trimestre" hidden><div id="riesgo-resumen"><div class="skeleton" style="height:160px" aria-busy="true"></div></div></div>
+  <div id="riesgo-reporte" class="reporte"></div>
   <footer class="pie-vista">Fuente: las vistas de detalle de compliance, parches y MFA · Desde = primer día de la racha actual con datos · Lo excluido por excepción no aparece.</footer>
 </section>
 <section class="vista" id="vista-excepciones" role="tabpanel">

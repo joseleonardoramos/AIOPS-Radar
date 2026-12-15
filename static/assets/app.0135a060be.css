@@ -205,14 +205,34 @@ body:has(#vista-parches.activa)>footer{display:none}
 @media (max-width:760px){.riesgo-barras button{grid-template-columns:minmax(0,1fr) auto;height:auto;padding:10px 12px;gap:6px 16px}.riesgo-barras .pista{grid-column:1/-1;order:3}.riesgo-acciones{margin-left:0;width:100%}.riesgo-avance{grid-template-columns:minmax(0,1fr)}}
 .riesgo-lista{list-style:none;padding:0;margin:0}.riesgo-lista li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--borde);font-size:var(--t14)}
 .riesgo-cambios{align-items:start}
-/* Imprimir solo el resumen: es lo que se presenta a la direccion */
+/* Reporte ejecutivo: una hoja A4 dibujada para papel (no es el resumen de pantalla); en pantalla no se ve */
+.reporte{display:none}
+.riesgo-empresa{display:flex;align-items:center;gap:8px}
+@page reporte{size:A4;margin:0}
 @media print{
-  @page{size:A4;margin:14mm}
   /* display, no visibility: lo oculto no deja hueco ni paginas en blanco */
-  body.imprime-riesgo>:not(main),body.imprime-riesgo main>:not(#vista-riesgo),body.imprime-riesgo #vista-riesgo>:not(#riesgo-trimestre){display:none}
+  body.imprime-riesgo>:not(main),body.imprime-riesgo main>:not(#vista-riesgo),body.imprime-riesgo #vista-riesgo>:not(#riesgo-reporte){display:none}
   body.imprime-riesgo main{max-width:none;padding:0;margin:0}
-  body.imprime-riesgo #riesgo-trimestre{border:0;padding:0;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  body.imprime-riesgo .riesgo-cambios{grid-template-columns:1fr}
-  body.imprime-riesgo *{animation:none!important}
-  body.imprime-riesgo li,body.imprime-riesgo tr,body.imprime-riesgo .riesgo-cambios>div,body.imprime-riesgo .tarjeta{break-inside:avoid}body.imprime-riesgo h4{break-after:avoid}
+  body.imprime-riesgo *{animation:none!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.imprime-riesgo .reporte{display:block;page:reporte;width:210mm;height:296mm;padding:14mm 16mm 12mm;position:relative;overflow:hidden;
+    font:9pt/1.4 var(--f-sans);color:var(--c-texto);font-variant-numeric:tabular-nums;background:#fff}
+  .reporte .rp-tenue{color:var(--c-texto-2);font-size:7.5pt}
+  .reporte .rp-mast{display:flex;justify-content:space-between;font-size:8pt;color:var(--c-texto-2);padding-bottom:2.5mm;border-bottom:.3mm solid var(--c-texto)}
+  .reporte .rp-titular{font-size:24pt;font-weight:500;letter-spacing:-.4pt;line-height:1.2;margin:9mm 0 3mm;max-width:160mm}
+  .reporte .rp-baja{font-size:10pt;color:var(--c-texto-2);margin-bottom:10mm}
+  .reporte .rp-dos{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:10mm}.reporte .rp-abajo{margin-top:12mm}
+  .reporte .rp-sec{font-size:8pt;color:var(--c-texto-2);margin-bottom:2mm;padding-bottom:1.5mm;border-bottom:.2mm solid rgba(38,39,39,.25)}.reporte .rp-aparte{margin-top:9mm}
+  .reporte .rp-fila{display:grid;grid-template-columns:34mm minmax(0,1fr) 24mm 15mm;gap:3mm;align-items:center;height:12.5mm;border-bottom:.2mm solid rgba(38,39,39,.1)}
+  .reporte .rp-pct{text-align:right;font-size:13pt;white-space:nowrap}.reporte .rp-dif{text-align:right;font-size:8pt;white-space:nowrap}
+  .reporte .rp-via{height:2.2mm;border-radius:9mm;background:rgba(38,39,39,.1);position:relative}
+  .reporte .rp-via b{display:block;height:2.2mm;border-radius:9mm;background:var(--c-texto)}
+  .reporte .rp-via u{position:absolute;top:-1.2mm;height:4.6mm;border-left:.4mm solid var(--c-texto);text-decoration:none}
+  .reporte .rp-gran{font-size:44pt;letter-spacing:-1.5pt;line-height:1}
+  .reporte .rp-gravedad{display:flex;height:3mm;border-radius:9mm;overflow:hidden;gap:.6mm;margin:4mm 0 2mm}.reporte .rp-gravedad i{background:currentColor}
+  .reporte .rp-leyenda{display:flex;justify-content:space-between;font-size:8pt}.reporte .riesgo-punto{width:1.8mm;height:1.8mm;margin-right:1.5mm}
+  .reporte .riesgo-curva{margin-top:9mm}.reporte .riesgo-curva figcaption{font-size:7pt}
+  .reporte .rp-grave{display:grid;grid-template-columns:minmax(0,1fr) 9mm;gap:3mm;padding:1.8mm 0;border-bottom:.2mm solid rgba(38,39,39,.1)}
+  .reporte .rp-grave b{font-weight:400;text-align:right;font-size:10pt}.reporte .rp-sangria{padding-left:3.3mm}
+  .reporte .rp-mov{display:flex;gap:8mm;margin:1mm 0 3mm;font-size:7.5pt;color:var(--c-texto-2)}.reporte .rp-mov .n{display:block;font-size:30pt;letter-spacing:-.5pt;line-height:1.1;color:var(--c-texto)}
+  .reporte .rp-pie{position:absolute;left:16mm;right:16mm;bottom:9mm;display:flex;justify-content:space-between;font-size:7pt;color:var(--c-texto-2);border-top:.2mm solid rgba(38,39,39,.25);padding-top:2mm}
 }

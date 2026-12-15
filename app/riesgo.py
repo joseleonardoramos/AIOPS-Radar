@@ -5,9 +5,19 @@ Clasifica filas que ya traen las vistas de detalle; no recalcula si algo cumple.
 from __future__ import annotations
 
 import datetime as dt
+import os
 from typing import NamedTuple, Optional
 
 from .mfa_routes import CLASES
+
+
+#: claves de empresa = claves de tenant de MFA (MFA_TENANTS); un equipo es de Bona si su nombre empieza por uno de estos prefijos
+EMPRESAS = ("catador", "bona")
+PREFIJOS_BONA = tuple(x.strip().upper() for x in os.environ.get("EMPRESA_BONA_PREFIJOS", "BONA,BN").strip("\"' ").split(",") if x.strip())
+
+
+def empresa_de_host(host: str, prefijos_bona: tuple = PREFIJOS_BONA) -> str:
+    return "bona" if (host or "").upper().startswith(prefijos_bona) else "catador"
 
 
 class Problema(NamedTuple):

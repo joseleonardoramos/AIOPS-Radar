@@ -316,7 +316,12 @@ riesgos con tratamiento; riesgo aceptado ≠ eliminado; puntuación ponderada al
 codificados sin validar.
 **Entrega 1 hecha en código (rama `fase-riesgo-entrega1`, falta validarla con datos reales):** pestaña «Riesgo» de solo lectura
 (12 problemas fijos, casos con CSV y resumen trimestral para imprimir). Reglas en `app/riesgo.py`, API en `app/riesgo_routes.py`;
-sin SQL nuevo. Entrega 2 pendiente: seguimiento (responsable, estado, fecha). Diseño en
+sin SQL nuevo. Entrega 2 pendiente: seguimiento (responsable, estado, fecha).
+**Por empresa y reporte A4 (rama `fase-riesgo-empresa`, falta validarla con datos reales):** selector «Empresa» (Todas · El Catador · Bona) en la pestaña Riesgo;
+`?empresa=catador|bona` en `/api/riesgo`, `/casos` y `/trimestre`. MFA ya viene por tenant (claves `catador` y `bona`); un equipo es de Bona si su nombre
+empieza por un prefijo de `EMPRESA_BONA_PREFIJOS` (`BONA,BN`), el resto es de El Catador (`riesgo.empresa_de_host`). Sin datos de una fuente en esa empresa sale «Sin datos», nunca 0.
+Todas sigue leyendo las vistas KPI; una empresa recalcula el % desde el detalle (mismo cálculo). «Imprimir / PDF» imprime un reporte ejecutivo de una hoja A4 dibujado
+para papel (`#riesgo-reporte`, `@page reporte`), no el resumen de pantalla. Diseño en
 `docs/superpowers/specs/2026-12-14-tablero-riesgo-design.md`.
 
 ---

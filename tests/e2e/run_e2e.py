@@ -9,6 +9,7 @@ Prueba de punta a punta CON NAVEGADOR: de las APIs falsas hasta lo que se ve en 
 """
 import datetime as dt
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -160,9 +161,34 @@ def main():
                   (pg.locator("#riesgo-resumen .riesgo-baja").count(), pg.locator("#riesgo-resumen .riesgo-sube").count()) ==
                   (sum(i["fin"] < i["inicio"] for i in comparables), sum(i["fin"] > i["inicio"] for i in comparables))
                   and any(i["fin"] != i["inicio"] for i in comparables))
-            pg.eval_on_selector("#riesgo-detalle", "d => { d.open = false; }")
-            imprime()                            # al imprimir el detalle se abre solo y luego vuelve a como estaba
-            check("riesgo: el detalle plegado vuelve a plegarse tras imprimir", pg.eval_on_selector("#riesgo-detalle", "d => d.open") is False)
+            check("riesgo: el reporte ejecutivo no se ve en pantalla", pg.is_hidden("#riesgo-reporte"))
+            pg.emulate_media(media="print")
+            pg.eval_on_selector("body", "b => b.classList.add('imprime-riesgo')")
+            hoja = pg.eval_on_selector("#riesgo-reporte", "e => [getComputedStyle(e).display, e.scrollHeight <= e.clientHeight + 1, e.innerText]")
+            check("riesgo: al imprimir solo sale el reporte, en una hoja y sin desbordar",
+                  hoja[0] == "block" and hoja[1] and pg.is_hidden("#riesgo-resumen") and pg.is_hidden("header.barra-superior"), str(hoja[:2]))
+            check("riesgo: el reporte trae titular, indicadores, lo urgente y el movimiento",
+                  all(x in hoja[2] for x in ("Reporte de riesgo", "Cumplimiento contra la meta", "Lo que pide acción primero", "Movimiento del trimestre", "Riesgos aceptados")))
+            pdf = pg.pdf(prefer_css_page_size=True, print_background=True)
+            check("riesgo: el PDF del reporte es de una sola hoja", len(re.findall(rb"/Type\s*/Page[^s]", pdf)) == 1)
+            pg.eval_on_selector("body", "b => b.classList.remove('imprime-riesgo')")
+            pg.emulate_media(media="screen")
+
+            def empresa(valor, espera):          # la API guarda respuestas por URL: se espera al resultado en pantalla, no a la red
+                pg.select_option("#riesgo-empresa", valor)
+                pg.wait_for_selector(espera, state="attached")
+            empresa("bona", "#riesgo-resumen .vacio")     # la demo no trae nada de Bona: es "sin datos", nunca "cero"
+            check("riesgo: una empresa sin datos dice sin datos y no cero",
+                  pg.inner_text("#riesgo-resumen").strip() == "Sin datos" and pg.inner_text("#riesgo-reporte").strip() == "")
+            empresa("", "#riesgo-resumen .riesgo-avance")
+            pg.evaluate("window.App.Api.invalidate()")
+            pg.route("**/api/riesgo/trimestre*", lambda r: r.fulfill(json=t))    # con datos, el reporte lleva el nombre de la empresa
+            empresa("bona", "#riesgo-reporte:has-text('de Bona')")
+            pg.unroute("**/api/riesgo/trimestre*")
+            texto = pg.eval_on_selector("#riesgo-reporte", "e => e.textContent")
+            check("riesgo: el reporte de Bona lleva su nombre", "Reporte de riesgo de Bona" in texto and "Bona · Infraestructura TI" in texto)
+            pg.evaluate("window.App.Api.invalidate()")
+            empresa("", "#riesgo-reporte:has-text('El Catador, S.A. y Bona')")
             pg.click("[data-action=riesgo-vista][data-v=hoy]")
 
             def finge(cambios):                  # respuestas que el mundo falso no puede producir

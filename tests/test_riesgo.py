@@ -90,3 +90,10 @@ def test_trimestre():
     assert riesgo.trimestre("2027-01-01") == "2027-T1"
     assert riesgo.limites("2027-T1") == ("2027-01-01", "2027-03-31")
     assert riesgo.limites("2026-T4") == ("2026-10-01", "2026-12-31")
+
+
+def test_la_empresa_de_un_equipo_sale_del_prefijo_de_su_nombre():
+    de = lambda h, p=("BONA", "BN"): riesgo.empresa_de_host(h, p)   # noqa: E731
+    assert [de(h) for h in ("BONALAPTOP01", "bonasrv002", "BNPC02", "bn-pc3")] == ["bona"] * 4
+    assert [de(h) for h in ("CATSRVAPP01", "LAPTOPCAT12", "WORKSTATION05", "ABONA1", "")] == ["catador"] * 5
+    assert de("BNPC02", ("BONA",)) == "catador"        # el prefijo es configurable, no esta fijo en el codigo

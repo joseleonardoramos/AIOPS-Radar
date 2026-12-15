@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <title>AIOPS-Radar · Tablero de Riesgo TI</title>
-<link rel="stylesheet" href="/assets/app.f298bd8481.css">
+<link rel="stylesheet" href="/assets/app.0135a060be.css">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -137,6 +137,8 @@
 <section class="vista" id="vista-riesgo" role="tabpanel">
   <div class="riesgo-barra">
     <h2>Riesgo</h2>
+    <span class="riesgo-empresa"><label class="etiqueta-campo" for="riesgo-empresa">Empresa</label>
+      <select id="riesgo-empresa"><option value="">Todas</option><option value="catador">El Catador</option><option value="bona">Bona</option></select></span>
     <div class="seg" role="group" aria-label="Periodo">
       <button type="button" data-action="riesgo-vista" data-v="hoy" aria-pressed="true">Hoy</button>
       <button type="button" data-action="riesgo-vista" data-v="trimestre" aria-pressed="false">Trimestre</button></div>
@@ -150,6 +152,7 @@
     <div class="riesgo-hoy" id="riesgo-panel"><div class="tarjeta skeleton" style="height:320px" aria-busy="true"></div></div>
     <div id="riesgo-fuentes"></div></div>
   <div id="riesgo-trimestre" hidden><div id="riesgo-resumen"><div class="skeleton" style="height:160px" aria-busy="true"></div></div></div>
+  <div id="riesgo-reporte" class="reporte"></div>
   <footer class="pie-vista">Fuente: las vistas de detalle de compliance, parches y MFA · Desde = primer día de la racha actual con datos · Lo excluido por excepción no aparece.</footer>
 </section>
 <section class="vista" id="vista-excepciones" role="tabpanel">
@@ -167,6 +170,6 @@
 </section>
 </main>
 <footer>AIOPS-Radar · Tablero de Riesgo TI · Fuente: <span class="mono">AIOPS.dbo.vw_compliance_*</span> · Denominador: equipos vigentes en Active Directory · Un equipo cumple cuando tiene EPDR y agente de parches instalados y comunicando en los últimos 30 días.</footer>
-<script src="/assets/app.f829d21b3f.js" defer></script>
+<script src="/assets/app.71c7b56e5a.js" defer></script>
 </body>
 </html>
