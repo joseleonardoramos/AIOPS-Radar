@@ -1562,6 +1562,7 @@
       const k = `${A.store.get().snapshot || ''}|${this.empresa()}`;
       if (!force && this.key === k) return;
       const t = ++this.token;
+      this.sinReporte();
       try {
         const d = await Api.get('/api/riesgo', { empresa: this.empresa() || null }, { channel: 'riesgo' });
         if (t !== this.token) return;
@@ -1591,6 +1592,7 @@
     },
     async trimestre() {
       const sel = $('#riesgo-t');
+      this.sinReporte();   /* mientras carga o si falla, el papel no lleva el reporte anterior (quizá de otra empresa) */
       try {
         const d = await Api.get('/api/riesgo/trimestre', { t: sel.value || null, empresa: this.empresa() || null }, { channel: 'riesgo-t' });
         setHTML(sel, html`${d.disponibles.map(t => html`<option value="${t}">${nombreTrimestre(t)}</option>`)}`);
@@ -1625,9 +1627,13 @@
             <div><h5>Nuevos</h5>${lineas(d.nuevos, 'Ninguno.')}</div></div>` : ''}</details>`);
     },
     /* Reporte ejecutivo: una hoja A4 dibujada para papel con los mismos datos del resumen. En pantalla no se ve (display:none). */
+    sinReporte(texto = 'Sin reporte: el resumen no se cargó. Recarga la página antes de imprimir.') {
+      setHTML($('#riesgo-reporte'), html`<div class="rp-mast"><span>${EMPRESAS[this.empresa()] || 'El Catador, S.A. y Bona'} · Infraestructura TI</span><span>Reporte de riesgo</span></div>
+        <p class="rp-baja">${texto}</p>`);
+    },
     reporte(d) {
       const el = $('#riesgo-reporte'), emp = EMPRESAS[this.empresa()], dia = f => `${fmtFecha(f, 'corta')} ${f.slice(0, 4)}`;   /* sin día de la semana: es papel */
-      if (!d.t || !Object.values(d.fuentes).some(Boolean)) { setHTML(el, ''); return; }
+      if (!d.t || !Object.values(d.fuentes).some(Boolean)) { this.sinReporte(`Sin datos${this.de()} para este reporte.`); return; }
       const total = Object.values(d.abiertos).reduce((n, v) => n + v, 0), crit = d.abiertos['Crítico'] || 0, medios = d.abiertos['Medio'] || 0;
       const cambioTotal = d.serie.length > 1 ? d.serie[d.serie.length - 1].casos - d.serie[0].casos : null;
       const titular = cambioTotal == null ? `${emp ? `En ${emp} hay` : 'Hay'} ${fmtN(total)} casos de riesgo abiertos.`
@@ -1687,7 +1693,7 @@
     const b = e.target.closest('[data-action^="riesgo-"]'); if (!b || b.disabled) return;
     if (b.dataset.action === 'riesgo-casos') Riesgo.casos(b.dataset.problema);
     else if (b.dataset.action === 'riesgo-vista') Riesgo.ver(b.dataset.v);
-    else if (b.dataset.action === 'riesgo-csv') { if (Riesgo.datos) download(`riesgo_${isoLocal(new Date())}.csv`, toCSV(COLS, Riesgo.datos.problemas)); }
+    else if (b.dataset.action === 'riesgo-csv') { if (Riesgo.datos) download(`riesgo_${Riesgo.empresa() ? `${Riesgo.empresa()}_` : ''}${isoLocal(new Date())}.csv`, toCSV(COLS, Riesgo.datos.problemas)); }
     else if (b.dataset.action === 'riesgo-retry') Riesgo.activate(true);
     else if (b.dataset.action === 'riesgo-imprimir') window.print();
   });

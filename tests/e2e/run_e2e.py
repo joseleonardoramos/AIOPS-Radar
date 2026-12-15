@@ -179,7 +179,7 @@ def main():
                 pg.wait_for_selector(espera, state="attached")
             empresa("bona", "#riesgo-resumen .vacio")     # la demo no trae nada de Bona: es "sin datos", nunca "cero"
             check("riesgo: una empresa sin datos dice sin datos y no cero",
-                  pg.inner_text("#riesgo-resumen").strip() == "Sin datos" and pg.inner_text("#riesgo-reporte").strip() == "")
+                  pg.inner_text("#riesgo-resumen").strip() == "Sin datos" and "Sin datos de Bona" in pg.eval_on_selector("#riesgo-reporte", "e => e.textContent"))
             empresa("", "#riesgo-resumen .riesgo-avance")
             pg.evaluate("window.App.Api.invalidate()")
             pg.route("**/api/riesgo/trimestre*", lambda r: r.fulfill(json=t))    # con datos, el reporte lleva el nombre de la empresa
@@ -188,7 +188,25 @@ def main():
             texto = pg.eval_on_selector("#riesgo-reporte", "e => e.textContent")
             check("riesgo: el reporte de Bona lleva su nombre", "Reporte de riesgo de Bona" in texto and "Bona · Infraestructura TI" in texto)
             pg.evaluate("window.App.Api.invalidate()")
-            empresa("", "#riesgo-reporte:has-text('El Catador, S.A. y Bona')")
+            empresa("", "#riesgo-reporte:has-text('Cumplimiento')")
+            pg.evaluate("window.App.Api.invalidate()")       # si falla la carga, el papel no puede llevar la empresa anterior
+            pg.route("**/api/riesgo/trimestre*", lambda r: r.fulfill(body="no es json", content_type="application/json"))   # sin 500: ensuciaria la consola
+            empresa("bona", "#riesgo-resumen .error-panel")
+            texto = pg.eval_on_selector("#riesgo-reporte", "e => e.textContent")
+            check("riesgo: si la carga falla no se imprime el reporte anterior", "Cumplimiento" not in texto and "el resumen no se cargó" in texto, texto[:120])
+            pg.unroute("**/api/riesgo/trimestre*")
+            empresa("", "#riesgo-reporte:has-text('Cumplimiento')")
+            pg.evaluate("window.App.Api.invalidate()")
+            pg.route("**/api/riesgo?empresa=bona", lambda r: r.fulfill(json=api))   # sin datos el CSV queda apagado: se finge con datos
+            empresa("bona", "#riesgo-reporte:has-text('Sin datos de Bona')")
+            pg.click("[data-action=riesgo-vista][data-v=hoy]")
+            with pg.expect_download() as bajada:
+                pg.click("[data-action=riesgo-csv]")
+            check("riesgo: el CSV dice de que empresa es", bajada.value.suggested_filename.startswith("riesgo_bona_"), bajada.value.suggested_filename)
+            pg.unroute("**/api/riesgo?empresa=bona")
+            pg.click("[data-action=riesgo-vista][data-v=trimestre]")
+            pg.evaluate("window.App.Api.invalidate()")
+            empresa("", "#riesgo-reporte:has-text('Cumplimiento')")
             pg.click("[data-action=riesgo-vista][data-v=hoy]")
 
             def finge(cambios):                  # respuestas que el mundo falso no puede producir

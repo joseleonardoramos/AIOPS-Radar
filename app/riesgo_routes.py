@@ -52,6 +52,14 @@ class Historico:
     def dias(self, tenant) -> list[str]:
         return sorted(self.fechas[tenant])
 
+    def mismos_dias(self):
+        """Equipos y parches capturan a todas las empresas a la vez: cada dia de la fuente vale para todas desde su primero.
+        Sin esto, una empresa cuyo ultimo equipo desaparece se quedaria parada en ese dia, con sus casos abiertos."""
+        todos = set().union(*self.fechas.values())
+        for tenant, dias in list(self.fechas.items()):
+            primero = min(dias)
+            self.fechas[tenant] = {d for d in todos if d >= primero}
+
     def solo(self, tenant) -> Optional["Historico"]:
         """La parte de una empresa; None si esa fuente no tiene datos suyos."""
         if tenant not in self.fechas:
@@ -117,6 +125,7 @@ def _cargar(db, s: str) -> tuple[dict[str, Optional[Historico]], bool]:
             emp = riesgo.empresa_de_host(r["host"])
             h.fila(emp, str(r["snapshot_date"])[:10], r["host"], riesgo.problema_equipo(r), familias)
             h.quien[emp, r["host"]] = r["asignado_a"]
+        h.mismos_dias()
 
     def parches(h):
         est = parches_routes.COLS["con" if parches_routes.INCLUIR_NET else "sin"][2]   # nombres fijos, no del usuario
@@ -124,6 +133,7 @@ def _cargar(db, s: str) -> tuple[dict[str, Optional[Historico]], bool]:
                           f"FROM {s}vw_parches_detalle ORDER BY snapshot_date"):
             h.fila(riesgo.empresa_de_host(r["host"]), str(r["snapshot_date"])[:10], r["host"], riesgo.problema_parches(r, r["estado"]),
                    ("parches",) if r["en_indicador"] else ())
+        h.mismos_dias()
 
     def mfa(h):
         # alcance_ad o tipo_buzon NULL = capturas anteriores a las reglas actuales: cifras infladas, no cuentan
@@ -261,8 +271,8 @@ def _indicadores(request: Request, db, s: str, rangos: dict, empresa: Optional[s
         if empresa:
             v = []
             for d in (ini, fin):
-                filas = db.query(f"SELECT host, tipo_equipo, en_indicador, {ok} AS cumple FROM {s}vw_parches_detalle "
-                                 "WHERE snapshot_date = ?", (d,))
+                filas = [x for x in db.query(f"SELECT host, tipo_equipo, en_indicador, {ok} AS cumple FROM {s}vw_parches_detalle "
+                                             "WHERE snapshot_date = ?", (d,)) if riesgo.empresa_de_host(x["host"]) == empresa]
                 v.append({t: _pct([x for x in filas if x["tipo_equipo"] == t], empresa, "en_indicador", "cumple")
                           for t in {x["tipo_equipo"] for x in filas if int(x["en_indicador"] or 0)}})
         else:

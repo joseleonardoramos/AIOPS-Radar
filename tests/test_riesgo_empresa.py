@@ -78,3 +78,24 @@ def test_el_trimestre_dice_cuantos_casos_hay_por_gravedad(conn):
         d = trim(conn, **({"empresa": empresa} if empresa else {})).json()
         assert sum(d["abiertos"].values()) == d["serie"][-1]["casos"] > 0, empresa
         assert d["abiertos"].get("Crítico", 0) == sum(x["casos"] for x in d["graves"] if x["gravedad"] == "Crítico")
+
+
+def test_un_equipo_que_desaparece_no_queda_abierto_para_siempre(conn):
+    """Era el ultimo de su empresa: el ultimo dia de la fuente vale para todas, no el ultimo dia en que se vio esa empresa."""
+    hoy = HOY.isoformat()
+    caso = casos_de(cliente(conn), "epdr_equipo")[0]["caso"]
+    for tabla in ("inventario_conciliado", "parches_equipo"):
+        conn.execute(f"UPDATE {tabla} SET host = 'BNVIEJO' WHERE host = ? AND snapshot_date < ?", (caso, hoy))
+        conn.execute(f"DELETE FROM {tabla} WHERE host = ? AND snapshot_date = ?", (caso, hoy))
+    cl = cliente(conn)
+    assert not any(c["caso"] == "BNVIEJO" for c in casos_de(cl, "epdr_equipo"))
+    assert cl.get("/api/riesgo", params={"empresa": "bona"}).json()["fuentes"]["equipos"]["fecha"] == hoy
+
+
+def test_los_parches_de_una_empresa_solo_traen_sus_tipos(conn):
+    host = conn.execute("SELECT host FROM vw_parches_detalle WHERE snapshot_date = ? AND tipo_equipo = 'Laptop' AND en_indicador = 1",
+                        (HOY.isoformat(),)).fetchone()[0]
+    for tabla in ("inventario_conciliado", "parches_equipo"):
+        conn.execute(f"UPDATE {tabla} SET host = 'BONA01' WHERE host = ?", (host,))
+    nombres = [i["nombre"] for i in trim(conn, empresa="bona").json()["indicadores"] if i["nombre"].startswith("Parches")]
+    assert nombres == ["Parches · Laptop"]
