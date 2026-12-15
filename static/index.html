@@ -5,15 +5,28 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <title>AIOPS-Radar · Tablero de Riesgo TI</title>
-<link rel="stylesheet" href="/assets/app.595c93649d.css">
+<link rel="stylesheet" href="/assets/app.f298bd8481.css">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
 <header class="barra-superior">
   <div class="titulo">
     <svg class="logo-mark" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12"/><circle cx="14" cy="14" r="6"/><path d="M14 14 23 5"/><circle cx="20" cy="8" r="1.5" fill="#262727" stroke="none"/></svg>
-    <div><h1>AIOPS-Radar · Tablero de Riesgo TI</h1><p>Active Directory · Patch Manager Plus · WatchGuard EPDR</p></div>
+    <div><h1>AIOPS-Radar<span class="largo"> · Tablero de Riesgo TI</span></h1><p>Active Directory · Patch Manager Plus · WatchGuard EPDR</p></div>
   </div>
+  <nav role="tablist" aria-label="Vistas del dashboard">
+    <button role="tab" data-action="vista" data-vista="panorama" aria-selected="true">Panorama</button>
+    <button role="tab" data-action="vista" data-vista="cola" aria-selected="false">Cola de trabajo</button>
+    <button role="tab" data-action="vista" data-vista="evolucion" aria-selected="false">Evolución</button>
+    <button role="tab" data-action="vista" data-vista="comparar" aria-selected="false">Comparar</button>
+    <button role="tab" data-action="vista" data-vista="trayectoria" aria-selected="false">Trayectoria</button>
+    <button role="tab" data-action="vista" data-vista="diferencias" aria-selected="false">Diferencias</button>
+    <button role="tab" data-action="vista" data-vista="higiene" aria-selected="false">Higiene de AD</button>
+    <button role="tab" data-action="vista" data-vista="mfa" aria-selected="false">MFA</button>
+    <button role="tab" data-action="vista" data-vista="parches" aria-selected="false">Parches</button>
+    <button role="tab" data-action="vista" data-vista="riesgo" aria-selected="false">Riesgo</button>
+    <button role="tab" data-action="vista" data-vista="excepciones" aria-selected="false">Excepciones</button>
+  </nav>
   <div class="estado-pipeline" role="status" aria-live="polite">
     <span class="punto" id="punto-estado"></span><span id="texto-estado">Conectando…</span><span id="hora-actualizado"></span>
     <button class="boton" id="btn-refrescar" type="button" data-action="refresh" title="Recargar datos" aria-label="Recargar datos"><span class="icono-refrescar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></span></button>
@@ -29,20 +42,6 @@
     <button id="login-entrar" class="boton" type="submit">Entrar</button>
   </form>
 </dialog>
-<nav role="tablist" aria-label="Vistas del dashboard">
-  <button role="tab" data-action="vista" data-vista="panorama" aria-selected="true">Panorama</button>
-  <button role="tab" data-action="vista" data-vista="cola" aria-selected="false">Cola de trabajo</button>
-  <button role="tab" data-action="vista" data-vista="evolucion" aria-selected="false">Evolución</button>
-  <button role="tab" data-action="vista" data-vista="comparar" aria-selected="false">Comparar fechas</button>
-  <button role="tab" data-action="vista" data-vista="trayectoria" aria-selected="false">Trayectoria</button>
-  <button role="tab" data-action="vista" data-vista="diferencias" aria-selected="false">Diferencias de inventario</button>
-  <button role="tab" data-action="vista" data-vista="higiene" aria-selected="false">Higiene de AD</button>
-  <button role="tab" data-action="vista" data-vista="mfa" aria-selected="false">MFA</button>
-  <button role="tab" data-action="vista" data-vista="parches" aria-selected="false">Parches</button>
-  <button role="tab" data-action="vista" data-vista="riesgo" aria-selected="false">Riesgo</button>
-  <button role="tab" data-action="vista" data-vista="excepciones" aria-selected="false">Excepciones</button>
-
-</nav>
 <main id="main">
 <div id="aviso-panorama"></div>   <!-- estado del pipeline / demo / sin conexion: visible en TODAS las vistas -->
 <div id="zona-fecha">
@@ -136,19 +135,22 @@
   <footer class="pie-vista">Fuente: vw_parches_kpi y vw_parches_detalle (Patch Manager Plus) · Denominador: equipos vigentes en AD con indicador.</footer>
 </section>
 <section class="vista" id="vista-riesgo" role="tabpanel">
-  <div class="tarjeta"><h3 style="margin:0 0 4px">Tablero de riesgo</h3>
-    <div class="nota-vista" style="margin:0">Cada línea es un problema abierto: <b>qué está mal, desde cuándo y qué hacer</b>. Pulsa una línea para ver
-      los equipos o usuarios y de quién son. Lo excluido por excepción no aparece.</div></div>
+  <div class="riesgo-barra">
+    <h2>Riesgo</h2>
+    <div class="seg" role="group" aria-label="Periodo">
+      <button type="button" data-action="riesgo-vista" data-v="hoy" aria-pressed="true">Hoy</button>
+      <button type="button" data-action="riesgo-vista" data-v="trimestre" aria-pressed="false">Trimestre</button></div>
+    <div class="riesgo-acciones">
+      <button class="boton" type="button" id="riesgo-acc-hoy" data-action="riesgo-csv">↓ CSV</button>
+      <span id="riesgo-acc-tri" hidden><label class="etiqueta-campo" for="riesgo-t">Trimestre</label><select id="riesgo-t"></select>
+        <button class="boton" type="button" data-action="riesgo-imprimir">Imprimir / PDF</button></span></div>
+  </div>
   <div id="riesgo-error"></div>
-  <div id="riesgo-fuentes"></div>
-  <div class="tarjeta" id="riesgo-panel"><div class="skeleton" style="height:320px" aria-busy="true"></div></div>
-  <details class="tarjeta" id="riesgo-tabla"><summary>Ver los problemas como tabla (con CSV)</summary><div id="grid-riesgo"></div></details>
-  <div class="tarjeta" id="riesgo-trimestre">
-    <div class="tarjeta-cabecera"><h3>Resumen trimestral</h3>
-      <div class="filtros" style="margin:0"><label class="etiqueta-campo" for="riesgo-t">Trimestre</label><select id="riesgo-t"></select>
-        <button class="boton" type="button" data-action="riesgo-imprimir">Imprimir / PDF</button></div></div>
-    <div id="riesgo-resumen"><div class="skeleton" style="height:160px" aria-busy="true"></div></div></div>
-  <footer class="pie-vista">Fuente: las vistas de detalle de compliance, parches y MFA · Desde = primer día de la racha actual con datos.</footer>
+  <div id="riesgo-hoy">
+    <div class="riesgo-hoy" id="riesgo-panel"><div class="tarjeta skeleton" style="height:320px" aria-busy="true"></div></div>
+    <div id="riesgo-fuentes"></div></div>
+  <div id="riesgo-trimestre" hidden><div id="riesgo-resumen"><div class="skeleton" style="height:160px" aria-busy="true"></div></div></div>
+  <footer class="pie-vista">Fuente: las vistas de detalle de compliance, parches y MFA · Desde = primer día de la racha actual con datos · Lo excluido por excepción no aparece.</footer>
 </section>
 <section class="vista" id="vista-excepciones" role="tabpanel">
   <div class="tarjeta"><h3 style="margin:0 0 4px">Excepciones gestionadas</h3>
@@ -165,6 +167,6 @@
 </section>
 </main>
 <footer>AIOPS-Radar · Tablero de Riesgo TI · Fuente: <span class="mono">AIOPS.dbo.vw_compliance_*</span> · Denominador: equipos vigentes en Active Directory · Un equipo cumple cuando tiene EPDR y agente de parches instalados y comunicando en los últimos 30 días.</footer>
-<script src="/assets/app.d954a151ce.js" defer></script>
+<script src="/assets/app.f829d21b3f.js" defer></script>
 </body>
 </html>

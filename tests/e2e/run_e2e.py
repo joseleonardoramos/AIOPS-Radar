@@ -119,14 +119,40 @@ def main():
             barras = pg.locator(".riesgo-barras button")
             check("riesgo: una barra por problema", barras.count() == len(api["problemas"]), f"{barras.count()}")
             check("riesgo: el total es la suma de los casos",
-                  pg.inner_text(".riesgo-total").replace(".", "").replace(",", "") == str(sum(x["casos"] for x in api["problemas"])))
+                  pg.text_content(".riesgo-dona .cifra").replace(".", "").replace(",", "") == str(sum(x["casos"] for x in api["problemas"])))
             check("riesgo: dona con un arco por gravedad",
                   pg.locator(".riesgo-dona circle").count() == len({x["gravedad"] for x in api["problemas"]}))
             barras.first.click()
             pg.wait_for_selector(".modal .vt-row")
             check("riesgo: la barra abre sus casos", str(api["problemas"][0]["casos"]) in pg.inner_text(".modal .contador"))
             pg.keyboard.press("Escape")
+            check("riesgo: el menu va dentro de la cabecera", pg.locator("header.barra-superior nav [data-vista]").count() == 11)
 
+            def cabecera():                      # [alto de la cabecera, el menu cabe sin desplazarse, borde derecho del boton de recargar]
+                return pg.eval_on_selector("header.barra-superior", """h => { const n = h.querySelector('nav');
+                    return [h.getBoundingClientRect().height, n.scrollWidth <= n.clientWidth + 1, document.querySelector('#btn-refrescar').getBoundingClientRect().right]; }""")
+            pg.set_viewport_size({"width": 1920, "height": 900})
+            pg.eval_on_selector("#sesion", "e => { e.hidden = false; e.querySelector('#sesion-usuario').textContent = 'jose.ramos@elcatador.local'; }")
+            ancho = cabecera()
+            check("riesgo: a 1920 el menu va en una sola fila con la sesion visible",
+                  ancho[0] <= 72 and ancho[1] and ancho[2] <= 1920, str(ancho))
+            pg.eval_on_selector("#sesion", "e => { e.hidden = true; }")
+            pg.set_viewport_size({"width": 1440, "height": 900})
+            check("riesgo: a 1440 el menu baja a su fila y no se corta", cabecera()[0] > 72 and cabecera()[1], str(cabecera()))
+
+            def imprime():                       # lo que marcaria el navegador al imprimir
+                pg.eval_on_selector("body", "b => window.dispatchEvent(new Event('beforeprint'))")
+                marcado = pg.eval_on_selector("body", "b => b.classList.contains('imprime-riesgo')")
+                pg.eval_on_selector("body", "b => window.dispatchEvent(new Event('afterprint'))")
+                return marcado
+            check("riesgo: imprimir desde Hoy no deja la hoja en blanco", imprime() is False)
+            with pg.expect_download() as bajada:
+                pg.click("[data-action=riesgo-csv]")
+            check("riesgo: baja el CSV de problemas", bajada.value.suggested_filename.startswith("riesgo_"), bajada.value.suggested_filename)
+
+            pg.click("[data-action=riesgo-vista][data-v=trimestre]")
+            check("riesgo: la vista Trimestre oculta la de Hoy", pg.is_hidden("#riesgo-panel") and pg.is_visible("#riesgo-resumen"))
+            check("riesgo: imprimir desde Trimestre si marca el resumen", imprime() is True)
             pg.wait_for_selector("#riesgo-resumen .riesgo-avance")
             t = pg.request.get(BASE + "/api/riesgo/trimestre").json()
             comparables = [i for i in t["indicadores"] if i["desde"] < i["hasta"]]
@@ -134,6 +160,10 @@ def main():
                   (pg.locator("#riesgo-resumen .riesgo-baja").count(), pg.locator("#riesgo-resumen .riesgo-sube").count()) ==
                   (sum(i["fin"] < i["inicio"] for i in comparables), sum(i["fin"] > i["inicio"] for i in comparables))
                   and any(i["fin"] != i["inicio"] for i in comparables))
+            pg.eval_on_selector("#riesgo-detalle", "d => { d.open = false; }")
+            imprime()                            # al imprimir el detalle se abre solo y luego vuelve a como estaba
+            check("riesgo: el detalle plegado vuelve a plegarse tras imprimir", pg.eval_on_selector("#riesgo-detalle", "d => d.open") is False)
+            pg.click("[data-action=riesgo-vista][data-v=hoy]")
 
             def finge(cambios):                  # respuestas que el mundo falso no puede producir
                 pg.route("**/api/riesgo", lambda r: r.fulfill(json={**api, **cambios}))
@@ -143,7 +173,7 @@ def main():
 
             finge({"serie": [{"fecha": "2026-01-01", "casos": 10}, {"fecha": "2026-01-02", "casos": 7}]})
             check("riesgo: una bajada avisa de que incluye los salidos del alcance",
-                  "salieron del alcance" in pg.inner_text(".riesgo-cabeza"), pg.inner_text(".riesgo-cabeza")[:120])
+                  "salieron del alcance" in pg.inner_text("#riesgo-panel"), pg.inner_text("#riesgo-panel")[:120])
             finge({"fuentes": {"equipos": None, "parches": None, "mfa": None}, "problemas": [], "serie": [], "equipos_distintos": 0})
             check("riesgo: sin ninguna fuente no muestra un 0",
                   pg.inner_text(".riesgo-total").strip() == "\u2014" and "Sin problemas" not in pg.inner_text("#riesgo-panel")

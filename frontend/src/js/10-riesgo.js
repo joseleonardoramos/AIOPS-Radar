@@ -1,18 +1,17 @@
 /* =====================================================================
    10-riesgo.js  ·  Pestaña "Riesgo": docs/superpowers/specs/2026-12-14-tablero-riesgo-design.md.
-   Una línea por problema (gravedad, casos, desde cuándo, qué hacer) con sus casos en un modal.
+   Dos vistas: Hoy (los problemas abiertos, uno por línea, con sus casos en un modal) y Trimestre (indicadores contra la meta y qué cambió).
    Solo lectura. Las cifras salen de /api/riesgo, que usa las mismas marcas que las demás pestañas.
    ===================================================================== */
 (function (A) {
   'use strict';
-  const { Api, html, raw, setHTML, $, fmtN, fmtPct, fmtFecha, isAbort, Modal, DataGrid } = A;
+  const { Api, html, raw, setHTML, $, $$, fmtN, fmtPct, fmtFecha, isoLocal, isAbort, Modal, toCSV, download } = A;
 
   const ORDEN = { 'Crítico': 0, 'Alto': 1, 'Medio': 2 };
   const GRAV = { 'Crítico': 'g-critico', 'Alto': 'g-alto', 'Medio': 'g-medio' };   /* nunca solo color: siempre con la palabra */
   const FUENTE = { equipos: 'equipos', parches: 'parches', mfa: 'MFA' };
   const fecha = f => f ? fmtFecha(f, 'media') : '—';
   const etiqueta = g => html`<span class="riesgo-grav"><i class="riesgo-punto ${GRAV[g]}"></i>${g}</span>`;
-  const abrir = (r, texto) => html`<button type="button" class="boton boton-mini" data-action="riesgo-casos" data-problema="${r.codigo}">${texto}</button>`;
 
   const nombreTrimestre = t => t ? `${t.slice(-1)}.º trimestre de ${t.slice(0, 4)}` : '';
   const pct = v => v == null ? '—' : `${fmtPct(v)} %`;
@@ -62,49 +61,43 @@
     }).join('');
     return html`<svg class="riesgo-dona" viewBox="0 0 120 120" role="img" aria-label="Casos por gravedad: ${partes.map(g => `${porGravedad[g]} ${g}`).join(', ')}">
         <g transform="rotate(-90 60 60)">${raw(arcos)}</g>
-        <text x="60" y="64" class="cifra">${fmtN(porGravedad['Crítico'] || 0)}</text><text x="60" y="80">críticos</text></svg>
+        <text x="60" y="64" class="cifra">${fmtN(total)}</text><text x="60" y="80">casos abiertos</text></svg>
       <ul class="riesgo-leyenda">${Object.keys(ORDEN).map(g => html`<li><span><i class="riesgo-punto ${GRAV[g]}"></i>${g}</span><b>${fmtN(porGravedad[g] || 0)}</b></li>`)}</ul>`;
   }
   function panel(d) {
     if (!Object.values(d.fuentes).some(Boolean))   /* sin datos no es "cero riesgos" */
-      return html`<div class="nota-vista">Casos abiertos</div><div class="riesgo-total">—</div><div class="vacio">Sin datos</div>`;
+      return html`<div class="tarjeta"><div class="nota-vista">Casos abiertos</div><div class="riesgo-total">—</div><div class="vacio">Sin datos</div></div>`;
     const total = d.problemas.reduce((n, p) => n + p.casos, 0), tope = Math.max(1, ...d.problemas.map(p => p.casos));
+    if (!total) return html`<div class="tarjeta"><div class="nota-vista">Casos abiertos</div><div class="riesgo-total">0</div><div class="vacio">Sin problemas abiertos</div></div>`;
     const porGravedad = {};
     d.problemas.forEach(p => { porGravedad[p.gravedad] = (porGravedad[p.gravedad] || 0) + p.casos; });
-    return html`<div class="riesgo-cabeza"><div><div class="nota-vista">Casos abiertos</div>
-          <div class="riesgo-total">${fmtN(total)}</div><div class="nota-vista">${variacion(d.serie)}</div></div>${curva(d.serie)}</div>
-      ${total ? html`<div class="riesgo-cuerpo"><div><h3>Por gravedad</h3>${dona(porGravedad, total)}</div>
-        <div><h3>Problemas abiertos</h3><ul class="riesgo-barras">${d.problemas.map((p, i) => html`<li>
-          <button type="button" data-action="riesgo-casos" data-problema="${p.codigo}">
-            <span class="nombre"><i class="riesgo-punto ${GRAV[p.gravedad]}"></i>${p.titulo}</span>
+    return html`<div class="tarjeta riesgo-lado">${dona(porGravedad, total)}
+        <p class="nota-vista">${variacion(d.serie)}</p>${curva(d.serie)}</div>
+      <div class="tarjeta"><p class="nota-vista">Pulsa un problema para ver quién, desde cuándo y qué hacer</p>
+        <ul class="riesgo-barras">${d.problemas.map((p, i) => html`<li>
+          <button type="button" data-action="riesgo-casos" data-problema="${p.codigo}" title="${p.accion} · desde ${fecha(p.desde)}">
+            <span class="nombre"><i class="riesgo-punto ${GRAV[p.gravedad]}"></i><span class="solo-lector">${p.gravedad}: </span>${p.titulo}</span>
             <span class="pista"><i class="${GRAV[p.gravedad]}" style="width:${Math.max(2, p.casos / tope * 100).toFixed(1)}%;animation-delay:${i * 40}ms"></i></span>
-            <b>${fmtN(p.casos)}</b>
-            <span class="detalle">${p.gravedad} · ${p.accion} · desde ${fecha(p.desde)}</span></button></li>`)}</ul></div></div>`
-        : '<div class="vacio">Sin problemas abiertos</div>'}`;
+            <b>${fmtN(p.casos)}</b></button></li>`)}</ul></div>`;
   }
   const avance = i => {
     const hay = i.desde < i.hasta, ancho = v => Math.min(100, Math.max(0, v || 0)).toFixed(1);
-    return html`<li><span class="nombre">${i.nombre}</span>
+    return html`<li class="tarjeta"><span class="nombre">${i.nombre}</span>
+      <span class="valor"><b>${pct(i.fin)}</b> ${hay ? cambio(i) : ''}</span>
       <span class="pista">${i.fin == null ? '' : html`<i class="g-serie" style="width:${ancho(i.fin)}%"></i>`}<em style="left:${ancho(i.meta)}%"></em></span>
-      <span><b>${pct(i.fin)}</b> ${hay ? cambio(i) : ''}</span>
       <span class="detalle">${hay ? `${pct(i.inicio)} el ${fmtFecha(i.desde, 'corta')}` : `un solo día de datos (${fmtFecha(i.desde, 'corta')})`} · meta ${pct(i.meta)}</span></li>`;
   };
+  const suma = filas => filas.reduce((n, f) => n + f.casos, 0);
+  const cifra = (n, titulo, nota) => html`<div><div class="riesgo-cifra">${fmtN(n)}</div><div>${titulo}</div><div class="nota-vista">${nota}</div></div>`;
 
-  const COLS = [
-    { key: 'gravedad', label: 'Gravedad', width: '110px', val: r => ORDEN[r.gravedad], csv: r => r.gravedad, html: r => etiqueta(r.gravedad) },
-    { key: 'titulo', label: 'Problema', width: '2fr', val: r => r.titulo },
-    { key: 'casos', label: 'Casos', width: '90px', align: 'right', val: r => r.casos, html: r => abrir(r, fmtN(r.casos)) },
-    { key: 'desde', label: 'Desde', width: '1fr', val: r => r.desde, html: r => fecha(r.desde) },
-    { key: 'accion', label: 'Qué hacer', width: '2.2fr', val: r => r.accion },
-  ];
+  const COLS = [{ key: 'gravedad', label: 'Gravedad' }, { key: 'titulo', label: 'Problema' }, { key: 'casos', label: 'Casos' },
+    { key: 'desde', label: 'Desde' }, { key: 'accion', label: 'Qué hacer' }];
 
   const Riesgo = {
-    id: 'riesgo', token: 0, key: null, grid: null, datos: null,
+    id: 'riesgo', token: 0, key: null, datos: null, vista: 'hoy',
     async activate(force) {
       const k = A.store.get().snapshot || '';
       if (!force && this.key === k) return;
-      if (!this.grid) this.grid = DataGrid($('#grid-riesgo'), { columns: COLS, filename: 'riesgo', noun: 'problemas', height: 460,
-        label: 'Problemas abiertos', emptyText: 'Sin problemas abiertos', placeholder: 'Buscar problema…' });
       const t = ++this.token;
       try {
         const d = await Api.get('/api/riesgo', null, { channel: 'riesgo' });
@@ -124,9 +117,14 @@
       setHTML($('#riesgo-fuentes'), html`${sin.length ? html`<div class="aviso warn" role="status">Sin datos de ${sin.map(([n]) => FUENTE[n]).join(', ')}: sus problemas no aparecen en la lista.</div>` : ''}
         ${con.length ? html`<div class="nota-vista"><b>${fmtN(d.equipos_distintos)}</b> equipos distintos con algún problema.
           ${con.map(([n, f]) => ` ${FUENTE[n]}: al ${fecha(f.fecha)}, datos desde el ${fecha(f.desde_datos)}.`)}</div>` : ''}`);
-      $('#riesgo-tabla').hidden = !con.length;
+      $('#riesgo-acc-hoy').disabled = !con.length;
       setHTML($('#riesgo-panel'), panel(d));
-      this.grid.setRows(d.problemas);
+    },
+    ver(v) {
+      this.vista = v;
+      $$('[data-action=riesgo-vista]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+      $('#riesgo-hoy').hidden = v !== 'hoy'; $('#riesgo-acc-hoy').hidden = v !== 'hoy';
+      $('#riesgo-trimestre').hidden = v !== 'trimestre'; $('#riesgo-acc-tri').hidden = v !== 'trimestre';
     },
     async trimestre() {
       const sel = $('#riesgo-t');
@@ -145,26 +143,28 @@
       const sinComparar = 'Todavía no hay con qué comparar: este trimestre tiene un solo día de datos.';
       setHTML($('#riesgo-resumen'), html`
         <h2 class="riesgo-titulo">Riesgo TI · ${nombreTrimestre(d.t)}</h2>
-        <p class="nota-vista">Hasta el ${fecha(d.fin)}. Cada indicador compara desde su primer día con datos en el trimestre.</p>
-        ${d.comparable ? '' : html`<div class="aviso info">${sinComparar}</div>`}
+        <p class="nota-vista">Hasta el ${fecha(d.fin)}. Cada indicador compara desde su primer día con datos en el trimestre. Barra: al final · línea discontinua: meta.</p>
         ${faltan.length ? html`<div class="aviso warn" role="status">Sin datos de ${faltan.join(', ')}: este resumen está incompleto.</div>` : ''}
-        <h4>¿Mejoramos?</h4>
-        <p class="nota-vista">Barra: al final · línea discontinua: meta.</p>
         <ul class="riesgo-avance">${d.indicadores.map(avance)}</ul>
-        ${d.serie.length < 2 ? '' : html`<h4>Casos abiertos en el trimestre</h4>
-          <p class="nota-vista">${fmtN(d.serie[d.serie.length - 1].casos)} al final. ${variacion(d.serie)}.</p>${curva(d.serie)}`}
-        <h4>Lo más grave que sigue abierto</h4>${lineas(d.graves, 'Sin problemas críticos ni altos.')}
-        ${d.comparable ? html`<h4>Qué cambió</h4><div class="grid g3 riesgo-cambios">
-          <div><h5>Resueltos</h5>${lineas(d.resueltos, 'Ninguno.')}</div>
-          <div><h5>Salidos del alcance</h5><p class="nota-vista">Deshabilitados o excluidos: no son un logro.</p>${lineas(d.salidos, 'Ninguno.')}</div>
-          <div><h5>Nuevos</h5>${lineas(d.nuevos, 'Ninguno.')}</div></div>` : ''}
-        <h4>Riesgos aceptados</h4>
-        <p>${d.legacy == null ? '— (sin datos de parches)' : d.legacy ? `${fmtN(d.legacy)} ${d.legacy === 1 ? 'equipo legacy' : 'equipos legacy'} fuera del indicador de parches.` : 'Ninguno registrado.'}</p>`);
+        <div class="riesgo-fila">
+          ${d.serie.length < 2 ? '' : html`<div class="tarjeta"><h4>Casos abiertos en el trimestre</h4>
+            <p class="nota-vista">${fmtN(d.serie[d.serie.length - 1].casos)} al final. ${variacion(d.serie)}.</p>${curva(d.serie)}</div>`}
+          <div class="tarjeta"><h4>Qué cambió</h4>
+            ${d.comparable ? html`<div class="riesgo-cifras">${cifra(suma(d.resueltos), 'Resueltos', 'arreglados')}${cifra(suma(d.nuevos), 'Nuevos', 'aparecieron')}
+              ${cifra(suma(d.salidos), 'Salidos', 'deshabilitados o excluidos: no son un logro')}</div>` : html`<p class="nota-vista">${sinComparar}</p>`}
+            <h4>Riesgos aceptados</h4>
+            <p>${d.legacy == null ? '— (sin datos de parches)' : d.legacy ? `${fmtN(d.legacy)} ${d.legacy === 1 ? 'equipo legacy' : 'equipos legacy'} fuera del indicador de parches.` : 'Ninguno registrado.'}</p></div></div>
+        <details class="tarjeta" id="riesgo-detalle"><summary>Ver el detalle por problema</summary>
+          <h4>Lo más grave que sigue abierto</h4>${lineas(d.graves, 'Sin problemas críticos ni altos.')}
+          ${d.comparable ? html`<div class="grid g3 riesgo-cambios">
+            <div><h5>Resueltos</h5>${lineas(d.resueltos, 'Ninguno.')}</div>
+            <div><h5>Salidos del alcance</h5>${lineas(d.salidos, 'Ninguno.')}</div>
+            <div><h5>Nuevos</h5>${lineas(d.nuevos, 'Ninguno.')}</div></div>` : ''}</details>`);
     },
     casos(codigo) {
       const p = this.datos.problemas.find(x => x.codigo === codigo), mfa = codigo.startsWith('mfa_');
       Modal.open({
-        title: p.titulo, subtitle: `${p.gravedad} · ${p.accion}`, filename: `riesgo_${codigo}`,
+        title: p.titulo, subtitle: `${p.gravedad} · ${p.accion} · desde ${fecha(p.desde)}`, filename: `riesgo_${codigo}`,
         noun: mfa ? 'usuarios' : 'equipos', empty: 'Sin casos',
         columns: [
           { key: 'caso', label: mfa ? 'Usuario' : 'Equipo', width: '1.6fr', val: r => r.caso, html: r => html`<span class="mono">${r.caso}</span>` },
@@ -181,15 +181,22 @@
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-action^="riesgo-"]'); if (!b || b.disabled) return;
     if (b.dataset.action === 'riesgo-casos') Riesgo.casos(b.dataset.problema);
+    else if (b.dataset.action === 'riesgo-vista') Riesgo.ver(b.dataset.v);
+    else if (b.dataset.action === 'riesgo-csv') { if (Riesgo.datos) download(`riesgo_${isoLocal(new Date())}.csv`, toCSV(COLS, Riesgo.datos.problemas)); }
     else if (b.dataset.action === 'riesgo-retry') Riesgo.activate(true);
     else if (b.dataset.action === 'riesgo-imprimir') window.print();
   });
-  /* la tabla nace plegada y sin alto: se redibuja al abrirla */
-  document.addEventListener('toggle', e => { if (e.target.id === 'riesgo-tabla' && e.target.open && Riesgo.datos) Riesgo.grid.setRows(Riesgo.datos.problemas); }, true);
   document.addEventListener('change', e => { if (e.target.id === 'riesgo-t') Riesgo.trimestre(); });
   /* la hoja de impresión solo aplica con la pestaña Riesgo a la vista */
-  window.addEventListener('beforeprint', () => document.body.classList.toggle('imprime-riesgo', $('#vista-riesgo').classList.contains('activa')));
-  window.addEventListener('afterprint', () => document.body.classList.remove('imprime-riesgo'));
+  /* el papel lleva todo: el detalle plegado se abre al imprimir y vuelve a como estaba */
+  window.addEventListener('beforeprint', () => {
+    document.body.classList.toggle('imprime-riesgo', $('#vista-riesgo').classList.contains('activa') && !$('#riesgo-trimestre').hidden);
+    const d = $('#riesgo-detalle'); if (d) { d.dataset.cerrado = String(!d.open); d.open = true; }
+  });
+  window.addEventListener('afterprint', () => {
+    document.body.classList.remove('imprime-riesgo');
+    const d = $('#riesgo-detalle'); if (d && d.dataset.cerrado === 'true') d.open = false;
+  });
 
   A.Views = A.Views || {};
   A.Views.riesgo = Riesgo;
