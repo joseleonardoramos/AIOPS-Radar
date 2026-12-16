@@ -316,7 +316,11 @@ riesgos con tratamiento; riesgo aceptado ≠ eliminado; puntuación ponderada al
 codificados sin validar.
 **Entrega 1 hecha en código (rama `fase-riesgo-entrega1`, falta validarla con datos reales):** pestaña «Riesgo» de solo lectura
 (12 problemas fijos, casos con CSV y resumen trimestral para imprimir). Reglas en `app/riesgo.py`, API en `app/riesgo_routes.py`;
-sin SQL nuevo. Entrega 2 pendiente: seguimiento (responsable, estado, fecha).
+sin SQL nuevo.
+**Entrega 2 hecha en código (rama `fase-riesgo-entrega2`, falta validarla en SQL Server):** responsable (texto libre), estado (Pendiente · En curso ·
+Aceptado) y fecha por problema y por caso; solo Admin escribe (mismos controles que las excepciones). `app/seguimiento.py`, `sql/11_riesgo.sql`
+(tabla de solo inserción y `vw_riesgo_seguimiento`; `svc_aiops_gestion` recibe `SELECT` e `INSERT`: ampliación de §9.2). Desplegar 11 y 07 antes del
+dashboard. Lo del problema vale para todas las empresas. Plan: `docs/superpowers/plans/2026-12-16-riesgo-seguimiento.md`.
 **Por empresa y reporte A4 (rama `fase-riesgo-empresa`, falta validarla con datos reales):** selector «Empresa» (Todas · El Catador · Bona) en la pestaña Riesgo;
 `?empresa=catador|bona` en `/api/riesgo`, `/casos` y `/trimestre`. MFA ya viene por tenant (claves `catador` y `bona`); un equipo es de Bona si su nombre
 empieza por un prefijo de `EMPRESA_BONA_PREFIJOS` (`BONA,BN`), el resto es de El Catador (`riesgo.empresa_de_host`). Sin datos de una fuente en esa empresa sale «Sin datos», nunca 0.
@@ -384,6 +388,14 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 22. ~~Orden SQL~~ **Hecho** (ya en `desplegar.sh/.ps1` desde E0; `test_desplegar_incluye_mfa_en_su_orden` lo exige): 00, 01, 02, 03, 10, 05, 06, 08, 09, 04; el 07 se corre aparte con `svc_aiops_lectura` (10 antes de 05, 08 y 09: sus vistas leen `vw_excepcion`).
 23. ~~Limpieza~~ **Hecho** (ramas `fase-p3-23-limpieza` y `-2`): `programador.py.bk` borrado; `corridas.jsonl` rota a `.1` al pasar 5 MB (`estado.HISTORIAL_MAX_BYTES`); `_bool`/`_int` limpian comillas vía `_env`; `necesita_todas` quitada; `tools/benchmark.py` escribe el JSON en UTF-8; `02_vistas.sql` borra las vistas de la v1 (`vw_fechas_disponibles`, `vw_trayectoria_equipo`, `vw_compliance_semanal`, `vw_compliance_mensual`, `vw_equipos_reincidentes`; la v1 del 8080 está apagada desde 2026-12-08); `vw_compliance_cola_trabajo` sin `TOP 100 PERCENT … ORDER BY` (el orden va en la consulta); la plantilla sin comentarios de parche y la pestaña MFA con su pie de fuente.
 24. ~~`make api-doc`~~ **Hecho** (rama `fase-p3-24-api-doc`): `docs/API.md` ya estaba al día; `tools/gen_api_doc.py` expone `generar()` (sin comillas anidadas en f-strings, que exigían Python 3.12) y `test_api_md_esta_al_dia_con_los_endpoints` falla si un endpoint cambia sin regenerarlo.
+
+### Aplazado por el usuario (2026-12-16): antivirus de Bona (Kaspersky)
+Nada construido. Bona usa **Kaspersky Next en la nube** (por la consola, parece la vista Pro). No se encontró API documentada; falta confirmarlo con
+Kaspersky. Alternativa: el informe **Protection status** en CSV (separado por `;`, dos líneas antes de la cabecera; columnas `Status`, `Device`,
+`Reason`, `Anti-malware database date`, `Operating system`). Muestra del 2026-12-15: 215 filas, 211 equipos (repetidos con nombre corto y FQDN).
+No trae última conexión: la propuesta es usar la fecha de la base de virus (30 días). 33 nombres no empiezan con `BONA`/`BN` (`AGENTE*`,
+`SUPERVISOR*`, `PCGTE*`, `LAPTOPCAT138`), así que la consola debería decidir la empresa. Propuesto, sin aprobar: primero mostrar Bona aparte en
+Riesgo, leyendo el CSV de una carpeta del servidor (más de 7 días = «sin datos»); entrar al cumplimiento exige además sus equipos de AD y de parches.
 
 ### Criterios de aceptación P0 + P1
 - `make test`, `make e2e`, `make verificar` sin fallos.

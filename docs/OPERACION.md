@@ -61,6 +61,8 @@ Activo solo con `LDAP_SERVIDORES`. Cada intento (bueno o malo) queda en el log d
 Apagada por defecto: sin `GESTION_SQL_USUARIO` los `POST /api/gestion/*` responden 404 y no se ve ningun boton. Para activarla:
 1. En `catsrvdev01`, **en este orden** y con los archivos de la misma rama que la imagen del dashboard:
    1. `sql/03_usuarios.sql` (o solo su bloque de `svc_aiops_gestion`): crea el login y el usuario.
+   - `sql/11_riesgo.sql` (seguimiento del tablero de riesgo): después de 03 y antes del dashboard; concede los permisos solo si los usuarios ya
+     existen. Sin él la pestaña Riesgo funciona igual, sin el botón «Anotar».
    2. `sql/10_excepciones.sql`: columna `modificado_en`, `vw_excepcion.ultimo_cambio` y los permisos (`SELECT/INSERT/UPDATE` sobre `excepcion` y solo `INSERT` sobre `excepcion_evento`; sin `DELETE`). Concede los permisos solo si el usuario ya existe: si corre antes que 03 no da error, pero los omite, y el alta falla con 229 (`SELECT permission was denied on the object 'excepcion'`).
    3. `sql/07_verificar_contrato.sql`: no debe faltar ninguna columna (en particular `vw_excepcion.ultimo_cambio`).
    4. Comprueba los permisos:

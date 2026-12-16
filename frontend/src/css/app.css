@@ -184,6 +184,9 @@ body:has(#vista-parches.activa)>footer{display:none}
 .riesgo-dona text{text-anchor:middle;font-size:11px;fill:var(--gris)}.riesgo-dona .cifra{font-size:30px;fill:var(--texto)}
 .riesgo-leyenda,.riesgo-barras,.riesgo-avance{list-style:none;padding:0;margin:12px 0 0}
 .riesgo-leyenda li{display:flex;justify-content:space-between;padding:4px 0}
+.riesgo-barras li{display:flex;align-items:center;gap:8px}.riesgo-barras li .boton-mini{display:inline-block;width:auto;height:auto;padding:4px 8px;border:1px solid var(--borde)}
+.riesgo-barras .riesgo-barra-problema{flex:1;min-height:40px;height:auto}.riesgo-seg{display:block;font-size:var(--t12);color:var(--c-texto-2)}.riesgo-seg.vencido{color:var(--rojo)}
+.riesgo-aceptados{margin:0;padding-left:16px;font-size:var(--t14)}
 .riesgo-barras button{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,300px) 40px;gap:24px;align-items:center;width:100%;text-align:left;padding:0 12px;height:40px}
 .riesgo-barras{margin:8px -12px 0}.riesgo-barras button{border:0;background:none;border-radius:12px;transition:background .15s}
 .riesgo-barras button:hover{background:rgba(214,205,165,.3)}

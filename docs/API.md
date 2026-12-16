@@ -43,6 +43,7 @@ Todos los endpoints son **GET** y de solo lectura, salvo los **POST** de `/api/g
 | `/api/excepciones/excluidos` | Objetos que una excepcion saca hoy del indicador (drill-down del contador) | `afecta`*, `tenant` |
 | `/api/riesgo` | Problemas abiertos, por gravedad, con desde cuando y cuantos casos | `empresa` |
 | `/api/riesgo/casos` | Casos abiertos de un problema: equipo o usuario, de quien es y desde cuando | `problema`*, `empresa` |
+| `POST /api/riesgo/seguimiento` | Anota responsable, estado y fecha de un problema o de un caso (solo Admin) | — |
 | `/api/riesgo/trimestre` | Resumen de un trimestre: inicio frente a fin | `t`, `empresa` |
 | `/api/gestion/yo` | Quien soy para la gestion: si esta activa, mi correo y si soy Admin | — |
 | `POST /api/gestion/excepciones` | Crea una excepcion (solo Admin) | — |

@@ -28,6 +28,18 @@ CREATE TABLE excepcion_evento (
     actor TEXT NOT NULL, request_id TEXT, registrado_en TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Seguimiento de riesgos: emulacion de sql/11_riesgo.sql (tabla de solo insercion y su vista)
+CREATE TABLE riesgo_seguimiento (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, problema TEXT NOT NULL, tenant TEXT NOT NULL DEFAULT '', caso TEXT NOT NULL DEFAULT '',
+    racha TEXT, responsable TEXT NOT NULL DEFAULT '', estado TEXT NOT NULL CHECK (estado IN ('Pendiente', 'En curso', 'Aceptado')),
+    fecha TEXT, nota TEXT NOT NULL DEFAULT '', quitado INTEGER NOT NULL DEFAULT 0, creado_por TEXT NOT NULL,
+    creado_en TEXT NOT NULL DEFAULT (datetime('now')), request_id TEXT
+);
+
+CREATE VIEW vw_riesgo_seguimiento AS
+SELECT problema, tenant, caso, racha, responsable, estado, fecha, nota, quitado, creado_por, creado_en
+FROM riesgo_seguimiento WHERE id IN (SELECT MAX(id) FROM riesgo_seguimiento GROUP BY problema, tenant, caso);
+
 CREATE VIEW vw_excepcion AS
 SELECT e.id, e.tipo_objeto, e.clave, e.tenant, e.afecta, e.clasificacion, e.motivo, e.vigente_desde, e.vigente_hasta,
     e.permanente, e.creado_por, e.creado_en, e.revocado_por, e.revocado_en,

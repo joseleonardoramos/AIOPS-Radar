@@ -6,6 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.config import Settings
 from app.demo import seed
 from app.riesgo_routes import router
 from test_parches_api import DbFalsa
@@ -31,6 +32,7 @@ def conn(base):
 def cliente(conn) -> TestClient:
     app = FastAPI()
     app.include_router(router)
+    app.state.settings = Settings()
     app.state.riesgo_db = DbFalsa(conn)
     return TestClient(app)
 

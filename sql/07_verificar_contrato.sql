@@ -186,6 +186,18 @@ INSERT INTO @esperadas (vista, columna) VALUES
     ('vw_excepcion', 'hasta_efectiva'),
     ('vw_excepcion', 'estado'),
     ('vw_excepcion', 'ultimo_cambio'),
+    -- Seguimiento de riesgos (11_riesgo.sql)
+    ('vw_riesgo_seguimiento', 'problema'),
+    ('vw_riesgo_seguimiento', 'tenant'),
+    ('vw_riesgo_seguimiento', 'caso'),
+    ('vw_riesgo_seguimiento', 'racha'),
+    ('vw_riesgo_seguimiento', 'responsable'),
+    ('vw_riesgo_seguimiento', 'estado'),
+    ('vw_riesgo_seguimiento', 'fecha'),
+    ('vw_riesgo_seguimiento', 'nota'),
+    ('vw_riesgo_seguimiento', 'quitado'),
+    ('vw_riesgo_seguimiento', 'creado_por'),
+    ('vw_riesgo_seguimiento', 'creado_en'),
     -- MFA (08_mfa.sql)
     ('vw_mfa_kpi', 'snapshot_date'),
     ('vw_mfa_kpi', 'tenant'),
@@ -266,6 +278,7 @@ BEGIN
         SET @detalle = CASE WHEN @vista LIKE 'vw[_]mfa[_]%' THEN 'La vista no existe: ejecuta sql/08_mfa.sql'
                             WHEN @vista LIKE 'vw[_]parches[_]%' THEN 'La vista no existe: ejecuta sql/09_parches.sql'
                             WHEN @vista = 'vw_excepcion' THEN 'La vista no existe: ejecuta sql/10_excepciones.sql'
+                            WHEN @vista = 'vw_riesgo_seguimiento' THEN 'La vista no existe: ejecuta sql/11_riesgo.sql'
                             ELSE 'La vista no existe: ejecuta sql/05_compliance.sql y sql/06_estado_pipeline.sql' END;
     END
     ELSE

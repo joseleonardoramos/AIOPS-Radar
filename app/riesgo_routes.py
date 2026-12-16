@@ -1,19 +1,21 @@
-"""Pestana Riesgo (entrega 1): API de solo lectura sobre las vistas de detalle. Las reglas estan en app/riesgo.py.
+"""Pestana Riesgo: API sobre las vistas de detalle (reglas en app/riesgo.py) y el seguimiento de cada problema y caso (app/seguimiento.py).
 
 Cada fuente (equipos, parches, mfa) tiene su historico y su ultimo dia, por empresa: en MFA es el tenant; en equipos y parches
 sale del prefijo del nombre (riesgo.empresa_de_host). Asi una empresa que no publico hoy conserva sus casos. Una fuente sin vistas o sin datos sale null: nunca se muestra como "0 problemas".
 """
 from __future__ import annotations
 
+import datetime as dt
 import threading
 from bisect import bisect_right
 from collections import Counter, defaultdict
 from typing import Literal, Optional
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from . import mfa_routes, parches_routes, riesgo
+from . import mfa_routes, parches_routes, riesgo, seguimiento
 from .db import DbError
+from .gestion_routes import _admin, _escribir, _hoy
 
 router = APIRouter(prefix="/api/riesgo", tags=["Riesgo"])
 CODIGO = Literal[tuple(riesgo.PROBLEMAS)]
@@ -164,6 +166,16 @@ def _abiertos(fuentes: dict) -> dict[str, list[dict]]:
     return out
 
 
+def _anotado(regs: dict, problema: str, filas: list[dict], hoy: dt.date) -> list[dict]:
+    """Los casos de un problema con lo que les aplica: lo suyo manda sobre lo del problema."""
+    del_problema = regs.get((problema, "", ""))
+    out = []
+    for c in filas:
+        suya = seguimiento.propia(regs, problema, c)
+        out.append({**c, "propio": suya is not None, "seguimiento": seguimiento.efectivo(suya or del_problema, hoy)})
+    return out
+
+
 def _serie(fuentes: dict, t: str) -> list[dict]:
     """Casos abiertos por dia del trimestre. Empieza cuando todas las fuentes tienen datos (antes habria un salto
     que no es real); un tenant que no publico un dia cuenta con su ultima captura."""
@@ -213,7 +225,7 @@ def _legacy(db, s: str, fecha: Optional[str], empresa: Optional[str] = None) -> 
 
 
 @router.get("", summary="Problemas abiertos, por gravedad, con desde cuando y cuantos casos")
-def resumen(request: Request, empresa: Optional[str] = EMPRESA):
+def resumen(request: Request, empresa: Optional[str] = EMPRESA, hoy: dt.date = Depends(_hoy)):
     db, s = _db(request)
     fuentes = _de(_fuentes(request), empresa)
     abiertos = _abiertos(fuentes)
@@ -224,16 +236,56 @@ def resumen(request: Request, empresa: Optional[str] = EMPRESA):
                                                "desde_datos": min(h.dias(t)[0] for t in list(h.fechas))}
     equipos = {c["caso"] for p, casos in abiertos.items() if riesgo.PROBLEMAS[p].familia != "mfa" for c in casos}
     ultimo = max((d for h in filter(None, fuentes.values()) for dias in h.fechas.values() for d in dias), default=None)
-    return {"fuentes": info, "equipos_distintos": len(equipos),
+    leido = seguimiento.leer(db, s)
+    regs = leido or {}
+    lineas = _ordenar([_linea(p, casos=len(c), desde=min(x["desde"] for x in c),
+                              seguimiento=seguimiento.efectivo(regs.get((p, "", "")), hoy),
+                              propios=sum(seguimiento.propia(regs, p, x) is not None for x in c)) for p, c in abiertos.items()])
+    return {"seguimiento_disponible": leido is not None,
+            "responsables": sorted({r["responsable"] for r in regs.values() if r["responsable"] and not r["quitado"]}),
+            "fuentes": info, "equipos_distintos": len(equipos),
             "serie": _serie(fuentes, riesgo.trimestre(ultimo)) if ultimo else [],
             "legacy": _legacy(db, s, info["parches"] and info["parches"]["fecha"], empresa),
-            "problemas": _ordenar([_linea(p, casos=len(c), desde=min(x["desde"] for x in c)) for p, c in abiertos.items()])}
+            "problemas": lineas}
 
 
 @router.get("/casos", summary="Casos abiertos de un problema: equipo o usuario, de quien es y desde cuando")
-def casos(request: Request, problema: CODIGO, empresa: Optional[str] = EMPRESA):
+def casos(request: Request, problema: CODIGO, empresa: Optional[str] = EMPRESA, hoy: dt.date = Depends(_hoy)):
+    db, s = _db(request)
     filas = _abiertos(_de(_fuentes(request), empresa)).get(problema, [])
+    filas = _anotado(seguimiento.leer(db, s) or {}, problema, filas, hoy)
     return sorted(filas, key=lambda c: (c["desde"], c["caso"], c["tenant"] or ""))
+
+
+@router.post("/seguimiento", status_code=201, summary="Anota responsable, estado y fecha de un problema o de un caso (solo Admin)")
+def anotar(request: Request, a: seguimiento.Anotacion, ctx=Depends(_admin), hoy: dt.date = Depends(_hoy)):
+    db, s, quien = ctx
+    seguimiento.validar(a, hoy)
+    abiertos = _abiertos(_fuentes(request)).get(a.problema, [])
+    racha = None
+    if a.caso:
+        racha = next((c["desde"] for c in abiertos if c["caso"] == a.caso and c["tenant"] == a.tenant), None)
+        if racha is None:
+            raise HTTPException(422, f"{a.caso} no está abierto en ese problema")
+    else:
+        a = a.model_copy(update={"tenant": ""})     # lo del problema vale para todas las empresas
+        if not abiertos:
+            raise HTTPException(422, "Ese problema no tiene casos abiertos")
+    return {"id": _escribir(request, "seguimiento", lambda rid: seguimiento.crear(db, s, a, racha, quien, rid), quien)}
+
+
+def _aceptados(regs: dict, abiertos: dict, hoy: dt.date) -> list[dict]:
+    """Riesgos aceptados y sin vencer, sobre lo que hoy sigue abierto."""
+    out = []
+    for p, info in riesgo.PROBLEMAS.items():
+        if not abiertos.get(p):
+            continue
+        filas = [(None, regs.get((p, "", "")))] + [(c["caso"], seguimiento.propia(regs, p, c)) for c in abiertos[p]]
+        for caso, r in filas:
+            v = seguimiento.efectivo(r, hoy)
+            if v and v["estado"] == "Aceptado":
+                out.append({"titulo": info.titulo, "caso": caso, "motivo": v["nota"], "fecha": v["fecha"]})
+    return out
 
 
 def _rango(rangos: dict, fuente: str) -> Optional[tuple]:
@@ -294,7 +346,8 @@ def _indicadores(request: Request, db, s: str, rangos: dict, empresa: Optional[s
 
 
 @router.get("/trimestre", summary="Resumen de un trimestre: inicio frente a fin")
-def trimestre(request: Request, t: Optional[str] = Query(None, pattern=r"^\d{4}-T[1-4]$"), empresa: Optional[str] = EMPRESA):
+def trimestre(request: Request, t: Optional[str] = Query(None, pattern=r"^\d{4}-T[1-4]$"), empresa: Optional[str] = EMPRESA,
+              hoy: dt.date = Depends(_hoy)):
     db, s = _db(request)
     fuentes = _de(_fuentes(request), empresa)
     disponibles = sorted({riesgo.trimestre(d) for h in filter(None, fuentes.values()) for dias in h.fechas.values() for d in dias})
@@ -333,4 +386,5 @@ def trimestre(request: Request, t: Optional[str] = Query(None, pattern=r"^\d{4}-
             "fin": max((f for _, f in rangos.values()), default=None),
             "serie": _serie(fuentes, t) if t else [], "indicadores": _indicadores(request, db, s, rangos, empresa), "abiertos": dict(abiertos), "graves": bloque(graves), "resueltos": bloque(resueltos),
             "salidos": bloque(salidos), "nuevos": bloque(nuevos),
-            "legacy": _legacy(db, s, (_rango(rangos, "parches") or (None, None))[1], empresa)}
+            "legacy": _legacy(db, s, (_rango(rangos, "parches") or (None, None))[1], empresa),
+            "aceptados": _aceptados(seguimiento.leer(db, s) or {}, _abiertos(fuentes), hoy)}

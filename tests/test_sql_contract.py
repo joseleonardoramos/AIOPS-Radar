@@ -10,6 +10,7 @@ import cargar_sql
 from app.demo import seed
 from app.mfa_routes import CONTRATO_MFA
 from app.repo import CONTRATO
+from app.seguimiento import CONTRATO_SEGUIMIENTO
 
 SQL = Path(__file__).resolve().parent.parent / "sql"
 sqlglot = pytest.importorskip("sqlglot", reason="pip install sqlglot para validar el T-SQL")
@@ -30,7 +31,7 @@ def columnas_tabla():
 def columnas_de_vistas():
     """{vista: [columnas]} que producen las vistas T-SQL REALES de 05, 06 y 09, leidas con un parser de T-SQL."""
     out = {}
-    for archivo in ("05_compliance.sql", "06_estado_pipeline.sql", "08_mfa.sql", "09_parches.sql", "10_excepciones.sql"):
+    for archivo in ("05_compliance.sql", "06_estado_pipeline.sql", "08_mfa.sql", "09_parches.sql", "10_excepciones.sql", "11_riesgo.sql"):
         for lote in lotes(archivo):
             m = re.search(r"CREATE OR ALTER VIEW dbo\.(\w+)\s+AS(.*)", lote, re.S | re.I)
             if m:
@@ -90,7 +91,7 @@ def test_el_contrato_del_dashboard_esta_cubierto_por_las_vistas_reales():
 def test_07_verificar_esta_sincronizado_con_el_contrato():
     sql = (SQL / "07_verificar_contrato.sql").read_text(encoding="utf-8")
     pares = set(re.findall(r"\('(\w+)', '(\w+)'\)", sql))
-    assert pares == {(v, c) for v, cols in {**CONTRATO, **CONTRATO_MFA}.items() for c in cols}
+    assert pares == {(v, c) for v, cols in {**CONTRATO, **CONTRATO_MFA, **CONTRATO_SEGUIMIENTO}.items() for c in cols}
     assert not re.search(r"(?i)\b(DROP|DELETE|UPDATE|INSERT\s+INTO\s+dbo|ALTER\s+TABLE|TRUNCATE|CREATE\s+(TABLE|VIEW|LOGIN))\b", sql), "07 debe ser solo lectura"
 
 

@@ -1459,7 +1459,8 @@
 /* =====================================================================
    10-riesgo.js  ·  Pestaña "Riesgo": docs/superpowers/specs/2026-12-14-tablero-riesgo-design.md.
    Dos vistas: Hoy (los problemas abiertos, uno por línea, con sus casos en un modal) y Trimestre (indicadores contra la meta y qué cambió).
-   Solo lectura. Las cifras salen de /api/riesgo, que usa las mismas marcas que las demás pestañas.
+   Las cifras salen de /api/riesgo, que usa las mismas marcas que las demás pestañas. Un Admin anota responsable, estado y fecha
+   de cada problema o caso (entrega 2); anotar o aceptar no cambia ninguna cifra.
    ===================================================================== */
 (function (A) {
   'use strict';
@@ -1482,6 +1483,17 @@
   const lineas = (filas, vacio) => filas.length
     ? html`<ul class="riesgo-lista">${filas.map(f => html`<li><span>${etiqueta(f.gravedad)} ${f.titulo}</span><b>${fmtN(f.casos)}</b></li>`)}</ul>`
     : html`<p class="nota-vista">${vacio}</p>`;
+
+  /* ---- seguimiento ---- */
+  const ESTADOS = ['Pendiente', 'En curso', 'Aceptado'];
+  const compromiso = s => !s || !s.fecha ? '—' : `${s.estado === 'Aceptado' ? 'revisar ' : ''}${fecha(s.fecha)}${s.vencida ? ' · vencida' : s.revision_vencida ? ' · revisión vencida' : ''}`;
+  const resumenSeg = p => {
+    const s = p.seguimiento, propios = p.propios ? `${p.propios} ${p.propios === 1 ? 'caso' : 'casos'} con seguimiento propio` : '';
+    const partes = s ? [s.responsable || 'Sin asignar', s.estado, s.fecha ? compromiso(s) : ''] : [];
+    return [...partes, propios].filter(Boolean).join(' · ');
+  };
+  const puedeAnotar = d => d.seguimiento_disponible && A.Gestion.yo.habilitada && A.Gestion.yo.admin;
+  const aceptado = a => `${a.titulo}${a.caso ? ` · ${a.caso}` : ''}: ${a.motivo} (revisar ${fecha(a.fecha)})`;
 
   /* ---- gráficos: SVG y CSS propios; el estado final es el dibujado, la animación solo lo trae hasta ahí ---- */
   function curva(serie) {
@@ -1534,10 +1546,12 @@
         <p class="nota-vista">${variacion(d.serie)}</p>${curva(d.serie)}</div>
       <div class="tarjeta"><p class="nota-vista">Pulsa un problema para ver quién, desde cuándo y qué hacer</p>
         <ul class="riesgo-barras">${d.problemas.map((p, i) => html`<li>
-          <button type="button" data-action="riesgo-casos" data-problema="${p.codigo}" title="${p.accion} · desde ${fecha(p.desde)}">
-            <span class="nombre"><i class="riesgo-punto ${GRAV[p.gravedad]}"></i><span class="solo-lector">${p.gravedad}: </span>${p.titulo}</span>
+          <button class="riesgo-barra-problema" type="button" data-action="riesgo-casos" data-problema="${p.codigo}" title="${p.accion} · desde ${fecha(p.desde)}">
+            <span class="nombre"><i class="riesgo-punto ${GRAV[p.gravedad]}"></i><span class="solo-lector">${p.gravedad}: </span>${p.titulo}${resumenSeg(p)
+              ? html`<small class="riesgo-seg${p.seguimiento?.vencida || p.seguimiento?.revision_vencida ? ' vencido' : ''}">${resumenSeg(p)}</small>` : ''}</span>
             <span class="pista"><i class="${GRAV[p.gravedad]}" style="width:${Math.max(2, p.casos / tope * 100).toFixed(1)}%;animation-delay:${i * 40}ms"></i></span>
-            <b>${fmtN(p.casos)}</b></button></li>`)}</ul></div>`;
+            <b>${fmtN(p.casos)}</b></button>${puedeAnotar(d) ? html`<button class="boton boton-mini" type="button" data-action="riesgo-anotar" data-problema="${p.codigo}"
+              aria-label="Anotar seguimiento de ${p.titulo}">Anotar</button>` : ''}</li>`)}</ul></div>`;
   }
   const avance = i => {
     const hay = i.desde < i.hasta, ancho = v => Math.min(100, Math.max(0, v || 0)).toFixed(1);
@@ -1547,12 +1561,15 @@
       <span class="detalle">${hay ? `${pct(i.inicio)} el ${fmtFecha(i.desde, 'corta')}` : `un solo día de datos (${fmtFecha(i.desde, 'corta')})`} · meta ${pct(i.meta)}</span></li>`;
   };
   const suma = filas => filas.reduce((n, f) => n + f.casos, 0);
-  const aceptados = d => d.legacy == null ? '— (sin datos de parches)' : d.legacy ? `${fmtN(d.legacy)} ${d.legacy === 1 ? 'equipo legacy' : 'equipos legacy'} fuera del indicador de parches.` : 'Ninguno registrado.';
+  const legado = d => d.legacy == null ? '— (sin datos de parches)' : d.legacy ? `${fmtN(d.legacy)} ${d.legacy === 1 ? 'equipo legacy' : 'equipos legacy'} fuera del indicador de parches.` : 'Ninguno registrado.';
   const SIN_COMPARAR = 'Todavía no hay con qué comparar: este trimestre tiene un solo día de datos.';
   const cifra = (n, titulo, nota) => html`<div><div class="riesgo-cifra">${fmtN(n)}</div><div>${titulo}</div><div class="nota-vista">${nota}</div></div>`;
 
   const COLS = [{ key: 'gravedad', label: 'Gravedad' }, { key: 'titulo', label: 'Problema' }, { key: 'casos', label: 'Casos' },
-    { key: 'desde', label: 'Desde' }, { key: 'accion', label: 'Qué hacer' }];
+    { key: 'desde', label: 'Desde' }, { key: 'accion', label: 'Qué hacer' },
+    { key: 'responsable', label: 'Responsable', val: p => p.seguimiento?.responsable || '' },
+    { key: 'estado', label: 'Estado', val: p => p.seguimiento?.estado || 'Pendiente' },
+    { key: 'compromiso', label: 'Compromiso', val: p => p.seguimiento?.fecha || '' }];
 
   const Riesgo = {
     id: 'riesgo', token: 0, key: null, datos: null, vista: 'hoy',
@@ -1618,7 +1635,8 @@
             ${d.comparable ? html`<div class="riesgo-cifras">${cifra(suma(d.resueltos), 'Resueltos', 'arreglados')}${cifra(suma(d.nuevos), 'Nuevos', 'aparecieron')}
               ${cifra(suma(d.salidos), 'Salidos', 'deshabilitados o excluidos: no son un logro')}</div>` : html`<p class="nota-vista">${SIN_COMPARAR}</p>`}
             <h4>Riesgos aceptados</h4>
-            <p>${aceptados(d)}</p></div></div>
+            ${d.aceptados.length ? html`<ul class="riesgo-aceptados">${d.aceptados.map(a => html`<li>${aceptado(a)}</li>`)}</ul>` : ''}
+            <p>${legado(d)}</p></div></div>
         <details class="tarjeta" id="riesgo-detalle"><summary>Ver el detalle por problema</summary>
           <h4>Lo más grave que sigue abierto</h4>${lineas(d.graves, 'Sin problemas críticos ni altos.')}
           ${d.comparable ? html`<div class="grid g3 riesgo-cambios">
@@ -1669,7 +1687,8 @@
             ${d.comparable ? html`<div class="rp-mov"><div><span class="n">${fmtN(suma(d.resueltos))}</span>resueltos</div><div><span class="n">${fmtN(suma(d.nuevos))}</span>nuevos</div>
               <div><span class="n">${fmtN(suma(d.salidos))}</span>salidos</div></div>
               <p class="rp-tenue">Salidos: equipos deshabilitados o con excepción. No cuentan como un logro.</p>` : html`<p class="rp-tenue">${SIN_COMPARAR}</p>`}
-            <div class="rp-sec rp-aparte">Riesgos aceptados</div><p>${aceptados(d)}</p></div></div>
+            <div class="rp-sec rp-aparte">Riesgos aceptados</div>${d.aceptados.slice(0, 3).map(a => html`<p>${aceptado(a)}</p>`)}
+            ${d.aceptados.length > 3 ? html`<p class="rp-tenue">Y ${d.aceptados.length - 3} más. El detalle está en el tablero.</p>` : ''}<p>${legado(d)}</p></div></div>
         <div class="rp-pie"><span>Generado el ${dia(isoLocal(new Date()))} · AIOPS-Radar · vistas de detalle de compliance, parches y MFA</span><span>Confidencial · uso interno</span></div>`);
     },
     casos(codigo) {
@@ -1683,15 +1702,53 @@
           { key: 'de_quien', label: 'De quién', width: '1.6fr', val: r => r.de_quien || '—' },
           { key: 'desde', label: 'Desde', width: '1fr', val: r => r.desde, html: r => fecha(r.desde) },
           { key: 'accion', label: 'Qué hacer', width: '1.8fr', val: () => p.accion },
+          { key: 'responsable', label: 'Responsable', width: '1.2fr', val: r => r.seguimiento?.responsable || '—' },
+          { key: 'estado', label: 'Estado', width: '1fr', val: r => (r.seguimiento?.estado || 'Pendiente') + (r.propio ? ' · propio' : '') },
+          { key: 'compromiso', label: 'Compromiso', width: '1.2fr', val: r => compromiso(r.seguimiento) },
+          ...(puedeAnotar(this.datos) ? [{ key: '_anotar', label: 'Acción', width: '100px', export: false, val: () => '',
+            html: r => html`<button class="boton boton-mini" type="button" data-action="riesgo-anotar" data-problema="${codigo}" data-caso="${r.caso}" data-tenant="${r.tenant}">Anotar</button>` }] : []),
         ],
-        load: () => Api.get('/api/riesgo/casos', { problema: codigo, empresa: this.empresa() || null }, { channel: 'riesgo-x' }),
+        load: async () => (this.filas = await Api.get('/api/riesgo/casos', { problema: codigo, empresa: this.empresa() || null }, { channel: 'riesgo-x' })),
       });
+    },
+    anotar(codigo, caso, tenant) {
+      const p = this.datos.problemas.find(x => x.codigo === codigo), fila = caso && this.filas.find(r => r.caso === caso && r.tenant === tenant);
+      const s = (fila ? fila.seguimiento : p.seguimiento) || { responsable: '', estado: 'Pendiente', fecha: '', nota: '' };
+      this.destino = { problema: codigo, caso: caso || '', tenant: tenant || '' };
+      Modal.open({
+        title: 'Seguimiento', subtitle: caso ? `${p.titulo} · ${caso}` : `${p.titulo} · vale para sus casos y para todas las empresas`, load: async () => null,
+        render: () => html`<form id="seguimiento-form" class="form-gestion" novalidate>
+          <div class="gx-fila"><label class="campo">Responsable<input name="responsable" maxlength="100" list="riesgo-responsables" value="${s.responsable}" autocomplete="off"></label>
+            <datalist id="riesgo-responsables">${this.datos.responsables.map(r => html`<option value="${r}"></option>`)}</datalist>
+            <label class="campo">Estado<select name="estado">${ESTADOS.map(e => html`<option ${e === s.estado ? 'selected' : ''}>${e}</option>`)}</select></label>
+            <label class="campo">Fecha comprometida o de revisión<input type="date" name="fecha" value="${s.fecha || ''}"></label></div>
+          <label class="campo">Nota (para aceptar un riesgo: el motivo, 15 caracteres o más, y la fecha de revisión)<textarea name="nota" rows="3" maxlength="500">${s.nota}</textarea></label>
+          <div class="gx-error" role="alert"></div>
+          <div class="gx-botones">${fila && fila.propio ? html`<button class="boton" type="button" data-action="riesgo-quitar">Volver al del problema</button>` : ''}
+            <button class="boton" type="button" data-action="close-modal">Cancelar</button><button class="boton primario" type="submit">Guardar</button></div></form>`,
+      });
+    },
+    async guardar(form, extra) {
+      const b = { ...this.destino, ...(extra || Object.fromEntries(new FormData(form))) }, err = form.querySelector('.gx-error'), btns = $$('button', form);
+      if (!b.fecha) delete b.fecha;
+      btns.forEach(x => { x.disabled = true; }); err.textContent = '';
+      try {
+        await Api.post('/api/riesgo/seguimiento', b);
+        Modal.close(); Api.invalidate();
+        await this.activate(true);
+        if (b.caso) this.casos(b.problema);
+      } catch (e) {
+        err.textContent = e.message || 'No se pudo guardar';
+        btns.forEach(x => { x.disabled = false; });
+      }
     },
   };
 
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-action^="riesgo-"]'); if (!b || b.disabled) return;
     if (b.dataset.action === 'riesgo-casos') Riesgo.casos(b.dataset.problema);
+    else if (b.dataset.action === 'riesgo-anotar') Riesgo.anotar(b.dataset.problema, b.dataset.caso, b.dataset.tenant);
+    else if (b.dataset.action === 'riesgo-quitar') Riesgo.guardar(b.form, { quitar: true });
     else if (b.dataset.action === 'riesgo-vista') Riesgo.ver(b.dataset.v);
     else if (b.dataset.action === 'riesgo-csv') { if (Riesgo.datos) download(`riesgo_${Riesgo.empresa() ? `${Riesgo.empresa()}_` : ''}${isoLocal(new Date())}.csv`, toCSV(COLS, Riesgo.datos.problemas)); }
     else if (b.dataset.action === 'riesgo-retry') Riesgo.activate(true);
@@ -1700,6 +1757,7 @@
   document.addEventListener('change', e => {
     if (e.target.id === 'riesgo-t') Riesgo.trimestre(); else if (e.target.id === 'riesgo-empresa') { $('#riesgo-t').value = ''; Riesgo.activate(true); }   /* cada empresa tiene sus trimestres */
   });
+  document.addEventListener('submit', e => { if (e.target.id === 'seguimiento-form') { e.preventDefault(); Riesgo.guardar(e.target); } });
   /* la hoja de impresión solo aplica con la pestaña Riesgo a la vista */
   window.addEventListener('beforeprint', () => {
     document.body.classList.toggle('imprime-riesgo', $('#vista-riesgo').classList.contains('activa') && !$('#riesgo-trimestre').hidden);

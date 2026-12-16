@@ -155,6 +155,34 @@ def main():
                 pg.click("[data-action=riesgo-csv]")
             check("riesgo: baja el CSV de problemas", bajada.value.suggested_filename.startswith("riesgo_"), bajada.value.suggested_filename)
 
+            # seguimiento: el guardado real lo prueban los tests de API; aqui, que la pantalla pida lo que debe
+            check("riesgo: sin Admin no hay boton Anotar", pg.locator("[data-action=riesgo-anotar]").count() == 0)
+            enviados = []
+            def guardar(route):
+                enviados.append(route.request.post_data_json)
+                route.fulfill(status=201, content_type="application/json", body='{"id": 1}')
+            pg.route("**/api/riesgo/seguimiento", guardar)
+            pg.evaluate("() => { App.Gestion.yo = { habilitada: true, admin: true }; App.Views.riesgo.activate(true); }")
+            pg.wait_for_selector(".riesgo-barras [data-action=riesgo-anotar]")
+            pg.locator(".riesgo-barras [data-action=riesgo-anotar]").first.click()
+            pg.fill("#seguimiento-form [name=responsable]", "Carlos")
+            pg.select_option("#seguimiento-form [name=estado]", "En curso")
+            pg.click("#seguimiento-form [type=submit]")
+            pg.wait_for_selector("#seguimiento-form", state="detached")
+            check("riesgo: anotar un problema envia responsable y estado",
+                  bool(enviados) and enviados[-1]["responsable"] == "Carlos" and enviados[-1]["estado"] == "En curso"
+                  and enviados[-1]["caso"] == "" and "fecha" not in enviados[-1], str(enviados))
+            pg.locator(".riesgo-barra-problema").first.click()
+            pg.locator(".modal .vt-row [data-action=riesgo-anotar]").first.click()
+            pg.wait_for_selector("#seguimiento-form")
+            pg.click("#seguimiento-form [type=submit]")
+            pg.wait_for_selector(".modal .vt-row")
+            check("riesgo: anotar un caso envia su nombre y vuelve a la lista", len(enviados) == 2 and enviados[-1]["caso"] != "", str(enviados[-1:]))
+            pg.keyboard.press("Escape")
+            pg.unroute("**/api/riesgo/seguimiento")
+            pg.evaluate("() => { App.Gestion.yo = { habilitada: false, admin: false }; App.Views.riesgo.activate(true); }")
+            pg.wait_for_selector("[data-action=riesgo-anotar]", state="detached")
+
             pg.click("[data-action=riesgo-vista][data-v=trimestre]")
             check("riesgo: la vista Trimestre oculta la de Hoy", pg.is_hidden("#riesgo-panel") and pg.is_visible("#riesgo-resumen"))
             check("riesgo: imprimir desde Trimestre si marca el resumen", imprime() is True)
