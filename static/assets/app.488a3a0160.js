@@ -756,7 +756,7 @@
     sin_mfa: 'Usuarios sin MFA', cumplen: 'Usuarios con MFA', alcance: 'Usuarios en alcance', admins_sin_mfa: 'Administradores sin MFA',
     registrado_sin_fuerte: 'Registrados sin método fuerte', sin_datos: 'Sin datos en el informe de registro',
     invitados: 'Invitados (excluidos)', deshabilitados: 'Deshabilitados (excluidos)', metodo: 'Usuarios con el método',
-    solo_nube: 'Solo en la nube (fuera del indicador, por revisar)', solo_nube_sin_mfa: 'Solo en la nube sin MFA',
+    solo_nube: 'Solo en la nube (cuentan en el indicador)', solo_nube_sin_mfa: 'Solo en la nube sin MFA',
     sin_mfa_causa: 'Sin MFA', solo_nube_causa: 'Solo en la nube sin MFA',
     buzones_no_personales: 'Buzones no personales con inicio de sesión habilitado',
     deshabilitados_con_licencia: 'Cuentas deshabilitadas con licencia asignada',
@@ -833,7 +833,7 @@
         </div>
         ${t.brecha_a_meta ? html`<div class="kpi-detalle">Faltan <b>${fmtN(t.brecha_a_meta)}</b> usuarios para la meta</div>` : ''}
         ${t.sin_mfa ? html`<div class="seccion"><h3>Sin MFA, por causa</h3>${this.causas(t, 'sin_mfa', 'sin_mfa_causa')}</div>` : ''}
-        <div class="seccion"><h3>Solo en la nube · fuera del indicador, por revisar</h3>
+        <div class="seccion"><h3>Solo en la nube · ya contadas arriba</h3>
           <div class="kpi-detalle" style="margin:0 0 8px">${link(t.solo_nube, 'solo_nube')} activos · ${fmtN(t.solo_nube_con_licencia)} con licencia
           ${t.solo_nube_mfa_pct == null ? '' : html` · <b>${fmtPct(t.solo_nube_mfa_pct)}%</b> con MFA · ${link(t.solo_nube_sin_mfa, 'solo_nube_sin_mfa')} sin MFA`}</div>
           ${t.solo_nube_sin_mfa ? this.causas(t, 'solo_nube', 'solo_nube_causa') : ''}</div>

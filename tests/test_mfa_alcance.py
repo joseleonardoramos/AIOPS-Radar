@@ -16,7 +16,7 @@ def ad(upn, dn, uac="66048"):
                           "DOMAIN_NAME": "x", "USER_ACCOUNT_CONTROL": uac})
 
 
-def test_aplicar_alcance_cuenta_solo_activos_en_ou_y_marca_cada_fila():
+def test_aplicar_alcance_cuenta_activos_en_ou_y_solo_nube_y_marca_cada_fila():
     filas = [
         fila("a@elcatador.com", capaz=True),              # en alcance, cumple
         fila("b@elcatador.com", sin_datos=True),          # en alcance, sin datos de registro
@@ -31,7 +31,7 @@ def test_aplicar_alcance_cuenta_solo_activos_en_ou_y_marca_cada_fila():
         ad("off@elcatador.com", EC, uac="514"),
     ]
     m = mm.aplicar_alcance(filas, ad_users)
-    assert m == {"en_alcance": 2, "cumplen": 1, "sin_datos_registro": 1, "sin_estado": 0,
+    assert m == {"en_alcance": 3, "en_ad": 2, "cumplen": 2, "sin_datos_registro": 1, "sin_estado": 0,
                  "solo_nube": 1, "fuera_de_ou": 1, "deshabilitados_ad": 1,
                  "buzones_no_personales": 0, "sin_tipo_buzon": 0}
     assert [f["alcance_ad"] for f in filas] == ["en_alcance", "en_alcance", "solo_nube",
@@ -40,7 +40,7 @@ def test_aplicar_alcance_cuenta_solo_activos_en_ou_y_marca_cada_fila():
 
 def test_solo_nube_y_fuera_de_ou_cuentan_solo_miembros_habilitados():
     filas = [
-        fila("nube@otro.com"),                                   # miembro activo solo en la nube: se revisa
+        fila("nube@otro.com"),                                   # miembro activo solo en la nube: cuenta
         fila("invitado@otro.com", tipo="Guest"),                 # invitado: no es para revisar
         fila("apagada@otro.com", habilitado=False),              # deshabilitada en Entra: no es para revisar
         fila("srv@elcatador.com"),                               # miembro activo fuera de OU
@@ -69,7 +69,7 @@ def test_cumple_exige_metodo_fuerte_y_mfa_por_usuario_enabled_o_enforced():
 
 
 def _m(**kw):
-    base = {"usuarios": 10, "en_alcance": 10, "registros": 10, "sin_datos_registro": 0, "sin_estado": 0}
+    base = {"usuarios": 10, "en_alcance": 10, "en_ad": 10, "registros": 10, "sin_datos_registro": 0, "sin_estado": 0}
     return {**base, **kw}
 
 
@@ -77,6 +77,13 @@ def test_guardia_bloquea_si_no_se_pudo_leer_el_estado_mfa_por_usuario():
     assert mm.guardia(_m(), None, 30, 20) is None
     motivo = mm.guardia(_m(sin_estado=3), None, 30, 20)
     assert motivo and "Policy.Read.All" in motivo
+
+
+def test_guardia_bloquea_si_el_cruce_con_ad_cae_aunque_el_total_no_baje():
+    """Un AD incompleto deja a los sincronizados como solo nube: siguen contando, pero no se publica."""
+    assert mm.guardia(_m(), 10, 30, 20) is None
+    motivo = mm.guardia(_m(en_ad=2), 10, 30, 20)
+    assert motivo and "AD" in motivo
 
 
 def test_quitar_comillas_a_las_variables_de_mfa(monkeypatch):

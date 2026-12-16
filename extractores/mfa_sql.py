@@ -15,14 +15,14 @@ def conectar():
     return conectar_sql("aiops-radar-mfa")
 
 
-def ultimo_en_alcance(conn, tenant: str, antes_de: str) -> int | None:
-    """Usuarios en alcance del ultimo snapshot ANTERIOR (para la guardia de caida brusca)."""
+def ultimo_en_ad(conn, tenant: str, antes_de: str) -> int | None:
+    """Usuarios cruzados con AD (sin los solo nube) del ultimo snapshot ANTERIOR (para la guardia de caida brusca)."""
     cur = conn.cursor()
     cur.execute("SELECT MAX(snapshot_date) FROM mfa_usuarios WHERE tenant = ? AND snapshot_date < ?", (tenant, antes_de))
     f = cur.fetchone()[0]
     if f is None:
         return None
-    # Mismo criterio que vw_mfa_detalle.en_alcance; los snapshots anteriores a alcance_ad o tipo_buzon son NULL y cuentan como antes
+    # vw_mfa_detalle.en_alcance sin los solo nube; los snapshots anteriores a alcance_ad o tipo_buzon son NULL y cuentan como antes
     cur.execute("SELECT COUNT(*) FROM mfa_usuarios WHERE tenant = ? AND snapshot_date = ? AND habilitado = 1 "
                 "AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance') "
                 "AND (tipo_buzon IS NULL OR tipo_buzon NOT IN ('shared', 'room', 'equipment', 'others'))", (tenant, f))

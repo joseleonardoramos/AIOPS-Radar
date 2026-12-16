@@ -152,8 +152,7 @@ def usuarios(request: Request, tenant: str = Query(..., max_length=40), filtro: 
         "sin_mfa": lambda r: r["en_alcance"] and not r["cumple"],
         "cumplen": lambda r: r["cumple"],
         "alcance": lambda r: r["en_alcance"],
-        "admins_sin_mfa": lambda r: (r["en_alcance"] and r["es_admin"] and not r["cumple"]) or admin_de_clase_sin_mfa(r)
-        or (nube(r) and r["es_admin"] and not r["mfa_ok"]),
+        "admins_sin_mfa": lambda r: (r["en_alcance"] and r["es_admin"] and not r["cumple"]) or admin_de_clase_sin_mfa(r),
         "registrado_sin_fuerte": lambda r: r["en_alcance"] and r["mfa_registrado"] and not r["mfa_capaz"],
         "sin_datos": lambda r: r["en_alcance"] and r["sin_datos_registro"],
         "invitados": lambda r: r["tipo_usuario"] == "Guest",

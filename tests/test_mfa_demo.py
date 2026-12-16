@@ -1,5 +1,7 @@
 """P2-14/P2-15: MFA en el modo demo. Los usuarios falsos de Entra y AD (app/demo/mfa.py) pasan por consolidar,
 aplicar_alcance y mfa_sql.cargar REALES; las vistas SQLite emulan 08_mfa.sql. Cada numero de la pestana tiene su lista."""
+from pathlib import Path
+
 import pytest
 
 from app.demo import mfa as demo_mfa
@@ -30,6 +32,21 @@ def test_cada_numero_coincide_con_su_lista(client, resumen, filtro, campo):
     for t in resumen["tenants"]:
         r = client.get("/api/mfa/usuarios", params={"tenant": t["tenant"], "filtro": filtro})
         assert r.status_code == 200 and len(r.json()) == t[campo], (t["tenant"], filtro)
+
+
+def test_las_cuentas_solo_nube_cuentan_en_el_indicador(client, resumen):
+    for t in resumen["tenants"]:
+        def lista(filtro):
+            r = client.get("/api/mfa/usuarios", params={"tenant": t["tenant"], "filtro": filtro})
+            return {u["upn"] for u in r.json()}
+        assert lista("solo_nube") and lista("solo_nube") <= lista("alcance")
+        assert lista("solo_nube_sin_mfa") <= lista("sin_mfa")
+
+
+def test_la_vista_de_sql_server_cuenta_las_solo_nube():
+    sql = (Path(__file__).resolve().parents[1] / "sql" / "08_mfa.sql").read_text(encoding="utf-8")
+    assert sql.count("alcance_ad IN ('en_alcance', 'solo_nube')") == 2          # en_alcance y cumple
+    assert "Excluido: solo en la nube" not in sql
 
 
 def test_deshabilitadas_con_licencia_son_alerta_de_costo(client, resumen):

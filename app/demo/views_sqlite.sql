@@ -239,16 +239,15 @@ SELECT m.snapshot_date, m.tenant, m.tenant_nombre, m.user_id, m.upn, m.nombre, m
          WHEN m.mfa_capaz = 1                                   THEN 'estado_off'
          WHEN m.estado_mfa IN ('enabled', 'enforced')           THEN 'sin_registrar'
          ELSE                                                        'sin_metodo' END AS causa_sin_mfa,
-    CASE WHEN m.habilitado = 1 AND m.tipo_usuario <> 'Guest' AND (m.alcance_ad IS NULL OR m.alcance_ad = 'en_alcance') AND x.id IS NULL
+    CASE WHEN m.habilitado = 1 AND m.tipo_usuario <> 'Guest' AND (m.alcance_ad IS NULL OR m.alcance_ad IN ('en_alcance', 'solo_nube')) AND x.id IS NULL
               AND (m.tipo_buzon IS NULL OR m.tipo_buzon NOT IN ('shared', 'room', 'equipment', 'others')) THEN 1 ELSE 0 END AS en_alcance,
-    CASE WHEN m.habilitado = 1 AND m.tipo_usuario <> 'Guest' AND (m.alcance_ad IS NULL OR m.alcance_ad = 'en_alcance') AND m.mfa_capaz = 1 AND x.id IS NULL
+    CASE WHEN m.habilitado = 1 AND m.tipo_usuario <> 'Guest' AND (m.alcance_ad IS NULL OR m.alcance_ad IN ('en_alcance', 'solo_nube')) AND m.mfa_capaz = 1 AND x.id IS NULL
               AND (m.tipo_buzon IS NULL OR m.tipo_buzon NOT IN ('shared', 'room', 'equipment', 'others'))
               AND (m.estado_mfa IS NULL OR m.estado_mfa IN ('enabled', 'enforced')) THEN 1 ELSE 0 END AS cumple,
     CASE WHEN m.mfa_capaz = 1 AND (m.estado_mfa IS NULL OR m.estado_mfa IN ('enabled', 'enforced')) THEN 1 ELSE 0 END AS mfa_ok,
     CASE WHEN m.tipo_usuario = 'Guest'          THEN 'Excluido: invitado'
          WHEN x.id IS NOT NULL                  THEN 'Excluido por excepcion (' || x.clasificacion || ')'
          WHEN m.tipo_buzon IN ('shared', 'room', 'equipment', 'others') THEN 'Excluido: buzon no personal (compartido, sala, recurso o reservas)'
-         WHEN m.alcance_ad = 'solo_nube'        THEN 'Excluido: solo en la nube (revisar)'
          WHEN m.alcance_ad IN ('ad_fuera_de_ou', 'ad_deshabilitado') THEN 'Excluido: fuera de la OU o deshabilitado en AD'
          WHEN m.habilitado = 0                  THEN 'Excluido: deshabilitado'
          WHEN m.mfa_capaz = 1 AND (m.estado_mfa IS NULL OR m.estado_mfa IN ('enabled', 'enforced')) THEN 'Cumple'
@@ -275,7 +274,7 @@ SELECT snapshot_date, tenant, MAX(tenant_nombre) AS tenant_nombre,
     SUM(CASE WHEN en_alcance = 1 AND cumple = 0 THEN 1 ELSE 0 END) AS sin_mfa,
     SUM(CASE WHEN en_alcance = 1 AND mfa_registrado = 1 THEN 1 ELSE 0 END) AS registrados,
     SUM(CASE WHEN en_alcance = 1 AND es_admin = 1 THEN 1 ELSE 0 END) AS admins,
-    SUM(CASE WHEN es_admin = 1 AND ((en_alcance = 1 AND cumple = 0) OR (solo_nube_revisar = 1 AND mfa_ok = 0) OR (mfa_ok = 0 AND habilitado = 1 AND tipo_usuario <> 'Guest'
+    SUM(CASE WHEN es_admin = 1 AND ((en_alcance = 1 AND cumple = 0) OR (mfa_ok = 0 AND habilitado = 1 AND tipo_usuario <> 'Guest'
              AND excepcion_clasificacion IN ('cuenta_servicio', 'cuenta_tecnica', 'cuenta_compartida', 'break_glass', 'otro'))) THEN 1 ELSE 0 END) AS admins_sin_mfa,
     SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND excepcion_clasificacion = 'cuenta_servicio'   THEN 1 ELSE 0 END) AS cta_servicio,
     SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND excepcion_clasificacion = 'cuenta_tecnica'    THEN 1 ELSE 0 END) AS cta_tecnica,

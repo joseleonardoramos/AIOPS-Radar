@@ -63,12 +63,12 @@ def aplicar_alcance(filas: list[dict], ad_users: list[dict]) -> dict:
         f["alcance_ad"] = c["categoria"]
     miembros = [f for f in filas if f["habilitado"] and f["tipo_usuario"] == "Member"]  # invitados y apagadas no se revisan
     activos = [f for f in miembros if f["tipo_buzon"] not in NO_PERSONALES]
-    en = [f for f in activos if f["alcance_ad"] == "en_alcance"]
+    en = [f for f in activos if f["alcance_ad"] in ("en_alcance", "solo_nube")]   # solo local nunca llega: la lista sale de Entra
 
     def cuenta(categoria: str) -> int:
         return sum(1 for f in activos if f["alcance_ad"] == categoria)
 
-    return {"en_alcance": len(en),
+    return {"en_alcance": len(en), "en_ad": cuenta("en_alcance"),
             "cumplen": sum(1 for f in en if f["mfa_capaz"] and f["estado_mfa"] in MFA_ACTIVO),
             "sin_datos_registro": sum(1 for f in en if f["sin_datos_registro"]),
             "sin_estado": sum(1 for f in en if f["estado_mfa"] == "desconocido"),
@@ -106,8 +106,9 @@ def guardia(m: dict, previo: int | None, umbral_pct: float, max_sin_registro_pct
     if pct_buzon > max_sin_registro_pct:
         return (f"{pct_buzon:.0f}% de los usuarios en alcance sin tipo de buzon "
                 f"(falta el permiso MailboxSettings.Read o Graph no respondio; limite {max_sin_registro_pct:.0f}%)")
-    if previo and m["en_alcance"] < previo * (1 - umbral_pct / 100):
-        return f"Usuarios en alcance cayeron de {previo} a {m['en_alcance']} (mas de {umbral_pct:.0f}%)"
+    # Se compara lo cruzado con AD, no el total: un AD incompleto convierte sincronizados en solo nube y el total no baja
+    if previo and m["en_ad"] < previo * (1 - umbral_pct / 100):
+        return f"Usuarios cruzados con el AD cayeron de {previo} a {m['en_ad']} (mas de {umbral_pct:.0f}%)"
     return None
 
 
@@ -159,7 +160,7 @@ def main(argv=None, conectar=None, graph_factory=Graph) -> int:
             if conn is None:
                 r["estado"] = "DIAGNOSTICO"; ok += 1
                 continue
-            motivo = guardia(m, mfa_sql.ultimo_en_alcance(conn, t["clave"], fecha), umbral, max_sin)
+            motivo = guardia(m, mfa_sql.ultimo_en_ad(conn, t["clave"], fecha), umbral, max_sin)
             if motivo and not a.forzar:
                 r.update(estado="ABORTADO", motivo=motivo)
                 log.error("[%s] NO se publica: %s (usa --forzar si es correcto)", t["nombre"], motivo)

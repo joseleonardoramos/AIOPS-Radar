@@ -144,7 +144,7 @@ def _cargar(db, s: str) -> tuple[dict[str, Optional[Historico]], bool]:
                           f"FROM {s}vw_mfa_detalle WHERE alcance_ad IS NOT NULL AND tipo_buzon IS NOT NULL ORDER BY snapshot_date"):
             admin_de_clase = (r["es_admin"] and r["excepcion_clasificacion"] in mfa_routes.CLASES and r["habilitado"]
                               and r["tipo_usuario"] != "Guest")            # sigue vigilado: registrarse es resolver
-            dentro = r["en_alcance"] or riesgo.en_solo_nube(r) or riesgo.buzon_habilitado(r) or admin_de_clase
+            dentro = r["en_alcance"] or riesgo.buzon_habilitado(r) or admin_de_clase
             h.fila(r["tenant"], str(r["snapshot_date"])[:10], r["upn"], riesgo.problema_mfa(r), ("mfa",) if dentro else ())
             h.quien[r["tenant"], r["upn"]] = " · ".join(x for x in (r["nombre"], r["departamento"]) if x)
 

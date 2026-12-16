@@ -70,7 +70,7 @@ def test_buzones_no_personales_salen_del_indicador_y_de_solo_nube_y_se_cuentan_a
              fila("cerrado@elcatador.com", habilitado=False, tipo_buzon="shared")]   # inicio bloqueado: no se lista
     m = mm.aplicar_alcance(filas, [ad("ana@elcatador.com", EC), ad("exempleado@elcatador.com", EC),
                                    ad("sinbuzon@elcatador.com", EC), ad("cerrado@elcatador.com", EC)])
-    assert (m["en_alcance"], m["cumplen"]) == (2, 1)
+    assert (m["en_alcance"], m["cumplen"]) == (3, 1)
     assert m["solo_nube"] == 1
     assert m["buzones_no_personales"] == 3
     assert m["sin_tipo_buzon"] == 0
@@ -82,7 +82,7 @@ def test_buzon_vinculado_es_una_persona_y_sigue_contando():
 
 
 def test_guardia_bloquea_si_no_se_pudo_leer_el_tipo_de_buzon():
-    base = {"usuarios": 10, "en_alcance": 10, "registros": 10, "sin_datos_registro": 0, "sin_estado": 0}
+    base = {"usuarios": 10, "en_alcance": 10, "en_ad": 10, "registros": 10, "sin_datos_registro": 0, "sin_estado": 0}
     assert mm.guardia({**base, "sin_tipo_buzon": 0}, None, 30, 20) is None
     motivo = mm.guardia({**base, "sin_tipo_buzon": 10}, None, 30, 20)
     assert motivo and "MailboxSettings.Read" in motivo
@@ -111,7 +111,7 @@ def test_caida_brusca_compara_con_el_mismo_criterio_de_alcance():
         def cursor(self):
             return self.cur
 
-    assert mfa_sql.ultimo_en_alcance(Conn(), "catador", "2026-12-08") == 5
+    assert mfa_sql.ultimo_en_ad(Conn(), "catador", "2026-12-08") == 5
     assert "tipo_buzon" in Conn.cur.sqls[-1]
 
 

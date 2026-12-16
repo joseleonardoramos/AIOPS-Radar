@@ -63,7 +63,6 @@ def test_las_cifras_coinciden_con_las_pestanas(conn):
 
     assert s("mfa_admin") == mfa("admins_sin_mfa") > 0
     assert s("mfa_usuario") == mfa("sin_mfa") - mfa_det("es_admin = 1 AND en_alcance = 1 AND cumple = 0")
-    assert s("mfa_solo_nube") == mfa("solo_nube_sin_mfa") - mfa_det("es_admin = 1 AND solo_nube_revisar = 1 AND mfa_ok = 0")
     assert s("mfa_buzon") == mfa("buzones_no_personales")
     parches = ("parches_sin_agente", "parches_sin_escaneo", "parches_atrasado", "parches_muy_servidor", "parches_muy_equipo")
     assert s(*parches) == uno(conn, "SELECT SUM(atrasados + muy_atrasados + desconocidos) FROM vw_parches_kpi WHERE snapshot_date = "

@@ -38,8 +38,6 @@ PROBLEMAS: dict[str, Problema] = {
     "parches_sin_agente": Problema("Equipos sin agente de parches", "Alto", "Instalar el agente de parches", "parches"),
     "parches_muy_equipo": Problema("Laptops y desktops muy atrasados", "Alto", "Instalar los parches pendientes", "parches"),
     "mfa_usuario": Problema("Usuarios sin MFA", "Alto", "Que complete el registro de MFA", "mfa"),
-    "mfa_solo_nube": Problema("Cuentas solo en la nube sin MFA", "Alto",
-                              "Confirmar que la cuenta se usa; activar MFA o bloquearla", "mfa"),
     "parches_sin_escaneo": Problema("Equipos sin escaneo reciente", "Medio", "Revisar el agente y lanzar un escaneo", "parches"),
     "parches_atrasado": Problema("Equipos atrasados en parches", "Medio", "Instalar los parches pendientes", "parches"),
     "mfa_buzon": Problema("Buzones compartidos o salas con inicio de sesión habilitado", "Medio",
@@ -66,27 +64,18 @@ def problema_parches(fila: dict, estado: str) -> Optional[str]:
     return "parches_atrasado" if estado == "ATRASADO" else None
 
 
-def en_solo_nube(u: dict) -> bool:
-    """Mismo criterio que vw_mfa_detalle.solo_nube_revisar."""
-    return bool(u["habilitado"] and u["tipo_usuario"] != "Guest" and u["alcance_ad"] == "solo_nube"
-                and not u["buzon_no_personal"] and not u["excepcion_clasificacion"])
-
-
 def buzon_habilitado(u: dict) -> bool:
     return bool(u["habilitado"] and u["tipo_usuario"] != "Guest" and u["buzon_no_personal"])
 
 
 def problema_mfa(u: dict) -> Optional[str]:
     """Un usuario sale en un solo problema; el orden decide. La condicion de admin es la de vw_mfa_kpi.admins_sin_mfa."""
-    nube = en_solo_nube(u)
     de_clase = (u["excepcion_clasificacion"] in CLASES and not u["mfa_ok"] and u["habilitado"]
                 and u["tipo_usuario"] != "Guest")
-    if u["es_admin"] and ((u["en_alcance"] and not u["cumple"]) or (nube and not u["mfa_ok"]) or de_clase):
+    if u["es_admin"] and ((u["en_alcance"] and not u["cumple"]) or de_clase):
         return "mfa_admin"
     if u["en_alcance"] and not u["cumple"]:
         return "mfa_usuario"
-    if nube and not u["mfa_ok"]:
-        return "mfa_solo_nube"
     return "mfa_buzon" if buzon_habilitado(u) else None
 
 

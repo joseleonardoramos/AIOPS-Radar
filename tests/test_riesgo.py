@@ -42,7 +42,7 @@ def test_parches_cae_en_su_problema(fila, estado, problema):
     assert riesgo.problema_parches(fila, estado) == problema
 
 
-NUBE = {"en_alcance": 0, "alcance_ad": "solo_nube"}
+NUBE = {"alcance_ad": "solo_nube"}          # cuentan en el indicador como las demas
 
 
 @pytest.mark.parametrize("fila,problema", [
@@ -50,12 +50,12 @@ NUBE = {"en_alcance": 0, "alcance_ad": "solo_nube"}
     (usuario(es_admin=1, **NUBE), "mfa_admin"),
     (usuario(es_admin=1, en_alcance=0, excepcion_clasificacion="break_glass"), "mfa_admin"),
     (usuario(), "mfa_usuario"),
-    (usuario(**NUBE), "mfa_solo_nube"),
+    (usuario(**NUBE), "mfa_usuario"),
     (usuario(en_alcance=0, buzon_no_personal=1), "mfa_buzon"),
     (usuario(cumple=1, mfa_ok=1), None),
     (usuario(en_alcance=0, excepcion_clasificacion="cuenta_servicio"), None),
     (usuario(en_alcance=0, habilitado=0, buzon_no_personal=1), None),
-    (usuario(es_admin=1, mfa_ok=1, **NUBE), None),
+    (usuario(es_admin=1, mfa_ok=1, cumple=1, **NUBE), None),
 ])
 def test_usuario_cae_en_su_problema(fila, problema):
     assert riesgo.problema_mfa(fila) == problema
@@ -63,11 +63,11 @@ def test_usuario_cae_en_su_problema(fila, problema):
 
 def test_admin_que_es_buzon_sigue_a_la_pestana_mfa():
     """vw_mfa_kpi.admins_sin_mfa no cuenta buzones: sale una vez, como buzon."""
-    assert riesgo.problema_mfa(usuario(es_admin=1, buzon_no_personal=1, **NUBE)) == "mfa_buzon"
+    assert riesgo.problema_mfa(usuario(es_admin=1, buzon_no_personal=1, en_alcance=0, **NUBE)) == "mfa_buzon"
 
 
 def test_cada_problema_del_catalogo_tiene_gravedad_y_accion():
-    assert len(riesgo.PROBLEMAS) == 12
+    assert len(riesgo.PROBLEMAS) == 11
     assert {p.gravedad for p in riesgo.PROBLEMAS.values()} == {"Crítico", "Alto", "Medio"}
     assert all(p.titulo and p.accion and p.familia in ("epdr", "gobierno", "parches", "mfa") for p in riesgo.PROBLEMAS.values())
 

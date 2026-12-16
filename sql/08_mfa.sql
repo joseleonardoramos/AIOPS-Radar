@@ -64,7 +64,7 @@ SELECT  snapshot_date, tenant, tenant_nombre, user_id, upn, nombre, tipo_usuario
         mfa_registrado, mfa_capaz, sin_contrasena, metodo_predeterminado, metodos, sin_datos_registro, registro_actualizado, cargado_en,
         alcance_ad, estado_mfa, con_licencia, creado_en, cargo, departamento, tipo_buzon,
         CAST(CASE WHEN tipo_buzon IN ('shared', 'room', 'equipment', 'others') THEN 1 ELSE 0 END AS BIT) AS buzon_no_personal,
-        /* solo_nube_revisar: persona activa solo en la nube (seccion aparte del indicador, sin buzones no personales) */
+        /* solo_nube_revisar: persona activa solo en la nube (cuenta en el indicador; se desglosa aparte) */
         CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND alcance_ad = 'solo_nube' AND x.id IS NULL
                        AND (tipo_buzon IS NULL OR tipo_buzon NOT IN ('shared', 'room', 'equipment', 'others')) THEN 1 ELSE 0 END AS BIT) AS solo_nube_revisar,
         /* causa_sin_mfa: por que no cumple MFA (NULL si cumple): sin_metodo | sin_registrar (Enabled sin completar registro) | estado_off (metodo registrado, MFA por usuario desactivado o sin leer) */
@@ -72,17 +72,16 @@ SELECT  snapshot_date, tenant, tenant_nombre, user_id, upn, nombre, tipo_usuario
              WHEN mfa_capaz = 1                                 THEN 'estado_off'
              WHEN estado_mfa IN ('enabled', 'enforced')         THEN 'sin_registrar'
              ELSE                                                    'sin_metodo' END AS causa_sin_mfa,
-        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance') AND x.id IS NULL
+        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad IN ('en_alcance', 'solo_nube')) AND x.id IS NULL
                        AND (tipo_buzon IS NULL OR tipo_buzon NOT IN ('shared', 'room', 'equipment', 'others')) THEN 1 ELSE 0 END AS BIT) AS en_alcance,
-        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad = 'en_alcance') AND mfa_capaz = 1 AND x.id IS NULL
+        CAST(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND (alcance_ad IS NULL OR alcance_ad IN ('en_alcance', 'solo_nube')) AND mfa_capaz = 1 AND x.id IS NULL
                        AND (tipo_buzon IS NULL OR tipo_buzon NOT IN ('shared', 'room', 'equipment', 'others'))
                        AND (estado_mfa IS NULL OR estado_mfa IN ('enabled', 'enforced')) THEN 1 ELSE 0 END AS BIT) AS cumple,
-        /* mfa_ok: mismo criterio de MFA que cumple, sin exigir estar en alcance (se usa para los usuarios solo en la nube) */
+        /* mfa_ok: mismo criterio de MFA que cumple, sin exigir estar en alcance (cuentas de clase y desglose solo nube) */
         CAST(CASE WHEN mfa_capaz = 1 AND (estado_mfa IS NULL OR estado_mfa IN ('enabled', 'enforced')) THEN 1 ELSE 0 END AS BIT) AS mfa_ok,
         CASE WHEN tipo_usuario = 'Guest'          THEN 'Excluido: invitado'
              WHEN x.id IS NOT NULL                THEN 'Excluido por excepcion (' + x.clasificacion + ')'
              WHEN tipo_buzon IN ('shared', 'room', 'equipment', 'others') THEN 'Excluido: buzon no personal (compartido, sala, recurso o reservas)'
-             WHEN alcance_ad = 'solo_nube'        THEN 'Excluido: solo en la nube (revisar)'
              WHEN alcance_ad IN ('ad_fuera_de_ou', 'ad_deshabilitado') THEN 'Excluido: fuera de la OU o deshabilitado en AD'
              WHEN habilitado = 0                  THEN 'Excluido: deshabilitado'
              WHEN mfa_capaz = 1 AND (estado_mfa IS NULL OR estado_mfa IN ('enabled', 'enforced')) THEN 'Cumple'
@@ -111,8 +110,8 @@ SELECT  snapshot_date, tenant, MAX(tenant_nombre) AS tenant_nombre,
         SUM(CASE WHEN en_alcance = 1 AND cumple = 0 THEN 1 ELSE 0 END)                   AS sin_mfa,
         SUM(CASE WHEN en_alcance = 1 AND mfa_registrado = 1 THEN 1 ELSE 0 END)           AS registrados,
         SUM(CASE WHEN en_alcance = 1 AND es_admin = 1 THEN 1 ELSE 0 END)                 AS admins,
-        /* un administrador fuera del % (solo en la nube o cuenta no personal) sigue visible si no tiene MFA */
-        SUM(CASE WHEN es_admin = 1 AND ((en_alcance = 1 AND cumple = 0) OR (solo_nube_revisar = 1 AND mfa_ok = 0) OR (mfa_ok = 0 AND habilitado = 1 AND tipo_usuario <> 'Guest'
+        /* un administrador fuera del % (cuenta no personal) sigue visible si no tiene MFA */
+        SUM(CASE WHEN es_admin = 1 AND ((en_alcance = 1 AND cumple = 0) OR (mfa_ok = 0 AND habilitado = 1 AND tipo_usuario <> 'Guest'
                  AND excepcion_clasificacion IN ('cuenta_servicio', 'cuenta_tecnica', 'cuenta_compartida', 'break_glass', 'otro'))) THEN 1 ELSE 0 END) AS admins_sin_mfa,
         /* cuentas no personales por clase (excepcion USUARIO/mfa), fuera del indicador */
         SUM(CASE WHEN habilitado = 1 AND tipo_usuario <> 'Guest' AND excepcion_clasificacion = 'cuenta_servicio'   THEN 1 ELSE 0 END) AS cta_servicio,
