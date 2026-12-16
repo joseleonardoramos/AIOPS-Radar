@@ -22,6 +22,9 @@
   const nombreMetodo = m => METODOS[m] || m;
   const si = v => v ? raw('<span style="color:var(--verde)">✓</span>') : raw('<span style="color:var(--rojo)">✗</span>');
 
+  // Tiene buzon en Exchange Online: 'sin_buzon' = cuenta sin Exchange; sin dato (o 'desconocido') no se adivina
+  const CON_BUZON = new Set(['user', 'linked', 'shared', 'room', 'equipment', 'others']);
+  const COL_BUZON = { key: 'tipo_buzon', label: 'Buzón', width: '70px', val: r => CON_BUZON.has(r.tipo_buzon) ? 'Sí' : r.tipo_buzon === 'sin_buzon' ? 'No' : '—' };
   const COLS = [
     { key: 'nombre', label: 'Usuario', width: '1.3fr', val: r => r.nombre || r.upn },
     { key: 'upn', label: 'Correo (UPN)', width: '1.6fr', html: r => html`<span class="mono">${r.upn}</span>`, val: r => r.upn },
@@ -33,6 +36,7 @@
     { key: 'metodos', label: 'Métodos registrados', width: '1.6fr', val: r => (r.metodos || '').split(',').filter(Boolean).map(nombreMetodo).join(', ') || '—' },
     { key: 'sincronizado_ad', label: 'Origen', width: '86px', val: r => r.sincronizado_ad ? 'AD local' : 'Nube' },
     { key: 'motivo', label: 'Estado', width: '1.4fr', val: r => r.motivo },
+    COL_BUZON,
   ];
   // Solo nube: Entra sin P1 no da el ultimo inicio de sesion; licencia y fecha de creacion son los indicios disponibles
   const COLS_NUBE = [
@@ -41,7 +45,7 @@
     { key: 'creado_en', label: 'Creada', width: '100px', val: r => r.creado_en ? String(r.creado_en).slice(0, 10) : '—' },
     { key: 'mfa_ok', label: 'MFA', width: '56px', html: r => si(r.mfa_ok), val: r => r.mfa_ok ? 'Sí' : 'No' },
     { key: 'sincronizado_ad', label: 'Según Entra', width: '1.2fr', val: r => r.sincronizado_ad ? 'Sincronizada con AD (revisar cruce)' : 'Solo nube' },
-    COLS[6],
+    COLS[6], COL_BUZON,
   ];
   // Buzones no personales: no son personas, el arreglo es bloquear su inicio de sesion en Entra (CLAUDE §9.3.1 punto 5)
   const BUZONES = { shared: 'Compartido', room: 'Sala', equipment: 'Equipo', others: 'Reservas u otro' };
