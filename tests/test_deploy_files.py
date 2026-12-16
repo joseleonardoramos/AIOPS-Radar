@@ -55,7 +55,7 @@ def test_compose_servicios_y_endurecimiento():
     assert c["conciliacion"]["profiles"] == ["job"] and c["conciliacion"]["restart"] == "no" and c["conciliacion"]["build"]["target"] == "pipeline"
     assert c["programador"]["entrypoint"][-1] == "extractores/programador.py" and c["programador"]["restart"] == "unless-stopped"
     assert c["dashboard"]["build"]["target"] == "dashboard" and c["dashboard"]["image"] == "aiops-radar-dashboard:2.0"
-    for s in ("programador", "dashboard"):
+    for s in ("conciliacion", "programador", "dashboard"):
         assert c[s]["read_only"] is True and c[s]["cap_drop"] == ["ALL"] and "no-new-privileges:true" in c[s]["security_opt"]
     assert "./salida:/app/salida:ro" in c["dashboard"]["volumes"] and "./salida:/app/salida" in c["conciliacion"]["volumes"]
 
@@ -227,10 +227,10 @@ def test_make_y_tools_usan_el_puerto_del_env():
     """P3-19: el .env usa PUERTO=8083 y make verificar/bench apuntaban a 8081 fijo."""
     mk = (RAIZ / "Makefile").read_text(encoding="utf-8")
     assert re.search(r"^PUERTO \?= .*\.env", mk, re.M), "el Makefile debe leer PUERTO del .env"
-    for receta in ("verificar", "bench", "comparar"):
+    for receta in ("verificar", "bench"):
         cuerpo = re.search(rf"^{receta}:.*\n\t(.*)", mk, re.M).group(1)
         assert "$(URL)" in cuerpo and "8081" not in cuerpo, receta
-    for f in ("verificar_bd.py", "benchmark.py", "comparar_v1_v2.py"):
+    for f in ("verificar_bd.py", "benchmark.py"):
         assert 'os.environ.get("PUERTO", "8081")' in (RAIZ / "tools" / f).read_text(encoding="utf-8"), f
 
 

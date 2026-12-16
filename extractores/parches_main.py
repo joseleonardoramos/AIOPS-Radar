@@ -197,7 +197,11 @@ def main(argv=None, extraer=None, conectar=None) -> int:
         log.error("Extraccion de parches fallo: %s: %s", type(e).__name__, e)
         return terminar(EXTRACCION, "ERROR", [f"{type(e).__name__}: {str(e)[:300]}"])
 
-    conn = (conectar or parches_sql.conectar)()
+    try:
+        conn = (conectar or parches_sql.conectar)()
+    except Exception as e:  # noqa: BLE001
+        log.error("Sin conexion con SQL: %s: %s", type(e).__name__, e)
+        return terminar(CARGA, "ERROR", [f"SQL: {type(e).__name__}: {str(e)[:300]}"])
     try:
         fecha = hoy.isoformat()
         compliance = parches_sql.compliance_del_dia(conn, fecha)

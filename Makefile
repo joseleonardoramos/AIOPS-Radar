@@ -1,4 +1,4 @@
-.PHONY: frontend test e2e demo build up down logs job verificar comparar bench api-doc
+.PHONY: frontend test e2e demo build up down logs job verificar bench api-doc
 # python3 si existe (servidores Linux), si no python (Windows); se puede forzar: make verificar PY=...
 PY ?= $(shell command -v python3 >/dev/null 2>&1 && echo python3 || echo python)
 # Puerto del dashboard: solo la linea PUERTO del .env (como el compose); 8081 si no esta. tr deja solo los digitos (comillas, CR).
@@ -25,8 +25,6 @@ job:          ## una corrida manual completa
 	docker compose run --rm conciliacion --modo completo
 verificar:    ## ¿la base cumple el contrato? ¿las cifras cuadran?
 	$(PY) tools/verificar_bd.py --url $(URL)
-comparar:     ## v1 contra v2 sobre la misma base
-	$(PY) tools/comparar_v1_v2.py --v1 http://localhost:8080 --v2 $(URL)
 bench:
 	$(PY) tools/benchmark.py --url $(URL)
 api-doc:

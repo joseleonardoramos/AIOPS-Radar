@@ -121,6 +121,8 @@ class ExtractorADManager:
             desde += por_pagina
 
         log.info("ADManager: %s equipos extraidos", len(equipos))
+        if total and len(equipos) < int(total):
+            raise RuntimeError(f"ADManager: descarga incompleta, {len(equipos)} de {total}")
         return [self._mapear(e) for e in equipos]
 
     def _mapear(self, r: dict) -> dict:

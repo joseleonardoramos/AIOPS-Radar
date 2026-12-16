@@ -81,7 +81,7 @@ def crear(request: Request, alta: Alta, ctx=Depends(_admin)):
 def extender(request: Request, id_: int, ext: Extension, ctx=Depends(_admin)):
     db, s, quien = ctx
     hasta = fecha_fin(ext.caducidad, ext.vigente_hasta, _hoy(request))
-    _escribir(request, "extender", lambda rid: repo.extender(db, s, id_, hasta, ext.motivo, quien, rid) or id_, quien)
+    _escribir(request, "extender", lambda rid: repo.extender(db, s, id_, hasta, ext.motivo, quien, rid, _hoy(request)) or id_, quien)
     return {"id": id_}
 
 

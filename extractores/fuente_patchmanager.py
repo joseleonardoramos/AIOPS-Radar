@@ -49,7 +49,6 @@ PREFERIR API Key (Admin > API Key Management): permisos por modulo,
 solo lectura, no le afecta el 2FA y no caduca por sesion.
 El login clasico requiere la clave en BASE64.
 """
-import base64
 import logging
 from urllib.parse import unquote
 
@@ -63,7 +62,6 @@ from normalizar import (normalizar_host, parsear_fecha, dias_desde, limpio,
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 log = logging.getLogger("patchmanager")
 
-RUTA_LOGIN = "/api/1.4/desktop/authentication"
 RUTA_EQUIPOS = "/api/1.4/som/computers"
 MAX_PAGELIMIT = 1000
 INSTALADO = 22
@@ -88,53 +86,11 @@ class ExtractorPatchManager:
         self.sesion.headers.update({"Accept": "application/json"})
 
     def autenticar(self):
-        if getattr(self.cfg, "authtoken", ""):
-            self.token = self.cfg.authtoken
-            self.sesion.headers["Authorization"] = self.token
-            log.info("Patch Manager: usando API Key preconfigurada")
-            return self.token
-
-        if not self.cfg.usuario:
-            raise RuntimeError(
-                "Patch Manager sin credenciales. Define PMP_AUTHTOKEN (API Key) "
-                "o PMP_USUARIO/PMP_CLAVE en el .env")
-
-        url = f"{self.cfg.base_url.rstrip('/')}{RUTA_LOGIN}"
-        clave_b64 = base64.b64encode(self.cfg.clave.encode()).decode()
-        respuesta = self.sesion.post(
-            url,
-            params={"username": self.cfg.usuario, "password": clave_b64,
-                    "auth_type": self.cfg.tipo_auth},
-            timeout=self.timeout)
-        respuesta.raise_for_status()
-
-        token = self._buscar_token(respuesta.json())
-        if not token:
-            raise RuntimeError(
-                "No se obtuvo auth_token. Si tienes 2FA activo el login por API "
-                "no funciona: genera una API Key en Admin > API Key Management.")
-        self.token = token
-        self.sesion.headers["Authorization"] = token
-        log.info("Patch Manager: autenticacion exitosa")
-        return token
-
-    @staticmethod
-    def _buscar_token(nodo):
-        """El token viene anidado en auth_data y el guion varia entre builds."""
-        claves = {"auth_token", "auth-token", "authtoken", "AUTHTOKEN"}
-        if isinstance(nodo, dict):
-            for clave, valor in nodo.items():
-                if clave in claves and isinstance(valor, str) and valor:
-                    return valor
-                encontrado = ExtractorPatchManager._buscar_token(valor)
-                if encontrado:
-                    return encontrado
-        elif isinstance(nodo, list):
-            for elemento in nodo:
-                encontrado = ExtractorPatchManager._buscar_token(elemento)
-                if encontrado:
-                    return encontrado
-        return None
+        if not self.cfg.authtoken:
+            raise RuntimeError("Patch Manager sin credenciales: define PMP_AUTHTOKEN (Admin > API Key Management)")
+        self.token = self.cfg.authtoken
+        self.sesion.headers["Authorization"] = self.token
+        return self.token
 
     @staticmethod
     def _cuerpo(payload):
@@ -174,6 +130,8 @@ class ExtractorPatchManager:
             pagina += 1
 
         log.info("Patch Manager: %s equipos extraidos", len(equipos))
+        if total and len(equipos) < int(total):
+            raise RuntimeError(f"Patch Manager: descarga incompleta, {len(equipos)} de {total}")
         return [self._mapear(e) for e in equipos]
 
     @staticmethod

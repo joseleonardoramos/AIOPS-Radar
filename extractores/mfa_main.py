@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import cruce_usuarios_ad as cu  # noqa: E402
 import mfa_sql  # noqa: E402
+from estado import purgar_csv  # noqa: E402
 from fuente_entra_mfa import Graph, GraphError, consolidar  # noqa: E402
 
 log = logging.getLogger("mfa")
@@ -122,6 +123,7 @@ def main(argv=None, conectar=None, graph_factory=Graph) -> int:
 
     fecha = mfa_sql.hoy(os.environ.get("TZ", "America/Santo_Domingo"))
     salida = Path(os.environ.get("MFA_SALIDA", "salida")); salida.mkdir(parents=True, exist_ok=True)
+    purgar_csv(salida)
     umbral = float(os.environ.get("UMBRAL_CAIDA_PCT", "30"))
     max_sin = float(os.environ.get("MFA_MAX_SIN_REGISTRO_PCT", "20"))
     tenants = tenants_configurados()
@@ -130,7 +132,13 @@ def main(argv=None, conectar=None, graph_factory=Graph) -> int:
         if not tenants:
             raise SystemExit(f"--tenant {a.tenant} no esta en MFA_TENANTS")
 
-    conn = None if a.modo == "diagnostico" else (conectar or mfa_sql.conectar)()
+    conn, sql_error = None, None
+    if a.modo != "diagnostico":
+        try:
+            conn = (conectar or mfa_sql.conectar)()
+        except Exception as e:  # noqa: BLE001  sin esto queda en disco el "OK" de ayer
+            sql_error = f"SQL: {type(e).__name__}: {str(e)[:300]}"
+            log.error("%s", sql_error)
     resultado = {"fecha": fecha, "modo": a.modo, "tenants": {}}
     ok = 0
     ad_users, ad_error = None, None
@@ -144,8 +152,8 @@ def main(argv=None, conectar=None, graph_factory=Graph) -> int:
         log.error("%s", ad_error)
     for t in tenants:
         r = resultado["tenants"][t["clave"]] = {"nombre": t["nombre"]}
-        if ad_error:
-            r.update(estado="ERROR", motivo=ad_error)
+        if ad_error or sql_error:
+            r.update(estado="ERROR", motivo=sql_error or ad_error)
             continue
         try:
             g = graph_factory(t["tenant_id"], t["client_id"], t["secret"])

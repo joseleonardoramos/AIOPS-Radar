@@ -9,11 +9,6 @@ Lee GET /api/v2/users de los dominios de ADM_DOMINIOS_USUARIOS, cruza con los us
 El cruce usa todos los usuarios de los dominios; el filtro de OU se aplica despues.
 Sin base de datos: el resultado lo consume la carga de MFA.
 """
-import json
-import ssl
-import urllib.parse
-import urllib.request
-
 # OU de alcance por tenant (aprobado 2026-12-04)
 OUS = {"El Catador": "OU=ElCatador,DC=elcatador,DC=local", "Bona": "OU=Bona SA,DC=bona,DC=com,DC=do"}
 CAMPOS = "DISTINGUISHED_NAME,LOGON_NAME,EMAIL_ADDRESS,DOMAIN_NAME,USER_ACCOUNT_CONTROL"
@@ -49,7 +44,8 @@ def normalizar(r):
 def cruzar(entra, ad):
     """entra: [{upn, correo}] del modulo de MFA. ad: usuarios normalizados (todos los dominios)."""
     por_correo, por_upn = {}, {}
-    for u in ad:
+    # con dos cuentas del mismo correo o UPN gana la habilitada y dentro de la OU, no la primera que llegue
+    for u in sorted(ad, key=lambda u: (not u["habilitado"], u["tenant"] is None)):
         if u["correo"]:
             por_correo.setdefault(u["correo"].lower(), u)
         if u["upn"]:
@@ -77,17 +73,17 @@ def cruzar(entra, ad):
 def leer_usuarios(base_url, token, dominios, verificar_ssl=True, pedir=None):
     """Pagina GET /api/v2/users para los dominios dados. `pedir(desde)` se inyecta en las pruebas."""
     if pedir is None:
-        ctx = ssl.create_default_context()
-        if not verificar_ssl:
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
+        from http_util import sesion_con_reintentos      # mismo cliente que los equipos: reintenta 429/5xx
+
+        sesion = sesion_con_reintentos()
+        sesion.verify = verificar_ssl
+        sesion.headers.update({"Authorization": token, "X-Module": "External API", "Accept": "application/json"})
 
         def pedir(desde):
-            q = urllib.parse.urlencode({"domains": dominios, "limit": PAGINA, "from": desde, "fields": CAMPOS})
-            req = urllib.request.Request(f"{base_url.rstrip('/')}/api/v2/users?{q}", headers={
-                "Authorization": token, "X-Module": "External API", "Accept": "application/json"})
-            with urllib.request.urlopen(req, context=ctx, timeout=120) as r:
-                return json.load(r)
+            r = sesion.get(f"{base_url.rstrip('/')}/api/v2/users", timeout=120,
+                           params={"domains": dominios, "limit": PAGINA, "from": desde, "fields": CAMPOS})
+            r.raise_for_status()
+            return r.json()
 
     usuarios, desde = [], 1
     while True:

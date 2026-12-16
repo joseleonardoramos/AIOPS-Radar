@@ -46,7 +46,7 @@ from fuente_admanager import ExtractorADManager
 from fuente_patchmanager import ExtractorPatchManager
 from fuente_epdr import ExtractorEPDR
 from conciliar import conciliar, resumir
-from estado import escribir_estado
+from estado import escribir_estado, purgar_csv
 from guardia import deduplicar, evaluar_carga, prioridad_ad, prioridad_pmp
 from http_util import ocultar_secretos
 
@@ -256,6 +256,7 @@ def main():
                          ensure_ascii=False, default=str))
         return 0
 
+    purgar_csv(args.salida)
     sello = datetime.now().strftime("%Y%m%d")
     guardar_csv(eq_ad, f"{args.salida}/crudo_ad_{sello}.csv")
     guardar_csv(eq_pmp, f"{args.salida}/crudo_patchmanager_{sello}.csv")

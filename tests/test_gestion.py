@@ -210,7 +210,7 @@ def test_revocar_dos_veces_da_error_y_no_duplica_eventos():
 def test_extender_guarda_el_valor_previo_en_antes():
     db = db_escritura()
     i = gestion_repo.crear(db, "", fila(vigente_hasta=dt.date(2027, 1, 6), permanente=0), ADMIN, "r1")
-    gestion_repo.extender(db, "", i, dt.date(2027, 3, 7), "Se amplia mientras dura el retiro", ADMIN, "r2")
+    gestion_repo.extender(db, "", i, dt.date(2027, 3, 7), "Se amplia mientras dura el retiro", ADMIN, "r2", dt.date(2027, 1, 1))
     assert str(db.query("SELECT vigente_hasta FROM excepcion")[0]["vigente_hasta"]) == "2027-03-07"
     ev = eventos(db, "extender")[0]
     assert "2027-01-06" in ev["antes"] and "2027-03-07" in ev["despues"] and ev["motivo"].startswith("Se amplia")
@@ -221,7 +221,7 @@ def test_extender_una_revocada_da_error():
     i = gestion_repo.crear(db, "", fila(vigente_hasta=dt.date(2027, 1, 6), permanente=0), ADMIN, "r1")
     gestion_repo.revocar(db, "", i, "Fin de la prueba de validacion", ADMIN, "r2")
     with pytest.raises(ValueError):
-        gestion_repo.extender(db, "", i, dt.date(2027, 3, 7), "Se amplia mientras dura el retiro", ADMIN, "r3")
+        gestion_repo.extender(db, "", i, dt.date(2027, 3, 7), "Se amplia mientras dura el retiro", ADMIN, "r3", dt.date(2027, 1, 1))
 
 
 def test_sql_mssql_usa_output_inserted():

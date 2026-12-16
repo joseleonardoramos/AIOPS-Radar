@@ -88,9 +88,6 @@ def conciliar(equipos_ad, equipos_pmp, equipos_epdr, umbrales, fecha=None):
     todos = sorted(set(ad) | set(pmp) | set(epdr))
     filas = []
     descartados = {"fuera_de_ou": 0, "ou_excluida": 0}
-    desc_excl = [x.upper() for x in (getattr(umbrales, "descripcion_excluidas", None) or [])]
-    if desc_excl:
-        descartados["por_descripcion"] = 0
 
     for host in todos:
         a, p, e = ad.get(host), pmp.get(host), epdr.get(host)
@@ -116,10 +113,6 @@ def conciliar(equipos_ad, equipos_pmp, equipos_epdr, umbrales, fecha=None):
 
             # Un deshabilitado no se descarta: ad_vigente=0 lo saca del KPI y la higiene lo lista (CLAUDE.md §10 P1-8).
             if umbrales.excluir_servidores and a.get("tipo_equipo") == "Servidor":
-                continue
-            # Objetos que no son equipos (p. ej. nombre virtual de un cluster): no pueden tener agente.
-            if desc_excl and any(x in str(a.get("descripcion") or "").upper() for x in desc_excl):
-                descartados["por_descripcion"] += 1
                 continue
 
         dias_p = p.get("dias_sin_contacto") if p else None

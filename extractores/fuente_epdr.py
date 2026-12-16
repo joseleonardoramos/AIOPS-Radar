@@ -144,6 +144,8 @@ class ExtractorEPDR:
             saltar += por_pagina
 
         log.info("EPDR: %s dispositivos extraidos", len(equipos))
+        if total and len(equipos) < int(total):
+            raise RuntimeError(f"EPDR: descarga incompleta, {len(equipos)} de {total}")
         return self._deduplicar([self._mapear(e) for e in equipos])
 
     @staticmethod

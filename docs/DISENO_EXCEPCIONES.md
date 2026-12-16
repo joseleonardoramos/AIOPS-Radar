@@ -118,7 +118,7 @@ Opciones:
 | **E1** | `GET /api/excepciones` y pestaña de lectura, contadores y aviso de porcentaje | Se ven y se vigilan |
 | **E2** | Identidad (§6), `svc_aiops_gestion`, endpoints de escritura, CSRF, formulario | Gestión desde la interfaz |
 
-Cada fase en su rama, con prueba primero. `DESCRIPCION_EXCLUIDAS` (config, prueba y mención en `docs/REVISION_DEL_CODIGO.md`) se retira cuando E0 esté validada, en un cambio aparte.
+Cada fase en su rama, con prueba primero. `DESCRIPCION_EXCLUIDAS` (config, prueba y mención en `docs/REVISION_DEL_CODIGO.md`) se retiró el 2026-12-16: la reemplazan las excepciones.
 
 ## 9. Decisiones (aprobadas 2026-12-07)
 

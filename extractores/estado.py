@@ -1,11 +1,29 @@
 """Estado de la ultima corrida: lo escribe el pipeline y lo lee el dashboard (volumen compartido ./salida)."""
 import json
+import logging
 import os
 import tempfile
+import time
+from pathlib import Path
 
 NOMBRE_ULTIMA = "ultima_corrida.json"
 NOMBRE_HISTORIAL = "corridas.jsonl"
 HISTORIAL_MAX_BYTES = 5 * 1024 * 1024   # ~5 MB: miles de corridas; al pasarlo se guarda una sola copia (.1)
+
+CSV_DIAS = 30                             # los CSV tienen nombres y correos: no se guardan para siempre
+CSV_PIPELINE = ("crudo_*.csv", "conciliado_*.csv", "excepciones_*.csv", "mfa_*.csv")
+
+
+def purgar_csv(carpeta, dias=CSV_DIAS):
+    """Borra los CSV del pipeline con mas de `dias` dias. Un fallo al borrar no detiene la corrida."""
+    limite = time.time() - dias * 86400
+    for patron in CSV_PIPELINE:
+        for f in Path(carpeta).glob(patron):
+            try:
+                if f.stat().st_mtime < limite:
+                    f.unlink()
+            except OSError as err:
+                logging.getLogger("estado").warning("No se pudo borrar %s: %s", f, err)
 
 
 def escribir_estado(carpeta, datos):

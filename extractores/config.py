@@ -58,10 +58,7 @@ class ConfigADManager:
 class ConfigPatchManager:
     """Patch Manager Plus / Endpoint Central API 1.4"""
     base_url: str
-    authtoken: str          # API Key (Admin > API Key Management) - PREFERIDO
-    usuario: str            # respaldo si no hay API Key
-    clave: str
-    tipo_auth: str          # local_authentication | ad_authentication
+    authtoken: str          # API Key (Admin > API Key Management)
     verificar_ssl: bool
 
 
@@ -89,10 +86,6 @@ class ConfigUmbrales:
     umbral_caida_pct: float = 30.0
     # Zona horaria para la fecha del snapshot (la corrida de las 02:00 es "hoy" en Santo Domingo).
     zona_horaria: str = "America/Santo_Domingo"
-    # Objetos de AD que no son equipos reales y no pueden tener agente (p. ej. el nombre de red virtual de un cluster
-    # de conmutacion: "Failover cluster virtual network name account"). Si la DESCRIPCION de AD contiene alguno de
-    # estos textos (sin distinguir mayusculas), el objeto se excluye del reporte. Vacio = no se excluye nada.
-    descripcion_excluidas: list = field(default_factory=list)
 
 
 
@@ -168,9 +161,6 @@ def cargar():
         "patchmanager": ConfigPatchManager(
             base_url=_env("PMP_BASE_URL"),
             authtoken=_env("PMP_AUTHTOKEN", obligatorio=False),
-            usuario=_env("PMP_USUARIO", obligatorio=False),
-            clave=_env("PMP_CLAVE", obligatorio=False),
-            tipo_auth=_env("PMP_TIPO_AUTH", False, "local_authentication"),
             verificar_ssl=_bool("PMP_VERIFICAR_SSL"),
         ),
         "epdr": ConfigEPDR(
@@ -190,6 +180,5 @@ def cargar():
             ou_incluidas=_lista_ous("OU_INCLUIDAS"),
             umbral_caida_pct=float(_int("UMBRAL_CAIDA_PCT", 30)),
             zona_horaria=_env("TZ", False, "America/Santo_Domingo"),
-            descripcion_excluidas=_lista_ous("DESCRIPCION_EXCLUIDAS"),
         ),
     }

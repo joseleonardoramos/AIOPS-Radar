@@ -219,7 +219,7 @@ class Mundo:
         """Lo crudo pasa por los extractores y la conciliacion REALES. Devuelve filas de `inventario_conciliado`.
         `memo` reutiliza el mapeo de un mismo equipo en el mismo estado entre dias (los registros crudos son identicos)."""
         ex = ex or extractores()
-        cfg = SimpleNamespace(base_url="", authtoken="", dominios="", verificar_ssl=False, usuario="", clave="", tipo_auth="",
+        cfg = SimpleNamespace(base_url="", authtoken="", dominios="", verificar_ssl=False,
                               api_key="", access_id="", access_password="", account_id="", auth_url="", audience="")
         mappers = (ex.ad.ExtractorADManager(cfg)._mapear, ex.pmp.ExtractorPatchManager(cfg)._mapear, ex.epdr.ExtractorEPDR(cfg)._mapear)
         memo = {} if memo is None else memo

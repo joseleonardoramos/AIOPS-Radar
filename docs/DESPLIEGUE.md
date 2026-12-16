@@ -23,7 +23,7 @@ MFA: un registro de aplicacion por tenant con permisos de **aplicacion** `User.R
 ### Secretos en archivos (opcional, recomendado)
 Cualquier clave o token `X` del `.env` acepta `X_FILE=/run/secrets/<archivo>`: el valor sale del archivo y `X` queda vacio.
 `./secretos` se monta en **solo lectura** en `/run/secrets` en todos los contenedores, y no entra al repositorio ni a la imagen.
-Aplica a `ADM_AUTHTOKEN`, `PMP_AUTHTOKEN`, `PMP_CLAVE`, `PMP_PATCH_AUTHTOKEN`, `EPDR_API_KEY`, `EPDR_ACCESS_ID`, `EPDR_ACCESS_PASSWORD`,
+Aplica a `ADM_AUTHTOKEN`, `PMP_AUTHTOKEN`, `PMP_PATCH_AUTHTOKEN`, `EPDR_API_KEY`, `EPDR_ACCESS_ID`, `EPDR_ACCESS_PASSWORD`,
 `SQL_CLAVE`, `MFA_<CLAVE>_CLIENT_SECRET` (pipeline) y `DASH_SQL_CLAVE`, `GESTION_SQL_CLAVE`, `AUTH_BASIC_PASSWORD` (dashboard).
 ```bash
 mkdir -p secretos && chmod 700 secretos
@@ -89,8 +89,6 @@ quien sale de un grupo pierde el acceso al vencer su sesion. Para activar la ges
 ## 6. Reemplazar lo anterior
 * **Cron del host / workflow 1 de n8n que ejecuta `docker run`** → retirados: la programacion vive en `programador`. **Desactiva el workflow 1 en n8n**
   (se quito del repositorio): duplicaba las llamadas a las APIs y abria un ticket diario en Jira sin cargar SQL. n8n solo conserva el workflow 3 (reporte).
-* **Dashboard v1** (`compliance-dashboard`, puerto 8080): corre en paralelo (la v2 usa 8081). Compara con `python tools/comparar_v1_v2.py --v1 http://localhost:8080 --v2 http://localhost:8081`
-  y, cuando coincida, pon `PUERTO=8080` en el `.env`, `docker stop` la v1 y `docker compose up -d`. Regreso atras: `docker compose down && docker start <v1>`.
 
 ## Si algo no sale
 Ver `OPERACION.md` (tabla de sintomas).

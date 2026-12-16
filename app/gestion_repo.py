@@ -63,11 +63,13 @@ def _actual(cur, s: str, id_: int):
     return fila
 
 
-def extender(db: Database, s: str, id_: int, hasta: dt.date, motivo: str, actor: str, rid: str) -> None:
+def extender(db: Database, s: str, id_: int, hasta: dt.date, motivo: str, actor: str, rid: str, hoy: dt.date) -> None:
     with db.transaction() as cur:
         vigente_hasta, permanente, _ = _actual(cur, s, id_)
         if permanente:
             raise ValueError("Una excepcion permanente no se extiende")
+        if _iso(vigente_hasta) < hoy.isoformat():   # las vistas cruzan por fecha: extenderla excluiria tambien el hueco
+            raise ValueError("La excepcion ya vencio: revocala y crea una nueva")
         if hasta.isoformat() <= _iso(vigente_hasta):
             raise ValueError("La nueva fecha debe ser posterior a la actual")
         cur.execute(f"UPDATE {s}excepcion SET vigente_hasta = ?, modificado_en = {AHORA[db.dialecto]} "

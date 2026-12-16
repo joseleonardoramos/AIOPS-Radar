@@ -37,7 +37,7 @@
   /* Una VENCIDA sigue ocupando el indice unico (revocado_en IS NULL): sin estos botones no se podria volver a excluir el objeto */
   const activa = r => r.estado !== 'REVOCADA';
   const ACCION = { key: '_gestion', label: 'Acción', width: '170px', export: false, val: () => '',          /* solo Admin (08-gestion.js) */
-    html: r => activa(r) ? html`${r.permanente ? '' : html`<button class="boton boton-mini" type="button" data-action="gestion-extender" data-id="${r.id}">Extender</button> `}<button
+    html: r => activa(r) ? html`${r.permanente || r.estado === 'VENCIDA' ? '' : html`<button class="boton boton-mini" type="button" data-action="gestion-extender" data-id="${r.id}">Extender</button> `}<button
       class="boton boton-mini" type="button" data-action="gestion-revocar" data-id="${r.id}">Revocar</button>` : '' };
   const COLS_EXCLUIDOS = [
     { key: 'clave', label: 'Objeto', width: '1.4fr', html: r => html`<span class="mono">${r.clave}</span>`, val: r => r.clave },

@@ -48,3 +48,5 @@ antes de tocarlo y tiene una prueba de regresion. Las 45 comprobaciones original
 | `n8n/workflow_2_nativo.json`, `n8n/codigo_conciliar.js` | No los vi. **Conserva los tuyos** (workflow 2 no depende de este cambio) |
 | `n8n/workflow_1_simple.json`, `workflow_3_reporte.json` | Incluidos tal cual (workflow 1: solo el tag de la imagen) |
 | `.env` (con credenciales) y los CSV de `salida/` | **No los abri.** El `.env` esta en tu OneDrive compartido: si otras personas tienen acceso a esa carpeta, cambia esas claves |
+
+> 2026-12-16: `DESCRIPCION_EXCLUIDAS` se retiró. Los objetos que no son equipos se excluyen con una excepción gestionada.

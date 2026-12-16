@@ -179,7 +179,7 @@ agente (`DECISIONES_PARCHES.md` P-22).
 ├── static/       GENERADO
 ├── sql/          00 … 08 · 90_OPCIONAL_rendimiento · desplegar.sh · desplegar.ps1
 ├── tests/        fakes/fuentes.py (AD/PMP/EPDR, sin Graph) · shims/pyodbc.py · test_* · e2e/run_e2e.py
-├── tools/        verificar_bd · comparar_v1_v2 · benchmark · gen_api_doc
+├── tools/        verificar_bd · benchmark · gen_api_doc
 ├── n8n/          workflow_3_reporte.json (el workflow 1 se retiró)
 ├── docs/         API (GENERADO) · ARQUITECTURA · DESPLIEGUE · OPERACION · REVISION_DEL_CODIGO
 │                 RENOMBRADO_AIOPS_RADAR · PARCHES_ESPECIFICACION · PARCHES_PLAN_IMPLEMENTACION
@@ -203,10 +203,10 @@ peticiones por `Api`; todo número con drill-down. Tras cambios: `make frontend`
 | `make demo` | dashboard con datos de ejemplo |
 | `make frontend` | compila `frontend/src` → `static/` |
 | `make build` / `up` / `down` / `logs` / `job` | contenedores |
-| `make verificar` · `comparar` · `bench` | contrato y cifras · v1 vs v2 · rendimiento |
+| `make verificar` · `bench` | contrato y cifras · rendimiento |
 | `make api-doc` | regenera `docs/API.md` (no editar a mano) |
 
-`verificar`, `bench` y `comparar` usan `localhost:<PUERTO>`, con `PUERTO` leído del `.env` (8081 si falta); el servidor usa `PUERTO=8083`.
+`verificar` y `bench` usan `localhost:<PUERTO>`, con `PUERTO` leído del `.env` (8081 si falta); el servidor usa `PUERTO=8083`.
 Salidas de `extractores/main.py`: 0 ok · 1 falló una fuente · 3 guardia rechazó · 4 falló la carga.
 Salud HTTP: `/healthz`, `/readyz`. Caché del dashboard: verifica versión cada 30 s, ETag/304.
 
@@ -285,7 +285,7 @@ salvo que el código las contradiga.
   `creado_por`, `creado_en`, `revocado_por`, `revocado_en`.
 - Las vistas aplican la excepción vigente **en la fecha de cada snapshot**: no se reescribe el
   histórico y una excepción vencida vuelve sola al indicador. Nunca se borra el objeto.
-- Reemplaza a `DESCRIPCION_EXCLUIDAS` (vacío hoy; deja `CATCLDB01`, `CATCLDEV`, `CATLISTDEV` como críticos).
+- Reemplazó a `DESCRIPCION_EXCLUIDAS` (retirada el 2026-12-16; deja `CATCLDB01`, `CATCLDEV`, `CATLISTDEV` como críticos).
 - **Cambio de principio aprobado:** usuario `svc_aiops_gestion` con `INSERT/UPDATE` solo sobre
   `dbo.excepcion`; endpoints `/api/gestion/*` solo para Admin (Operators proponen), CSRF y log.
 - **Diseño aprobado (2026-12-07):** `docs/DISENO_EXCEPCIONES.md`. Sin efecto retroactivo; identidad por lista
@@ -390,6 +390,13 @@ Ver `docs/RENOMBRADO_AIOPS_RADAR.md`.
 22. ~~Orden SQL~~ **Hecho** (ya en `desplegar.sh/.ps1` desde E0; `test_desplegar_incluye_mfa_en_su_orden` lo exige): 00, 01, 02, 03, 10, 05, 06, 08, 09, 04; el 07 se corre aparte con `svc_aiops_lectura` (10 antes de 05, 08 y 09: sus vistas leen `vw_excepcion`).
 23. ~~Limpieza~~ **Hecho** (ramas `fase-p3-23-limpieza` y `-2`): `programador.py.bk` borrado; `corridas.jsonl` rota a `.1` al pasar 5 MB (`estado.HISTORIAL_MAX_BYTES`); `_bool`/`_int` limpian comillas vía `_env`; `necesita_todas` quitada; `tools/benchmark.py` escribe el JSON en UTF-8; `02_vistas.sql` borra las vistas de la v1 (`vw_fechas_disponibles`, `vw_trayectoria_equipo`, `vw_compliance_semanal`, `vw_compliance_mensual`, `vw_equipos_reincidentes`; la v1 del 8080 está apagada desde 2026-12-08); `vw_compliance_cola_trabajo` sin `TOP 100 PERCENT … ORDER BY` (el orden va en la consulta); la plantilla sin comentarios de parche y la pestaña MFA con su pie de fuente.
 24. ~~`make api-doc`~~ **Hecho** (rama `fase-p3-24-api-doc`): `docs/API.md` ya estaba al día; `tools/gen_api_doc.py` expone `generar()` (sin comillas anidadas en f-strings, que exigían Python 3.12) y `test_api_md_esta_al_dia_con_los_endpoints` falla si un endpoint cambia sin regenerarlo.
+
+### Auditoría del 2026-12-16 (rama `fix-auditoria`, falta validarla en el servidor)
+Corregido: roles de Entra solo se ignoran con 403; una excepción vencida no se extiende (se revoca y se crea otra); con correo repetido gana
+la cuenta de AD habilitada y en la OU; SQL caído deja `ERROR` en la corrida de MFA y parches; AD, Patch Manager y EPDR fallan si la descarga
+no llega al total declarado (también con `--forzar`); usuarios de AD para MFA con reintentos; los CSV de `salida/` se borran a los 30 días;
+dashboard con 1 GB; el job manual endurecido. Retirados: login usuario/clave de Patch Manager (solo API Key), `DESCRIPCION_EXCLUIDAS`,
+`comparar_v1_v2.py` y `CAMBIOS_extractores.diff`. **Sin resolver:** el repositorio de GitHub es público (lo cambia el usuario).
 
 ### Aplazado por el usuario (2026-12-16): antivirus de Bona (Kaspersky)
 Nada construido. Bona usa **Kaspersky Next en la nube** (por la consola, parece la vista Pro). No se encontró API documentada; falta confirmarlo con

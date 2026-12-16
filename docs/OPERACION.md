@@ -8,6 +8,8 @@
 | Logs | `docker compose logs -f programador` · `docker compose logs -f dashboard` (incluye quien exporto que) |
 | Estado | `curl localhost:8081/healthz` · `/readyz` (toca la BD) · `/api/salud` · `/api/consistencia` |
 | Verificar la BD | `python tools/verificar_bd.py --url http://localhost:8081` |
+| CSV de `salida/` | Cada corrida borra los `crudo_*`, `conciliado_*`, `excepciones_*` y `mfa_*` de mas de 30 dias; copia antes los que quieras conservar |
+| Renovar una excepcion vencida | Revocarla y crear otra: una vencida no se extiende |
 | Carga de parches a mano | `docker compose run --rm --entrypoint python conciliacion extractores/parches_main.py` · estado: `salida/ultima_corrida_parches.json` (`--forzar` solo con el mismo criterio que la guardia) |
 | Carga de MFA a mano | `docker compose run --rm --entrypoint python conciliacion extractores/mfa_main.py` (`--tenant bona` para uno solo) · estado: `salida/ultima_corrida_mfa.json` · ver `MFA.md` |
 | Medir | `python tools/benchmark.py --url http://localhost:8081` |

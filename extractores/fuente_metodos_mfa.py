@@ -99,7 +99,8 @@ def _batch(g, ids: list[str], ruta: str = "authentication/methods", version: str
 
 
 def admins(g) -> set[str]:
-    """Ids de usuarios con algun rol de directorio activo. Si falta el permiso opcional, devuelve vacio y avisa."""
+    """Ids de usuarios con algun rol de directorio activo. Sin el permiso opcional (403) devuelve vacio y avisa;
+    cualquier otro fallo sube: publicar cero administradores por un 503 ocultaria a los que no tienen MFA."""
     try:
         roles = list(g.paginar(f"{g.base}/v1.0/directoryRoles?$select=id"))
         ids = set()
@@ -109,6 +110,8 @@ def admins(g) -> set[str]:
                     ids.add(m["id"])
         return ids
     except GraphError as e:
+        if "HTTP 403" not in str(e):
+            raise
         log.warning("Sin permiso para leer roles (RoleManagement.Read.Directory): no se marcaran administradores. %s",
                     str(e).split(":")[0])
         return set()

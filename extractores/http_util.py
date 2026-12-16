@@ -4,7 +4,7 @@ HTTP robusto para las tres fuentes.
 * Reintentos con espera creciente ante 429/5xx y cortes de red. Una caida de 30 s en
   ADManager o WatchGuard ya no tumba la corrida de las 02:00.
 * Enmascarado de secretos: los mensajes de error de `requests` incluyen la URL completa;
-  si el login clasico de Patch Manager se usa (sin API Key) la clave viaja en la URL.
+  ninguna clave o token que viaje en ella puede llegar a los registros.
 """
 import os
 import re
