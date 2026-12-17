@@ -25,6 +25,9 @@
   // Tiene buzon en Exchange Online: 'sin_buzon' = cuenta sin Exchange; sin dato (o 'desconocido') no se adivina
   const CON_BUZON = new Set(['user', 'linked', 'shared', 'room', 'equipment', 'others']);
   const COL_BUZON = { key: 'tipo_buzon', label: 'Buzón', width: '70px', val: r => CON_BUZON.has(r.tipo_buzon) ? 'Sí' : r.tipo_buzon === 'sin_buzon' ? 'No' : '—' };
+  // Sincronizado = tiene cuenta en el AD local y en la nube; En nube = solo en Entra. Mismo cruce que el indicador (alcance_ad);
+  // las capturas viejas sin alcance_ad usan la marca de Entra. Las cuentas solo del AD local no aparecen: la lista sale de Entra.
+  const origen = r => (r.alcance_ad ? r.alcance_ad !== 'solo_nube' : r.sincronizado_ad) ? 'Sincronizado' : 'En nube';
   const COLS = [
     { key: 'nombre', label: 'Usuario', width: '1.3fr', val: r => r.nombre || r.upn },
     { key: 'upn', label: 'Correo (UPN)', width: '1.6fr', html: r => html`<span class="mono">${r.upn}</span>`, val: r => r.upn },
@@ -34,7 +37,7 @@
     { key: 'es_admin', label: 'Admin', width: '64px', html: r => r.es_admin ? raw('<span class="etiqueta e-critico">Admin</span>') : '', val: r => r.es_admin ? 'Sí' : '' },
     { key: 'cumple', label: 'MFA', width: '56px', html: r => r.en_alcance ? si(r.cumple) : '—', val: r => !r.en_alcance ? '—' : r.cumple ? 'Sí' : 'No' },
     { key: 'metodos', label: 'Métodos registrados', width: '1.6fr', val: r => (r.metodos || '').split(',').filter(Boolean).map(nombreMetodo).join(', ') || '—' },
-    { key: 'sincronizado_ad', label: 'Origen', width: '86px', val: r => r.sincronizado_ad ? 'AD local' : 'Nube' },
+    { key: 'sincronizado_ad', label: 'Origen', width: '104px', val: origen },
     { key: 'motivo', label: 'Estado', width: '1.4fr', val: r => r.motivo },
     COL_BUZON,
   ];
@@ -44,7 +47,7 @@
     { key: 'con_licencia', label: 'Licencia', width: '84px', html: r => r.con_licencia ? raw('<span style="color:var(--verde)">✓</span>') : '—', val: r => r.con_licencia ? 'Sí' : 'No' },
     { key: 'creado_en', label: 'Creada', width: '100px', val: r => r.creado_en ? String(r.creado_en).slice(0, 10) : '—' },
     { key: 'mfa_ok', label: 'MFA', width: '56px', html: r => si(r.mfa_ok), val: r => r.mfa_ok ? 'Sí' : 'No' },
-    { key: 'sincronizado_ad', label: 'Según Entra', width: '1.2fr', val: r => r.sincronizado_ad ? 'Sincronizada con AD (revisar cruce)' : 'Solo nube' },
+    { key: 'sincronizado_ad', label: 'Según Entra', width: '1.2fr', val: r => r.sincronizado_ad ? 'Sincronizado, sin cuenta en AD (revisar)' : 'En nube' },
     COLS[6], COL_BUZON,
   ];
   // Buzones no personales: no son personas, el arreglo es bloquear su inicio de sesion en Entra (CLAUDE §9.3.1 punto 5)
