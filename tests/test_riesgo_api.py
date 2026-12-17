@@ -64,7 +64,8 @@ def test_las_cifras_coinciden_con_las_pestanas(conn):
     assert s("mfa_admin") == mfa("admins_sin_mfa") > 0
     assert s("mfa_usuario") == mfa("sin_mfa") - mfa_det("es_admin = 1 AND en_alcance = 1 AND cumple = 0")
     assert s("mfa_buzon") == mfa("buzones_no_personales")
-    parches = ("parches_sin_agente", "parches_sin_escaneo", "parches_atrasado", "parches_muy_servidor", "parches_muy_equipo")
+    assert s("mfa_licencia") == mfa("deshabilitados_con_licencia") > 0
+    parches =("parches_sin_agente", "parches_sin_escaneo", "parches_atrasado", "parches_muy_servidor", "parches_muy_equipo")
     assert s(*parches) == uno(conn, "SELECT SUM(atrasados + muy_atrasados + desconocidos) FROM vw_parches_kpi WHERE snapshot_date = "
                                     "(SELECT MAX(snapshot_date) FROM vw_parches_kpi)") > 0
     assert s("epdr_servidor", "epdr_equipo") == uno(
@@ -206,6 +207,19 @@ def test_admin_de_clase_que_registra_mfa_es_resuelto(conn):
     d = trim(conn).json()
     assert suma(d, "resueltos", "mfa_admin") == suma(antes, "resueltos", "mfa_admin")
     assert suma(d, "salidos", "mfa_admin") == 0
+
+
+def test_quitar_la_licencia_a_una_cuenta_deshabilitada_es_resuelto(conn):
+    ini, fin = fechas(conn, "mfa_usuarios")
+    tenant, upn = conn.execute("SELECT tenant, upn FROM mfa_usuarios WHERE snapshot_date = ? AND habilitado = 1 LIMIT 1", (fin,)).fetchone()
+    conn.execute("UPDATE mfa_usuarios SET habilitado = 0, con_licencia = 1 WHERE tenant = ? AND upn = ?", (tenant, upn))
+    antes = trim(conn).json()
+    assert upn in [c["caso"] for c in casos_de(cliente(conn), "mfa_licencia")]
+    conn.execute("UPDATE mfa_usuarios SET con_licencia = 0 WHERE tenant = ? AND upn = ? AND snapshot_date = ?", (tenant, upn, fin))
+    d = trim(conn).json()
+    assert suma(d, "resueltos", "mfa_licencia") == suma(antes, "resueltos", "mfa_licencia") + 1
+    assert suma(d, "salidos", "mfa_licencia") == suma(antes, "salidos", "mfa_licencia")
+    assert upn not in [c["caso"] for c in casos_de(cliente(conn), "mfa_licencia")]
 
 
 def test_capturas_sin_tipo_de_buzon_no_cuentan(conn):

@@ -24,7 +24,7 @@ class Problema(NamedTuple):
     titulo: str
     gravedad: str   # Crítico | Alto | Medio: etiqueta, no puntuacion
     accion: str
-    familia: str    # epdr | gobierno | parches | mfa
+    familia: str    # epdr | gobierno | parches | mfa | licencia
 
 
 #: en orden de gravedad: es el orden de la lista
@@ -42,6 +42,9 @@ PROBLEMAS: dict[str, Problema] = {
     "parches_atrasado": Problema("Equipos atrasados en parches", "Medio", "Instalar los parches pendientes", "parches"),
     "mfa_buzon": Problema("Buzones compartidos o salas con inicio de sesión habilitado", "Medio",
                           "Bloquear el inicio de sesión en Entra", "mfa"),
+    # costo, no seguridad: misma cifra que vw_mfa_kpi.deshabilitados_con_licencia
+    "mfa_licencia": Problema("Cuentas deshabilitadas con licencia sin uso", "Medio",
+                             "Quitarle la licencia en Entra", "licencia"),
 }
 
 
@@ -76,7 +79,9 @@ def problema_mfa(u: dict) -> Optional[str]:
         return "mfa_admin"
     if u["en_alcance"] and not u["cumple"]:
         return "mfa_usuario"
-    return "mfa_buzon" if buzon_habilitado(u) else None
+    if buzon_habilitado(u):
+        return "mfa_buzon"
+    return "mfa_licencia" if not u["habilitado"] and u["con_licencia"] else None
 
 
 def desde(fechas_fuente: list[str], fechas_caso: set[str]) -> Optional[str]:

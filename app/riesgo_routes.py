@@ -140,12 +140,14 @@ def _cargar(db, s: str) -> tuple[dict[str, Optional[Historico]], bool]:
     def mfa(h):
         # alcance_ad o tipo_buzon NULL = capturas anteriores a las reglas actuales: cifras infladas, no cuentan
         for r in db.query(f"SELECT snapshot_date, tenant, upn, nombre, departamento, tipo_usuario, habilitado, es_admin, "
-                          f"en_alcance, cumple, mfa_ok, alcance_ad, buzon_no_personal, excepcion_clasificacion "
+                          f"en_alcance, cumple, mfa_ok, alcance_ad, buzon_no_personal, con_licencia, excepcion_clasificacion "
                           f"FROM {s}vw_mfa_detalle WHERE alcance_ad IS NOT NULL AND tipo_buzon IS NOT NULL ORDER BY snapshot_date"):
             admin_de_clase = (r["es_admin"] and r["excepcion_clasificacion"] in mfa_routes.CLASES and r["habilitado"]
                               and r["tipo_usuario"] != "Guest")            # sigue vigilado: registrarse es resolver
             dentro = r["en_alcance"] or riesgo.buzon_habilitado(r) or admin_de_clase
-            h.fila(r["tenant"], str(r["snapshot_date"])[:10], r["upn"], riesgo.problema_mfa(r), ("mfa",) if dentro else ())
+            # cualquier cuenta deshabilitada es "alcance" de licencias: quitarle la licencia cuenta como resuelto
+            familias = (("mfa",) if dentro else ()) + (("licencia",) if not r["habilitado"] else ())
+            h.fila(r["tenant"], str(r["snapshot_date"])[:10], r["upn"], riesgo.problema_mfa(r), familias)
             h.quien[r["tenant"], r["upn"]] = " · ".join(x for x in (r["nombre"], r["departamento"]) if x)
 
     out = {"equipos": fuente(equipos), "parches": fuente(parches), "mfa": fuente(mfa)}
@@ -234,7 +236,7 @@ def resumen(request: Request, empresa: Optional[str] = EMPRESA, hoy: dt.date = D
         # la fecha es la mas vieja entre tenants: si uno se quedo atras, se ve
         info[nombre] = None if h is None else {"fecha": min(h.dias(t)[-1] for t in list(h.fechas)),
                                                "desde_datos": min(h.dias(t)[0] for t in list(h.fechas))}
-    equipos = {c["caso"] for p, casos in abiertos.items() if riesgo.PROBLEMAS[p].familia != "mfa" for c in casos}
+    equipos = {c["caso"] for p, casos in abiertos.items() if riesgo.PROBLEMAS[p].familia not in ("mfa", "licencia") for c in casos}
     ultimo = max((d for h in filter(None, fuentes.values()) for dias in h.fechas.values() for d in dias), default=None)
     leido = seguimiento.leer(db, s)
     regs = leido or {}

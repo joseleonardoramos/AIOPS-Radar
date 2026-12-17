@@ -317,7 +317,8 @@ Primero hechos explicables (qué falta, desde cuándo, de quién es, qué se hac
 riesgos con tratamiento; riesgo aceptado ≠ eliminado; puntuación ponderada al final, sin pesos
 codificados sin validar.
 **Entrega 1 hecha en código (rama `fase-riesgo-entrega1`, falta validarla con datos reales):** pestaña «Riesgo» de solo lectura
-(11 problemas fijos, casos con CSV y resumen trimestral para imprimir). Reglas en `app/riesgo.py`, API en `app/riesgo_routes.py`;
+(12 problemas fijos, casos con CSV y resumen trimestral para imprimir; el 12.º, `mfa_licencia`, es de costo: cuentas deshabilitadas con licencia,
+misma cifra que `vw_mfa_kpi.deshabilitados_con_licencia`, familia propia `licencia`; rama `fase-riesgo-licencias`). Reglas en `app/riesgo.py`, API en `app/riesgo_routes.py`;
 sin SQL nuevo.
 **Entrega 2 hecha en código (rama `fase-riesgo-entrega2`, falta validarla en SQL Server):** responsable (texto libre), estado (Pendiente · En curso ·
 Aceptado) y fecha por problema y por caso; solo Admin escribe (mismos controles que las excepciones). `app/seguimiento.py`, `sql/11_riesgo.sql`

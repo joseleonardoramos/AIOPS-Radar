@@ -14,7 +14,7 @@ def parche(**kw):
 
 def usuario(**kw):
     return {"habilitado": 1, "tipo_usuario": "Member", "es_admin": 0, "en_alcance": 1, "cumple": 0, "mfa_ok": 0,
-            "alcance_ad": "en_alcance", "buzon_no_personal": 0, "excepcion_clasificacion": None, **kw}
+            "alcance_ad": "en_alcance", "buzon_no_personal": 0, "con_licencia": 0, "excepcion_clasificacion": None, **kw}
 
 
 @pytest.mark.parametrize("fila,problema", [
@@ -56,6 +56,9 @@ NUBE = {"alcance_ad": "solo_nube"}          # cuentan en el indicador como las d
     (usuario(en_alcance=0, excepcion_clasificacion="cuenta_servicio"), None),
     (usuario(en_alcance=0, habilitado=0, buzon_no_personal=1), None),
     (usuario(es_admin=1, mfa_ok=1, cumple=1, **NUBE), None),
+    (usuario(en_alcance=0, habilitado=0, con_licencia=1), "mfa_licencia"),     # licencia pagada sin uso
+    (usuario(en_alcance=0, habilitado=0), None),
+    (usuario(cumple=1, mfa_ok=1, con_licencia=1), None),                       # habilitada con licencia: normal
 ])
 def test_usuario_cae_en_su_problema(fila, problema):
     assert riesgo.problema_mfa(fila) == problema
@@ -67,9 +70,10 @@ def test_admin_que_es_buzon_sigue_a_la_pestana_mfa():
 
 
 def test_cada_problema_del_catalogo_tiene_gravedad_y_accion():
-    assert len(riesgo.PROBLEMAS) == 11
+    assert len(riesgo.PROBLEMAS) == 12
     assert {p.gravedad for p in riesgo.PROBLEMAS.values()} == {"Crítico", "Alto", "Medio"}
-    assert all(p.titulo and p.accion and p.familia in ("epdr", "gobierno", "parches", "mfa") for p in riesgo.PROBLEMAS.values())
+    assert all(p.titulo and p.accion and p.familia in ("epdr", "gobierno", "parches", "mfa", "licencia")
+               for p in riesgo.PROBLEMAS.values())
 
 
 def test_desde_es_el_inicio_de_la_racha():
