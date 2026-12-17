@@ -6,6 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app import riesgo
 from app.config import Settings
 from app.demo import seed
 from app.riesgo_routes import router
@@ -65,7 +66,7 @@ def test_las_cifras_coinciden_con_las_pestanas(conn):
     assert s("mfa_usuario") == mfa("sin_mfa") - mfa_det("es_admin = 1 AND en_alcance = 1 AND cumple = 0")
     assert s("mfa_buzon") == mfa("buzones_no_personales")
     assert s("mfa_licencia") == mfa("deshabilitados_con_licencia") > 0
-    parches =("parches_sin_agente", "parches_sin_escaneo", "parches_atrasado", "parches_muy_servidor", "parches_muy_equipo")
+    parches = ("parches_sin_agente", "parches_sin_escaneo", "parches_atrasado", "parches_muy_servidor", "parches_muy_equipo")
     assert s(*parches) == uno(conn, "SELECT SUM(atrasados + muy_atrasados + desconocidos) FROM vw_parches_kpi WHERE snapshot_date = "
                                     "(SELECT MAX(snapshot_date) FROM vw_parches_kpi)") > 0
     assert s("epdr_servidor", "epdr_equipo") == uno(
@@ -207,6 +208,13 @@ def test_admin_de_clase_que_registra_mfa_es_resuelto(conn):
     d = trim(conn).json()
     assert suma(d, "resueltos", "mfa_admin") == suma(antes, "resueltos", "mfa_admin")
     assert suma(d, "salidos", "mfa_admin") == 0
+
+
+def test_los_problemas_de_usuarios_no_cuentan_como_equipos_distintos(conn):
+    cl = cliente(conn)
+    de_usuarios = {p for p, i in riesgo.PROBLEMAS.items() if i.familia in ("mfa", "licencia")}
+    equipos = {c["caso"] for p in riesgo.PROBLEMAS if p not in de_usuarios for c in casos_de(cl, p)}
+    assert casos_de(cl, "mfa_licencia") and cl.get("/api/riesgo").json()["equipos_distintos"] == len(equipos)
 
 
 def test_quitar_la_licencia_a_una_cuenta_deshabilitada_es_resuelto(conn):
