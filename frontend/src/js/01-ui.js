@@ -4,9 +4,12 @@
   const { CFG, esc, frag, setHTML, setText, collator, toCSV, download, isoLocal, debounce, fmtFecha, fmtPct, toneVar } = A;
 
   function VTable(el, opt) {
-    const rowH = opt.rowHeight || CFG.ROW_H, maxH = opt.height || 520, buf = 6, cols = opt.columns, grid = cols.map(c => c.width || '1fr').join(' ');
+    const rowH = opt.rowHeight || CFG.ROW_H, maxH = opt.height || 520, buf = 6, cols = opt.columns;
+    // Cada 1fr pide al menos FR_MIN px y la tabla suma esos minimos: si no cabe en pantalla, la tabla se desplaza en vez de cortar valores
+    const FR_MIN = 150, anchos = cols.map(c => { const w = c.width || '1fr', m = /^([\d.]+)fr$/.exec(w); return m ? { css: `minmax(${Math.round(m[1] * FR_MIN)}px,${w})`, px: m[1] * FR_MIN } : { css: w, px: parseFloat(w) || FR_MIN }; });
+    const grid = anchos.map(a => a.css).join(' '), minW = Math.round(anchos.reduce((s, a) => s + a.px, 0) + (cols.length - 1) * 8 + 24);
     let rows = [], view = [], sort = opt.sort || null, raf = 0, dead = false, lastKey = '';
-    el.innerHTML = `<div class="vt-wrap"><div class="vt" role="table" aria-label="${esc(opt.label || 'Tabla')}">
+    el.innerHTML = `<div class="vt-wrap"><div class="vt" role="table" aria-label="${esc(opt.label || 'Tabla')}" style="min-width:${minW}px">
       <div class="vt-head" role="row" style="grid-template-columns:${grid}"></div>
       <div class="vt-scroll" tabindex="0"><div class="vt-spacer"><div class="vt-rows"></div></div></div><div class="vt-empty" hidden></div></div></div>`;
     const head = el.querySelector('.vt-head'), scroller = el.querySelector('.vt-scroll'), spacer = el.querySelector('.vt-spacer'),
@@ -41,6 +44,7 @@
       lastKey = key; rowsEl.__rows = view;
       let out = ''; for (let i = start; i < end; i++) out += rowHtml(view[i], i);
       rowsEl.innerHTML = out;
+      for (const c of rowsEl.querySelectorAll('[role=cell]')) c.title = c.textContent;   // valor completo al pasar el raton
     }
     const schedule = () => { if (!raf && !dead) raf = requestAnimationFrame(draw); };
     function layout() {

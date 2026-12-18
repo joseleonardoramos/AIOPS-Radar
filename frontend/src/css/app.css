@@ -124,7 +124,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 32px 32px;font-size:var(--t12);c
 .vt-scroll{overflow-y:auto;position:relative;contain:strict}.vt-spacer{position:relative}.vt-rows{position:absolute;left:0;right:0;top:0}
 .vt-row{border-bottom:1px solid var(--linea);overflow:hidden}.vt-row:hover{background:var(--hover)}.vt-row>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vt-row .num{text-align:right;font-variant-numeric:tabular-nums}.vt-empty{text-align:center;padding:32px;color:var(--gris)}
 .modal-root{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px}.modal-backdrop{position:absolute;inset:0;background:rgba(38,39,39,.5)}
-.modal{position:relative;background:var(--panel);border-radius:var(--radio);box-shadow:0 12px 40px rgba(38,39,39,.3);width:min(1100px,100%);max-height:100%;display:flex;flex-direction:column}
+.modal{position:relative;background:var(--panel);border-radius:var(--radio);box-shadow:0 12px 40px rgba(38,39,39,.3);width:min(1280px,100%);max-height:100%;display:flex;flex-direction:column}
 .modal>header{display:flex;justify-content:space-between;gap:16px;padding:24px 24px 8px}.modal h2{font-size:var(--t20);font-weight:500}.modal .sub{font-size:var(--t14);color:var(--gris);margin-top:4px}
 .modal-x{background:none;border:0;font-size:var(--t20);line-height:1;padding:4px 8px;border-radius:4px;color:var(--gris)}.modal-x:hover{background:var(--fondo)}.modal-body{padding:8px 24px 24px;overflow:auto}
 /* Gestion de excepciones (08-gestion.js) */
